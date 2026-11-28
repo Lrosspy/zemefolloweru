@@ -771,31 +771,43 @@ function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(s
 /* ---------- výkon: sloučení pevných kusů levelu ---------- */
 // všechny nehybné kamenné/dřevěné/železné kusy přímo ve scéně se po místnostech (pásy po 24 m) slijí do 1 meshe na materiál
 // → z ~1000 draw calls zbyde pár desítek; dveře, truhly, lucerny ani věci z editoru se neslučují (jsou ve skupinách)
+
+// sloučí přímé „listové“ meshe každého uzlu (stejný materiál) do jednoho – části se dál hýbou se svým kloubem
+// dedupe: stejně nastavené materiály (barva, drsnost…) se berou jako jeden
+const MATK=new Map();
+function matKey(m){if(!m.isMeshStandardMaterial||m.transparent)return null;
+  return [m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,m.roughness,m.metalness,m.map&&m.map.uuid,m.bumpMap&&m.bumpMap.uuid,m.side,m.flatShading].join('|')}
+function sharedMat(m){const k=matKey(m);if(!k)return m;if(!MATK.has(k))MATK.set(k,m);return MATK.get(k)}
+function mergeList(list,useWorld,mat){
+  let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni),v=new THREE.Vector3(),nm=new THREE.Matrix3();let vo=0,io=0;
+  for(const o of list){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv,mx=useWorld?o.matrixWorld:o.matrix;nm.getNormalMatrix(mx);
+    for(let i=0;i<p.count;i++){const j=(vo+i)*3;v.fromBufferAttribute(p,i).applyMatrix4(mx);P[j]=v.x;P[j+1]=v.y;P[j+2]=v.z;
+      v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N[j]=v.x;N[j+1]=v.y;N[j+2]=v.z;if(uv){U[(vo+i)*2]=uv.getX(i);U[(vo+i)*2+1]=uv.getY(i)}}
+    if(g.index)for(let i=0;i<g.index.count;i++)I[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)I[io++]=vo+i;vo+=p.count}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();geo.computeBoundingBox();
+  const mm=new THREE.Mesh(geo,mat);mm.userData.merged=1;return mm}
+const leafOk=o=>o.isMesh&&o.visible&&!o.children.length&&o.material&&!Array.isArray(o.material)&&!o.material.transparent&&!o.material.isShaderMaterial&&o.geometry.attributes.normal&&(o.geometry.attributes.uv||!o.material.map)&&!o.userData.keep;
+function mergeKids(root,dedupe){
+  const nodes=[];root.traverse(o=>{if(!o.isMesh)nodes.push(o)});
+  for(const n of nodes){const by=new Map();
+    for(const c of n.children){if(!leafOk(c))continue;const m=dedupe?sharedMat(c.material):c.material;if(!by.has(m))by.set(m,[]);by.get(m).push(c)}
+    for(const [m,list] of by){if(list.length<2)continue;for(const c of list)c.updateMatrix();const mm=mergeList(list,false,m);
+      for(const c of list){n.remove(c);c.geometry.dispose()}n.add(mm);mm.updateMatrix()}}
+  return root}
 function mergeStatic(){
   const bins=new Map(),drop=[];scene.updateMatrixWorld(true);
   for(const o of scene.children){
-    if(!o.isMesh||!o.visible||!o.material||!o.material.isMeshStandardMaterial||o.material.transparent||o.children.length)continue;
-    const g=o.geometry;if(!g.attributes.uv||!g.attributes.normal)continue;
-    const k=o.material.uuid+'|'+Math.floor(o.position.z/24);
-    if(!bins.has(k))bins.set(k,{m:o.material,list:[]});bins.get(k).list.push(o);
+    if(!leafOk(o)||!o.material.isMeshStandardMaterial)continue;
+    const m=sharedMat(o.material),k=m.uuid+'|'+Math.floor(o.position.z/24);
+    if(!bins.has(k))bins.set(k,{m,list:[]});bins.get(k).list.push(o);
   }
-  const v=new THREE.Vector3(),nm=new THREE.Matrix3();
-  for(const {m,list} of bins.values()){
-    if(list.length<2)continue;
-    let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
-    const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni);let vo=0,io=0;
-    for(const o of list){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;nm.getNormalMatrix(o.matrixWorld);
-      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);P.set([v.x,v.y,v.z],(vo+i)*3);
-        v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N.set([v.x,v.y,v.z],(vo+i)*3);U[(vo+i)*2]=uv.getX(i);U[(vo+i)*2+1]=uv.getY(i)}
-      if(g.index)for(let i=0;i<g.index.count;i++)I[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)I[io++]=vo+i;
-      vo+=p.count;drop.push(o)}
-    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
-    geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
-    const mm=new THREE.Mesh(geo,m);mm.matrixAutoUpdate=false;mm.userData.merged=1;scene.add(mm);
-  }
+  for(const {m,list} of bins.values()){if(list.length<2)continue;const mm=mergeList(list,true,m);mm.matrixAutoUpdate=false;scene.add(mm);drop.push(...list)}
   for(const o of drop){scene.remove(o);o.geometry.dispose()}
-  // pevné věci ve scéně už se nehýbou → nepřepočítávat jejich matice každý snímek
-  for(const o of scene.children)if(!o.isLight&&!o.isSprite&&o.type==='Mesh'&&!o.userData.merged&&o.material&&o.material.isMeshStandardMaterial){o.updateMatrix();o.matrixAutoUpdate=false}
+  // statické skupiny (pochodně, sochy, dveře, truhla…): spojit části uvnitř každého uzlu
+  for(const o of [...scene.children])if(!o.isMesh&&!o.isLight&&!o.isSprite&&!o.isPoints&&true)mergeKids(o,true);
+  for(const o of scene.children)if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial){o.updateMatrix();o.matrixAutoUpdate=false}
 }
 mergeStatic();
 
@@ -1051,6 +1063,7 @@ function spawnEnemy(type,x,z){
   if(L.weapon&&ITEMS[L.weapon]){const w=makeWeapon(L.weapon);if(L.weaponColor)w.traverse(o=>{if(o.material)o.material=M({color:L.weaponColor,metalness:.5,roughness:.8})});h.at.handR.add(w)}
   if(L.shield&&ITEMS[L.shield]){h.at.armL.add(makeShield(L.shield));h.shield=true}
   }
+  if(kind==='humanoid')mergeKids(h.g,false);
   const barC=canv(64,10,()=>{}),barT=new THREE.CanvasTexture(barC),bar=new THREE.Sprite(new THREE.SpriteMaterial({map:barT,depthTest:false}));
   bar.scale.set(.9/sc,.14/sc,1);bar.position.y=L.barY||(kind==='humanoid'?2.05:2.1);h.g.add(bar);
   h.g.position.set(x,0,z);scene.add(h.g);
@@ -1129,7 +1142,7 @@ function propFire(it,P,g){ // oheň z rekvizity se přidá mezi pochodně (svít
 }
 function placeItem(it){
   if(it.t.startsWith('m:')){const e=spawnEnemy(it.t.slice(2),it.x,it.z);if(!e)return null;e.g.position.y=groundAt(it.x,it.z);e.g.rotation.y=it.r;e.g.traverse(o=>{o.userData.pid=it});it.enemy=e}
-  else{const P=PROPS[it.t];if(!P)return null;const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z),it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);P.build(g);
+  else{const P=PROPS[it.t];if(!P)return null;const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z),it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);P.build(g);mergeKids(g,true);
     if(P.fire)propFire(it,P,g);g.traverse(o=>{o.userData.pid=it});it.obj=g;if(P.hb)it.hb=[P.hb[0]*it.s,P.hb[1]*it.s]}
   mapItems.push(it);return it;
 }
