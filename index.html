@@ -167,6 +167,14 @@ body.playing .admin-key{display:none}
 .lvl-list li.done{color:#7fe0a0}
 .lvl-top10{margin:0;padding-left:22px;font-size:13px;line-height:1.7}
 .lvl-top10 li.me{color:var(--sun);font-weight:800}
+.me-rank{margin:6px 0 0;font-size:12px;color:var(--ink-dim)}.me-rank b{color:var(--sun)}
+.lvl-board{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;width:180px;padding:10px 12px;font-size:13px;display:none;pointer-events:none}
+body.playing .lvl-board:not([hidden]){display:block}
+.lvl-board h3{margin:0 0 6px;font-size:13px;color:var(--sun)}
+.lvl-board ol{margin:0;padding-left:20px;line-height:1.65}.lvl-board li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lvl-board li span{float:right;color:var(--sun);font-weight:800;margin-left:6px}
+.lvl-board li.me{color:var(--sun);font-weight:800}
+.lvl-board p{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--panel-line);font-size:12px;color:var(--ink-dim)}.lvl-board p b{color:var(--sun)}
 .label.player.lv5{border-color:#7fd8ff}
 .label.player.lv20{background:#3a2a08;border-color:#ffc300;color:#ffe08a}
 .inv{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,5,16,.6);padding:16px;box-sizing:border-box}
@@ -607,7 +615,9 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <p class="quest-line" id="meQuest" hidden></p>
   <p class="hp-line" id="meHp">❤️ Životy 100/100</p>
   <button class="lvl" id="meLvl" type="button" hidden aria-label="Level a žebříček"><span class="lvl-top"><b id="meLvlN">Level 1</b><span id="meLvlXp">0/100 XP</span></span><span class="lvl-bar"><i id="meLvlFill"></i></span></button>
+  <p class="me-rank" id="meRank" hidden></p>
 </aside>
+<aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p></aside>
 
 <div class="bar" id="bar">
   <button id="playBtn" class="primary" type="button" hidden>Hrát za postavu 🎮</button>
@@ -3248,22 +3258,7 @@ function applyMe(flyThere){
     return;
   }
   playBtn.hidden=false;
-  if(r.home==null&&siteKeyOf(r.role)){
-    setMeInfo([bossBadge(r.id)?'🏅 Zabiják bossů. ':'',ROLE_TEXT[r.role]||(r.role==='doctor'?'Jsi ředitel a hlavní lékař nemocnice 🏥.':r.role==='farmer'?'Jsi farmář/ka a patří ti farma s polem 🌾.':r.role==='builder'?'Jsi stavitel planety 🏗️. Patří ti stavební firma s jeřábem.':r.role==='tennis'?'Patří ti dům s vlastním tenisovým kurtem 🎾.':r.role==='gardener'?'Jsi zahradník/ice planety 🌷. Chodíš mezi domy a zaléváš kytky.':`Patří ti stavba: ${SITES[siteKeyOf(r.role)].title}.`)+((EXTRA_ROLES[r.id]||[]).includes('studio')?' A máš na starosti nahrávací studio 🎙️ ve tvaru mikrofonu.':'')]);
-  }else{
-    const ex=EXTRA_ROLES[r.id]||[];
-    const extra=(ex.includes('burger')?' A jsi šéf Mekáče planety 🍔 – vyhrál tvůj komentář v hlasování o tajné stavbě!':'')+
-      (ex.includes('temple')?' A jsi velekněz Chrámu planety 🛕. Jednou se z tebe může stát bůh planety.':'')+
-      (ex.includes('pharmacy')?' A vedeš Lékárnu planety 💊.':'')+
-      (ex.includes('kfc')?' A jsi šéf KFP – Křupavého kuřete planety 🍗.':'')+
-      (ex.includes('post')?' A jsi poštmistr planety 📮, patří ti pošta.':'')+
-      (r.id===JET_OWNER?' Na střeše vašeho domu parkuje tvoje stíhačka ✈️.':'')+
-      (r.id===FOX_OWNER?' Po městě ti běhá tvůj zářící lišák 🦊.':'')+
-      (bossBadge(r.id)?' 🏅 Máš odznak Zabiják bossů – pomohl jsi porazit Bosse ze záhrobí.':'');
-    const home=homes[r.home];
-    const others=home?home.members.filter(m=>!m.left&&m.id!==meId).map(m=>m.name):[];
-    setMeInfo([`Bydlíš v domě č. ${r.home+1}. `,(others.length?`Sousedé: ${others.join(', ')}.`:'Zatím tu bydlíš sám, pozvi kámoše.')+extra]);
-  }
+  setMeInfo(['🏅 Odznaky: '+(bossBadge(r.id)?'Zabiják bossů':'zatím žádné')]);
   meFig=findFig(meId);
   if(meFig){
     meFig.scale.setScalar(1.35);meMarker.position.y=.25;meFig.add(meMarker);
@@ -3426,8 +3421,22 @@ async function xpDailyLogin(){ // +20 XP for the first visit of the day
     xp.loginDay=day;xpGain(20,'přihlášení');toast('☀️ Denní bonus +20 XP');}catch(_){}
 }
 const LVL_UNLOCKS=[[3,'číslo levelu u tvé jmenovky'],[5,'modrá jmenovka'],[10,'4. slot v batohu'],[20,'5. slot v batohu a zlatá jmenovka'],[30,'místo v síni slávy']];
+function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties within the same level); only levels are shown
+  return residents.filter(r=>!r.left).map(r=>[r,xpOf(r.id)]).sort((p,q)=>q[1]-p[1]||String(p[0].name||p[0].id).localeCompare(String(q[0].name||q[0].id)));
+}
+function lvlBoardRender(){
+  const card=document.getElementById('meRank'),board=document.getElementById('lvlBoard');
+  if(!meId||!acct.user||!residents.length){card.hidden=board.hidden=true;return}
+  const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
+  card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
+  board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
+  for(const [r,v] of rk.slice(0,5)){const li=document.createElement('li');if(r.id===meId)li.className='me';li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);ol.append(li)}
+  const me=document.getElementById('lvlBoardMe');me.replaceChildren();
+  if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
+}
 function lvlCard(gained){
   const btn=document.getElementById('meLvl');if(!btn)return;
+  try{lvlBoardRender()}catch(_){}
   if(!meId||!acct.user){btn.hidden=true;return}
   const x=xpOf(meId),L=lvlOfXp(x),a=lvlNeed(L),b=lvlNeed(Math.min(LVL_MAX,L+1)),pct=L>=LVL_MAX?100:Math.round((x-a)/(b-a)*100);
   btn.hidden=false;document.getElementById('meLvlN').textContent='Level '+L;
