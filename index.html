@@ -168,7 +168,13 @@ body.playing .admin-key{display:none}
 .lvl-top10{margin:0;padding-left:22px;font-size:13px;line-height:1.7}
 .lvl-top10 li.me{color:var(--sun);font-weight:800}
 .me-rank{margin:6px 0 0;font-size:12px;color:var(--ink-dim)}.me-rank b{color:var(--sun)}
-.lvl-board{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;width:180px;padding:10px 12px;font-size:13px;display:none;pointer-events:none}
+.rank-all{margin:0;padding-left:34px;font-size:14px;line-height:1.8;max-height:min(60vh,520px);overflow:auto}
+.rank-all li span{float:right;color:var(--sun);font-weight:800;margin:0 8px 0 6px}
+.rank-all li.me{color:var(--sun);font-weight:800;background:rgba(255,210,58,.1);border-radius:6px}
+.lvl-more{margin-top:8px}
+.lvl-board{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;width:180px;padding:10px 12px;font-size:13px;display:none;pointer-events:auto;cursor:pointer}
+.lvl-board small{display:block;margin-top:6px;font-size:11px;color:var(--ink-dim)}
+.me-rank{cursor:pointer;text-decoration:underline dotted}
 body.playing .lvl-board:not([hidden]){display:block}
 .lvl-board h3{margin:0 0 6px;font-size:13px;color:var(--sun)}
 .lvl-board ol{margin:0;padding-left:20px;line-height:1.65}.lvl-board li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -500,6 +506,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
     <ul class="lvl-list" id="lvlUnlocks"></ul>
     <h3 class="inv-sub">🏆 TOP 10</h3>
     <ol class="lvl-top10" id="lvlTop"></ol>
+    <button type="button" class="ghost lvl-more" id="lvlMore">Zobrazit všechny hráče</button>
   </div>
 </section>
 <section class="admin" id="admin" hidden aria-labelledby="adminTitle">
@@ -617,7 +624,14 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <button class="lvl" id="meLvl" type="button" hidden aria-label="Level a žebříček"><span class="lvl-top"><b id="meLvlN">Level 1</b><span id="meLvlXp">0/100 XP</span></span><span class="lvl-bar"><i id="meLvlFill"></i></span></button>
   <p class="me-rank" id="meRank" hidden></p>
 </aside>
-<aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p></aside>
+<aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p><small>Klikni pro celý žebříček</small></aside>
+<section class="inv" id="rankBox" hidden aria-labelledby="rankTitle">
+  <div class="inv-card">
+    <header><h2 id="rankTitle">🏆 Žebříček všech hráčů</h2><button type="button" id="rankClose">Zavřít</button></header>
+    <p class="inv-who" id="rankMe"></p>
+    <ol class="rank-all" id="rankList"></ol>
+  </div>
+</section>
 
 <div class="bar" id="bar">
   <button id="playBtn" class="primary" type="button" hidden>Hrát za postavu 🎮</button>
@@ -3434,6 +3448,18 @@ function lvlBoardRender(){
   const me=document.getElementById('lvlBoardMe');me.replaceChildren();
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
 }
+function rankOpen(){
+  const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1,ol=document.getElementById('rankList'),frag=document.createDocumentFragment();let meLi=null;
+  document.getElementById('rankMe').textContent=pos?`Jsi na ${pos}. místě z ${rk.length} hráčů.`:`Hráčů na planetě: ${rk.length}.`;
+  for(const [r,v] of rk){const li=document.createElement('li');if(r.id===meId){li.className='me';meLi=li}li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);frag.append(li)}
+  ol.replaceChildren(frag);document.getElementById('lvlBox').hidden=true;const box=document.getElementById('rankBox');box.hidden=false;
+  if(meLi)meLi.scrollIntoView({block:'center'});document.getElementById('rankClose').focus();
+}
+{const box=document.getElementById('rankBox'),close=()=>{box.hidden=true};
+  document.getElementById('rankClose').onclick=close;
+  box.addEventListener('keydown',e=>{if(e.key==='Escape')close();e.stopPropagation()});
+  box.addEventListener('click',e=>{if(e.target===box)close()});
+  document.getElementById('lvlBoard').onclick=rankOpen;document.getElementById('meRank').onclick=rankOpen;document.getElementById('lvlMore').onclick=rankOpen;}
 function lvlCard(gained){
   const btn=document.getElementById('meLvl');if(!btn)return;
   try{lvlBoardRender()}catch(_){}
