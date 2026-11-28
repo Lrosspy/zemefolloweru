@@ -3385,7 +3385,11 @@ function xpOf(id){
   const e=+(xp.earned[k]&&xp.earned[k].x)||0,b=+xp.bonus[k]||0;
   const days=r&&!r.left&&r.at?Math.max(0,Math.floor((Date.now()-r.at)/86400000)):0;
   let boss=0;try{const h=bossHitsOf(id);if(h>0)boss=Math.min(600,(bossBadge(id)?100:0)+Math.floor(h/100))}catch(_){}
-  return Math.max(0,e+(k===liveKey(meId||'')?xp.pending:0)+b+days*5+boss); // admin bonus can be negative (level reset)
+  const v=Math.max(0,e+(k===liveKey(meId||'')?xp.pending:0)+b+days*5+boss); // admin bonus can be negative (level reset)
+  if(meId&&k===liveKey(meId)){ // own XP never goes down on screen (short dips while data loads); admin bonus change = reset allowed
+    if(xp.peakB!==b||xp.peakK!==k){xp.peakB=b;xp.peakK=k;xp.peak=0}
+    if(v>xp.peak)xp.peak=v;return xp.peak}
+  return v;
 }
 function lvlOf(id){return lvlOfXp(xpOf(id))}
 const xpDay=()=>Math.floor((Date.now()+(typeof water!=='undefined'?water.skew:0))/86400000);
@@ -3430,7 +3434,7 @@ function lvlCard(gained){
   document.getElementById('meLvlXp').textContent=L>=LVL_MAX?'MAX':`${(x-a).toLocaleString('cs-CZ')}/${(b-a).toLocaleString('cs-CZ')} XP`;
   document.getElementById('meLvlFill').style.width=pct+'%';
   // level up?
-  const key='planeta-lvl-'+meId;let prev=0;try{prev=+localStorage.getItem(key)||0;localStorage.setItem(key,String(L))}catch(_){}
+  const key='planeta-lvl-'+meId;let prev=0;try{prev=+localStorage.getItem(key)||0;if(L>prev)localStorage.setItem(key,String(L))}catch(_){} // keep the highest level ever seen: a short XP dip (data still loading, pending XP flushed, 2nd tab) must not re-announce the same level
   if(gained&&prev&&L>prev)lvlUp(L); // only celebrate levels earned right now, not data arriving late
   if(!document.getElementById('lvlBox').hidden)lvlRender();
 }
