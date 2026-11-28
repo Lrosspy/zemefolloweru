@@ -1404,7 +1404,7 @@ function cullBefore(){const c=cam.position;
     if(cs.distanceTo(c)-r>(r<1.5&&!o.isSprite?30:CULL)){o.visible=false;culled.push(o)}}}
 function cullAfter(){for(const o of culled)o.visible=true;culled.length=0}
 // automatické rozlišení: když FPS padá pod 50, sníží se ostrost (max 3 kroky), když je rezerva, zase se vrátí
-const PR_MAX=Math.min(devicePixelRatio,1.5),PR_MIN=Math.max(.6,Math.min(devicePixelRatio,1)*.65);let pr=PR_MAX,fpsN=0,fpsT=0,fpsGood=0,fps=60,fpsLast=performance.now();
+const PR_MAX=Math.min(devicePixelRatio,1.5),PR_MIN=Math.max(.75,Math.min(devicePixelRatio,1)*.8);let pr=PR_MAX,fpsN=0,fpsT=0,fpsGood=0,fps=60,fpsLast=performance.now();
 const fpsEl=qs.has('fps')?(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000a;color:#7f7;font:12px monospace;padding:4px 7px;border-radius:6px;pointer-events:none';document.body.append(d);return d})():null;
 function perfTick(){const n_=performance.now(),dt=(n_-fpsLast)/1000;fpsLast=n_;if(document.hidden||dt>.5)return;fpsN++;fpsT+=dt;if(fpsT<1)return;fps=fpsN/fpsT;fpsN=0;fpsT=0;
   if(fps<50&&pr>PR_MIN+.01){pr=Math.max(PR_MIN,pr-.2);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);fpsGood=0}
