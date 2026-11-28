@@ -767,6 +767,38 @@ const hpMaxOf=g=>clamp(100+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),
 const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0));
 function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
 
+
+/* ---------- výkon: sloučení pevných kusů levelu ---------- */
+// všechny nehybné kamenné/dřevěné/železné kusy přímo ve scéně se po místnostech (pásy po 24 m) slijí do 1 meshe na materiál
+// → z ~1000 draw calls zbyde pár desítek; dveře, truhly, lucerny ani věci z editoru se neslučují (jsou ve skupinách)
+function mergeStatic(){
+  const bins=new Map(),drop=[];scene.updateMatrixWorld(true);
+  for(const o of scene.children){
+    if(!o.isMesh||!o.visible||!o.material||!o.material.isMeshStandardMaterial||o.material.transparent||o.children.length)continue;
+    const g=o.geometry;if(!g.attributes.uv||!g.attributes.normal)continue;
+    const k=o.material.uuid+'|'+Math.floor(o.position.z/24);
+    if(!bins.has(k))bins.set(k,{m:o.material,list:[]});bins.get(k).list.push(o);
+  }
+  const v=new THREE.Vector3(),nm=new THREE.Matrix3();
+  for(const {m,list} of bins.values()){
+    if(list.length<2)continue;
+    let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+    const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni);let vo=0,io=0;
+    for(const o of list){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;nm.getNormalMatrix(o.matrixWorld);
+      for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);P.set([v.x,v.y,v.z],(vo+i)*3);
+        v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N.set([v.x,v.y,v.z],(vo+i)*3);U[(vo+i)*2]=uv.getX(i);U[(vo+i)*2+1]=uv.getY(i)}
+      if(g.index)for(let i=0;i<g.index.count;i++)I[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)I[io++]=vo+i;
+      vo+=p.count;drop.push(o)}
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();
+    const mm=new THREE.Mesh(geo,m);mm.matrixAutoUpdate=false;mm.userData.merged=1;scene.add(mm);
+  }
+  for(const o of drop){scene.remove(o);o.geometry.dispose()}
+  // pevné věci ve scéně už se nehýbou → nepřepočítávat jejich matice každý snímek
+  for(const o of scene.children)if(!o.isLight&&!o.isSprite&&o.type==='Mesh'&&!o.userData.merged&&o.material&&o.material.isMeshStandardMaterial){o.updateMatrix();o.matrixAutoUpdate=false}
+}
+mergeStatic();
+
 /* ---------- hráč ---------- */
 const hero=makeHero(null,{shirt:qs.get('s')||null,skin:qs.get('k')||null});scene.add(hero.g);
 const START=new THREE.Vector3(-3,0,8);hero.g.position.copy(START);hero.g.rotation.y=Math.PI;
@@ -1347,6 +1379,24 @@ if(touch){
 }
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
+
+/* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
+// co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
+const CULL=48,culled=[],cs=new THREE.Vector3();
+function cullBefore(){const c=cam.position;
+  for(const o of scene.children){if(!o.visible||o.isLight||o===hero.g)continue;
+    let r=o.userData.cr;if(r===undefined){r=o.isMesh&&o.geometry?((o.geometry.boundingSphere||(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere)).radius*Math.max(o.scale.x,o.scale.y,o.scale.z)):4;if(!o.isMesh||!o.userData.merged)o.userData.cr=r}
+    if(o.userData.merged){cs.copy(o.geometry.boundingSphere.center)}else cs.copy(o.position);
+    if(cs.distanceTo(c)-r>CULL){o.visible=false;culled.push(o)}}}
+function cullAfter(){for(const o of culled)o.visible=true;culled.length=0}
+// automatické rozlišení: když FPS padá pod 50, sníží se ostrost (max 3 kroky), když je rezerva, zase se vrátí
+const PR_MAX=Math.min(devicePixelRatio,1.5),PR_MIN=Math.max(.6,Math.min(devicePixelRatio,1)*.65);let pr=PR_MAX,fpsN=0,fpsT=0,fpsGood=0,fps=60,fpsLast=performance.now();
+const fpsEl=qs.has('fps')?(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000a;color:#7f7;font:12px monospace;padding:4px 7px;border-radius:6px;pointer-events:none';document.body.append(d);return d})():null;
+function perfTick(){const n_=performance.now(),dt=(n_-fpsLast)/1000;fpsLast=n_;if(document.hidden||dt>.5)return;fpsN++;fpsT+=dt;if(fpsT<1)return;fps=fpsN/fpsT;fpsN=0;fpsT=0;
+  if(fps<50&&pr>PR_MIN+.01){pr=Math.max(PR_MIN,pr-.2);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);fpsGood=0}
+  else if(fps>58&&pr<PR_MAX-.01){if(++fpsGood>=4){pr=Math.min(PR_MAX,pr+.2);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);fpsGood=0}}else fpsGood=0;
+  if(fpsEl)fpsEl.textContent=`${Math.round(fps)} FPS · ${renderer.info.render.calls} draw calls · rozlišení ${pr.toFixed(2)}`}
+
 /* ---------- smyčka ---------- */
 const clock=new THREE.Clock(),mv=new THREE.Vector2(),tg=new THREE.Vector3(),pv=new THREE.Vector3();
 let speed=0,vy=0,camD=5.5;
@@ -1409,7 +1459,7 @@ function loop(){
     cam.position.set(tg.x+cx*camD,Math.max(.4,tg.y+cy*camD),tg.z+cz*camD);}
   cam.lookAt(tg);
   if(shake>0){shake=Math.max(0,shake-dt*1.8);cam.position.x+=(Math.random()-.5)*shake*.4;cam.position.y+=(Math.random()-.5)*shake*.3}
-  hurtT=Math.max(0,hurtT-dt);$('hurt').style.opacity=hurtT;
+  {const h_=Math.max(0,hurtT-dt);if(h_!==hurtT||h_>0){hurtT=h_;$('hurt').style.opacity=hurtT}}
   if(t-poolT>.25){poolT=t;torches.sort((a,b)=>a.p.distanceToSquared(p)-b.p.distanceToSquared(p))}
   for(const L of LOCKS)L.piv.rotation.y+=((L.locked?0:1.65)-L.piv.rotation.y)*Math.min(1,dt*2.5);
   for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.k.rotation.y+=dt*2;d.k.position.y=.7+Math.sin(t*3)*.12;
@@ -1428,7 +1478,8 @@ function loop(){
   if(!st.dead)for(const s of spots){if(s.L&&!s.L.locked)continue;const d=(p.x-s.x)**2+(p.z-s.z)**2;if(d<bd){bd=d;best=s}}
   if(best!==near){near=best;promptEl.hidden=!near}
   if(near){const tx=(touch?'':'F – ')+near.txt;if(promptEl.textContent!==tx)promptEl.textContent=tx}
-  renderer.render(scene,cam);
+  perfTick();
+  cullBefore();renderer.render(scene,cam);cullAfter();
   requestAnimationFrame(loop);
 }
 boot();
