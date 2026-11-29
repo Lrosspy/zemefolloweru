@@ -166,11 +166,11 @@ body.playing .admin-key{display:none}
 .lvl-list b{color:var(--ink)}
 .lvl-list li.done{color:#7fe0a0}
 .lvl-top10{margin:0;padding-left:22px;font-size:13px;line-height:1.7}
-.lvl-top10 li.me{color:var(--sun);font-weight:800}
+.lvl-top10 li.is-me{color:var(--sun);font-weight:800}
 .me-rank{margin:6px 0 0;font-size:12px;color:var(--ink-dim)}.me-rank b{color:var(--sun)}
 .rank-all{margin:0;padding-left:34px;font-size:14px;line-height:1.8;max-height:min(60vh,520px);overflow:auto}
 .rank-all li span{float:right;color:var(--sun);font-weight:800;margin:0 8px 0 6px}
-.rank-all li.me{color:var(--sun);font-weight:800;background:rgba(255,210,58,.1);border-radius:6px}
+.rank-all li.is-me{color:var(--sun);font-weight:800;background:rgba(255,210,58,.1);border-radius:6px}
 .lvl-more{margin-top:8px}
 .lvl-board{position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;width:180px;padding:10px 12px;font-size:13px;display:none;pointer-events:auto;cursor:pointer}
 .lvl-board small{display:block;margin-top:6px;font-size:11px;color:var(--ink-dim)}
@@ -179,7 +179,7 @@ body.playing .lvl-board:not([hidden]){display:block}
 .lvl-board h3{margin:0 0 6px;font-size:13px;color:var(--sun)}
 .lvl-board ol{margin:0;padding-left:20px;line-height:1.65}.lvl-board li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lvl-board li span{float:right;color:var(--sun);font-weight:800;margin-left:6px}
-.lvl-board li.me{color:var(--sun);font-weight:800}
+.lvl-board li.is-me{color:var(--sun);font-weight:800}
 .lvl-board p{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--panel-line);font-size:12px;color:var(--ink-dim)}.lvl-board p b{color:var(--sun)}
 .label.player.lv5{border-color:#7fd8ff}
 .label.player.lv20{background:#3a2a08;border-color:#ffc300;color:#ffe08a}
@@ -3444,14 +3444,14 @@ function lvlBoardRender(){
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
   card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
   board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
-  for(const [r,v] of rk.slice(0,5)){const li=document.createElement('li');if(r.id===meId)li.className='me';li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);ol.append(li)}
+  for(const [r,v] of rk.slice(0,5)){const li=document.createElement('li');if(r.id===meId)li.className='is-me';li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);ol.append(li)}
   const me=document.getElementById('lvlBoardMe');me.replaceChildren();
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
 }
 function rankOpen(){
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1,ol=document.getElementById('rankList'),frag=document.createDocumentFragment();let meLi=null;
   document.getElementById('rankMe').textContent=pos?`Jsi na ${pos}. místě z ${rk.length} hráčů.`:`Hráčů na planetě: ${rk.length}.`;
-  for(const [r,v] of rk){const li=document.createElement('li');if(r.id===meId){li.className='me';meLi=li}li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);frag.append(li)}
+  for(const [r,v] of rk){const li=document.createElement('li');if(r.id===meId){li.className='is-me';meLi=li}li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);frag.append(li)}
   ol.replaceChildren(frag);document.getElementById('lvlBox').hidden=true;const box=document.getElementById('rankBox');box.hidden=false;
   if(meLi)meLi.scrollIntoView({block:'center'});document.getElementById('rankClose').focus();
 }
@@ -3492,7 +3492,7 @@ function lvlRender(){
   for(const [lv,t] of LVL_UNLOCKS){const li=document.createElement('li');if(L>=lv)li.className='done';li.textContent=(L>=lv?'✓ ':'')+'L'+lv+': '+t;ul.append(li)}
   const top=residents.filter(r=>!r.left).map(r=>[r,xpOf(r.id)]).sort((p,q)=>q[1]-p[1]).slice(0,10);
   const ol=document.getElementById('lvlTop');ol.replaceChildren();
-  for(const [r,v] of top){const li=document.createElement('li');if(r.id===meId)li.className='me';li.textContent=`${r.name} · L${lvlOfXp(v)} · ${v.toLocaleString('cs-CZ')} XP`;ol.append(li)}
+  for(const [r,v] of top){const li=document.createElement('li');if(r.id===meId)li.className='is-me';li.textContent=`${r.name} · L${lvlOfXp(v)} · ${v.toLocaleString('cs-CZ')} XP`;ol.append(li)}
 }
 document.getElementById('meLvl').onclick=()=>{lvlRender();document.getElementById('lvlBox').hidden=false;document.getElementById('lvlClose').focus()};
 document.getElementById('lvlClose').onclick=()=>{document.getElementById('lvlBox').hidden=true};
