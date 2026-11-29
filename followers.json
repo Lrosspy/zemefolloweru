@@ -1,6 +1,6 @@
 {
- "updated": 1795976343449,
- "changedAt": 1795975600010,
+ "updated": 1795986400010,
+ "changedAt": 1795986400010,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2168,6 +2168,31 @@
    "id": "j.kuric_",
    "name": "@j.kuric_",
    "at": 1795975600003
+  },
+  {
+   "id": "janataadam",
+   "name": "@janataadam",
+   "at": 1795986400001
+  },
+  {
+   "id": "martin_bro090",
+   "name": "@martin_bro090",
+   "at": 1795986400002
+  },
+  {
+   "id": "_.mrx._.mts._",
+   "name": "@_.mrx._.mts._",
+   "at": 1795986400003
+  },
+  {
+   "id": "stepan_kapis",
+   "name": "@stepan_kapis",
+   "at": 1795986400004
+  },
+  {
+   "id": "adammatus09",
+   "name": "@adammatus09",
+   "at": 1795986400005
   }
  ]
 }
