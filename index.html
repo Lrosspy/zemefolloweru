@@ -3438,9 +3438,10 @@ const LVL_UNLOCKS=[[3,'číslo levelu u tvé jmenovky'],[5,'modrá jmenovka'],[1
 function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties within the same level); only levels are shown
   return residents.filter(r=>!r.left).map(r=>[r,xpOf(r.id)]).sort((p,q)=>q[1]-p[1]||String(p[0].name||p[0].id).localeCompare(String(q[0].name||q[0].id)));
 }
+function bossReady(){try{return bossSt.loaded}catch(_){return false}} // ranking includes boss XP: wait for boss data, else positions jump
 function lvlBoardRender(){
   const card=document.getElementById('meRank'),board=document.getElementById('lvlBoard');
-  if(!meId||!acct.user||!residents.length){card.hidden=board.hidden=true;return}
+  if(!meId||!acct.user||!residents.length||!bossReady()){card.hidden=board.hidden=true;return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
   card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
   board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
@@ -3448,7 +3449,8 @@ function lvlBoardRender(){
   const me=document.getElementById('lvlBoardMe');me.replaceChildren();
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
 }
-function rankOpen(){
+async function rankOpen(){
+  if(!bossReady()){document.getElementById('rankMe').textContent='Načítám žebříček…';await bossLoad()}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1,ol=document.getElementById('rankList'),frag=document.createDocumentFragment();let meLi=null;
   document.getElementById('rankMe').textContent=pos?`Jsi na ${pos}. místě z ${rk.length} hráčů.`:`Hráčů na planetě: ${rk.length}.`;
   for(const [r,v] of rk){const li=document.createElement('li');if(r.id===meId){li.className='is-me';meLi=li}li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);frag.append(li)}
@@ -4963,7 +4965,8 @@ function bossLabelText(){return bossDead()?'💀 Boss ze záhrobí · poražen �
 function bossLoad(){
   if(!LIVE_DB)return Promise.resolve();
   return fetch(LIVE_DB+'/boss/hits.json').then(r=>r.ok?r.json():Promise.reject()).then(j=>{
-    bossSt.hits=(j&&typeof j==='object')?j:{};bossSt.loaded=true;
+    const first=!bossSt.loaded;bossSt.hits=(j&&typeof j==='object')?j:{};bossSt.loaded=true;
+    if(first)try{lvlBoardRender()}catch(_){}
     const d=bossDead();if(d&&!bossSt.wasDead){bossSt.wasDead=true;if(meId)applyMe(false)}
     bossRender();
   }).catch(()=>{});
