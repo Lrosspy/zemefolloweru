@@ -1501,5 +1501,7 @@ loop();
 const ld=$('load');ld.style.opacity=0;setTimeout(()=>ld.remove(),700);
 }
 </script>
+<script src="chat.js"></script>
+<script>PlanetChat({nick:()=>st.nick,bottom:matchMedia('(pointer:coarse)').matches?'200px':'56px',blocked:()=>!invEl.hidden||(typeof ed!=='undefined'&&ed.on),onOpen(){for(const k in keys)keys[k]=false;if(st.keys)st.keys.clear();st.block=false}})</script>
 </body>
 </html>
