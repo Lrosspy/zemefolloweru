@@ -3405,7 +3405,8 @@ function lvlOf(id){return lvlOfXp(xpOf(id))}
 const xpDay=()=>Math.floor((Date.now()+(typeof water!=='undefined'?water.skew:0))/86400000);
 async function xpLoad(){
   try{const [e,b]=await Promise.all(['xp','xpbonus'].map(k=>fetch(LIVE_DB+'/'+k+'.json').then(r=>r.ok?r.json():null).catch(()=>null)));
-    if(e)xp.earned=e;if(b)xp.bonus=b;lvlCard()}catch(_){}
+    if(e){xp.earned=e;xp.loaded=true}if(b)xp.bonus=b;lvlCard()}catch(_){}
+  if(!xp.loaded&&!xp.retry){xp.retry=true;setTimeout(()=>{xp.retry=false;xpLoad()},5000)} // XP všech se nenačetlo (přetížená databáze): zkusit hned znovu, jinak žebříček ukazuje nesmysly
 }
 xpLoad();setInterval(xpLoad,120000);
 function xpGain(n,why){
@@ -3432,7 +3433,7 @@ async function xpFlush(){
 async function xpDailyLogin(){ // +20 XP for the first visit of the day
   if(!meId||!acct.user)return;
   try{const cur=await acctGet('/xp/'+liveKey(meId));if(cur)xp.earned[liveKey(meId)]=cur;
-    const day=xpDay();if(cur&&cur.l===day)return;
+    lvlCard();const day=xpDay();if(cur&&cur.l===day)return;
     xp.loginDay=day;xpGain(20,'přihlášení');toast('☀️ Denní bonus +20 XP');}catch(_){}
 }
 const LVL_UNLOCKS=[[3,'číslo levelu u tvé jmenovky'],[5,'modrá jmenovka'],[10,'4. slot v batohu'],[20,'5. slot v batohu a zlatá jmenovka'],[30,'místo v síni slávy']];
@@ -3442,7 +3443,7 @@ function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties w
 function bossReady(){try{return bossSt.loaded}catch(_){return false}} // ranking includes boss XP: wait for boss data, else positions jump
 function lvlBoardRender(){
   const card=document.getElementById('meRank'),board=document.getElementById('lvlBoard');
-  if(!meId||!acct.user||!residents.length||!bossReady()){card.hidden=board.hidden=true;return}
+  if(!meId||!acct.user||!residents.length||!bossReady()||!xp.loaded){card.hidden=board.hidden=true;return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
   card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
   board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
@@ -3451,7 +3452,8 @@ function lvlBoardRender(){
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
 }
 async function rankOpen(){
-  if(!bossReady()){document.getElementById('rankMe').textContent='Načítám žebříček…';await bossLoad()}
+  if(!bossReady()||!xp.loaded){document.getElementById('rankMe').textContent='Načítám žebříček…';await Promise.all([bossReady()?0:bossLoad(),xp.loaded?0:xpLoad()])}
+  if(!xp.loaded){document.getElementById('rankMe').textContent='Žebříček se teď nepodařilo načíst. Zkus to za chvíli.';document.getElementById('rankList').replaceChildren();document.getElementById('lvlBox').hidden=true;document.getElementById('rankBox').hidden=false;return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1,ol=document.getElementById('rankList'),frag=document.createDocumentFragment();let meLi=null;
   document.getElementById('rankMe').textContent=pos?`Jsi na ${pos}. místě z ${rk.length} hráčů.`:`Hráčů na planetě: ${rk.length}.`;
   for(const [r,v] of rk){const li=document.createElement('li');if(r.id===meId){li.className='is-me';meLi=li}li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);frag.append(li)}
