@@ -207,7 +207,7 @@ body.playing .lvl-board:not([hidden]){display:block}
 .shop-card{width:min(760px,100%)}
 .shop-main{display:flex;gap:18px;flex-wrap:wrap}
 .shop-col{flex:1 1 300px;min-width:0}
-.shop-offers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.shop-offers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 .shop-offer{aspect-ratio:1;border-radius:14px;border:1.5px dashed rgba(255,255,255,.25);background:#1d1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;color:var(--ink-dim);font-size:13px}
 .shop-offer .ic{font-size:26px;opacity:.6}
 button.shop-offer{font:inherit;cursor:pointer;border:2px solid #9aa1ad;padding:6px;gap:3px;color:var(--ink);text-align:center}
@@ -4412,7 +4412,7 @@ function shopRender(){
   INV_BAG.forEach((k,n)=>{if(n>=invBagN(meId)&&!st[k])return;const c=invCell(k,'Slot '+(n+1),'＋',st[k]);c.onclick=()=>{if(sellArm!==st[k])sellArm=null;shopSellShow(st[k])};bag.append(c)});
 }
 // Obchod: základní výbava (dřevěné meče, plátěné kalhoty a rukavice) od středy 25. 11. 12:00. Nákup = jeden zápis: money −cena, /buys/<nick>/<item>=true, /buys/<nick>/last=<item> (hlídají pravidla Firebase)
-// Nabídka obchodu: 3 věci ze 3 různých kategorií (meč, kalhoty, rukavice, štít, batoh) jedna. Mění se ve 12:00 a o půlnoci pražského času, pro všechny hráče stejně.
+// Nabídka obchodu: 4 věci ze 4 různých kategorií (od 4. 12. 12:00 je 4. místo zbraň) (meč, kalhoty, rukavice, štít, batoh) jedna. Mění se ve 12:00 a o půlnoci pražského času, pro všechny hráče stejně.
 // Rarita se losuje podle RARITY.chance (šedá 50, zelená 30, modrá 15).
 let shopCache=null;
 function shopToday(){
@@ -4424,9 +4424,9 @@ function shopToday(){
   let x=0;for(const ch of seed)x=Math.imul(x^ch.charCodeAt(0),2654435761)>>>0;const rnd=()=>{x=Math.imul(x^(x>>>15),2246822519)>>>0;x^=x>>>13;return (x>>>0)/4294967296};
   const tiers=[['','common'],['_u','uncommon'],['_r','rare']],sum=tiers.reduce((a,[,r])=>a+RARITY[r].chance,0);
   const cats=[['wood_sword',3],['cloth_pants',3],['cloth_gloves',3],['wood_shield',4],['cloth_pack',3]];
-  for(let i=cats.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cats[i],cats[j]]=[cats[j],cats[i]]} // 3 různé kategorie z 5
-  const items=cats.slice(0,3).map(([c,cnt])=>{const n=1+Math.floor(rnd()*cnt);let r=rnd()*sum,t='';for(const [suf,ry] of tiers){r-=RARITY[ry].chance;if(r<0){t=suf;break}}return `${c}_${n}${t}`});
-  if(axeOpen(meId))items.push(weaponPick(rnd)); // 4. místo v nabídce: zbraň (meče a sekery)
+  for(let i=cats.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cats[i],cats[j]]=[cats[j],cats[i]]} // 4 různé kategorie z 5
+  const items=cats.slice(0,4).map(([c,cnt])=>{const n=1+Math.floor(rnd()*cnt);let r=rnd()*sum,t='';for(const [suf,ry] of tiers){r-=RARITY[ry].chance;if(r<0){t=suf;break}}return `${c}_${n}${t}`});
+  if(axeOpen(meId))items[3]=weaponPick(rnd); // obchod nabízí 4 věci; od updatu 4. 12. je 4. místo zbraň (meče a sekery)
   return shopCache={items,end,seed,ax:axeOpen(meId)};
 }
 let shopSel=null,shopBusy=false;
