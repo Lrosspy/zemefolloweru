@@ -468,7 +468,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
     <p class="inv-who">Tajemná laboratoř za městem je zamčená a rozpadlá. Opravme ji společně: každé klepnutí na kladivo je jeden úder.</p>
     <div class="mlab-prog"><div class="mlab-bar"><i id="mlabBar"></i></div><p id="mlabTotal">Načítám…</p></div>
     <button type="button" class="mlab-hammer" id="mlabHammer" aria-label="Udeřit kladivem"><span aria-hidden="true">🔨</span></button>
-    <p class="mlab-mine" id="mlabEv" hidden style="color:#ffb347;font-weight:900">🔥 Starosta požehnal dělníkům: do 23:00 se každý úder počítá 2× a za první úder dostaneš Lávový náramek!</p>
+    <p class="mlab-mine" id="mlabEv" hidden style="color:#ffb347;font-weight:900">🔥 Starosta požehnal dělníkům: až do dnešní půlnoci se každý úder počítá 2× a za první úder dostaneš Lávový náramek!</p>
     <p class="mlab-mine" id="mlabMine" aria-live="polite"></p>
     <h3 class="inv-sub">Nejvíc pomáhají</h3>
     <ol class="mlab-top" id="mlabTop"></ol>
@@ -4338,7 +4338,7 @@ function mlabOpen(){
   keys.clear();document.getElementById('mlabBox').hidden=false;mlabRender();mlabLoad();document.getElementById('mlabHammer').focus();
 }
 // Akce „V laboratoři to bouchlo“ – út 1. 12. 18:00–23:00: každý úder se počítá 2× a první úder dá Lávový náramek (/gifts/<nick>/lava, hlídají pravidla)
-var LAB_EV_FROM=1796144400000,LAB_EV_TO=1796162400000;
+var LAB_EV_FROM=1796144400000,LAB_EV_TO=1796252400000;
 function labEvOn(){const t=Date.now();return t>=LAB_EV_FROM&&t<LAB_EV_TO}
 async function labEvGift(){
   if(!labEvOn()||!meId||!acct.user)return;const k=liveKey(meId);if(((inv.gifts||{})[k]||{}).lava)return;
@@ -4491,7 +4491,7 @@ const ITEMS={
   founder_cape:{name:'Plášť zakladatele',slot:'banner',icon:'🧥',img:'img/plast-zakladatele.png',rarity:'legend',hp:50,work:.9,desc:'Zlatý plášť s nápisem Zakladatel planety followerů. Když ho máš na sobě: +50 HP (max 150) a všechny práce (zalévání, farma, lékárna) o 10 % rychleji. Vidí ho všichni na tvých zádech.'},
   arena_shield:{name:'Štít podsvětí',slot:'shield',icon:'🛡️',img:'img/stit-areny.png',rarity:'epic',block:.25,desc:'Padá z příšery na 10. patře arény. Když ho máš na sobě: 25 % šance, že zablokuješ úder příšery a nedostaneš žádné poškození.'},
   arena_boots:{name:'Boty podsvětí',slot:'boots',icon:'🥾',img:'img/boty-areny.png',rarity:'legend',hp:30,dbl:.1,desc:'Padají z příšery na 50. patře arény. Když je máš na sobě: +30 HP a 10 % šance na dvojnásobnou odměnu u bylin, antibiotik, obilí a chleba.'},
-  lava_bracelet:{name:'Lávový náramek',slot:'bracelet',icon:'🔥',img:'img/lavovy-naramek.png',rarity:'epic',crit:.1,stats:'+5 útok v aréně · +10 % kritický zásah',desc:'Dárek z akce „V laboratoři to bouchlo“ (1. 12. 2026) pro každého, kdo pomohl kladivem opravit laboratoř. V aréně +5 k útoku a 10 % šance na kritický zásah (dvojnásobné poškození). V obchodě se koupit ani prodat nedá.'},
+  lava_bracelet:{name:'Lávový náramek',slot:'bracelet',icon:'🔥',img:'img/lavovy-naramek.png',rarity:'epic',crit:.1,stats:'+5 útok v aréně · +10 % kritický zásah',desc:'Dárek z akce „V laboratoři to bouchlo“ (1.–2. 12. 2026) pro každého, kdo pomohl kladivem opravit laboratoř. V aréně +5 k útoku a 10 % šance na kritický zásah (dvojnásobné poškození). V obchodě se koupit ani prodat nedá.'},
   golem_vest:{name:'Lávová golemová vesta',slot:'armor',icon:'🦺',img:'img/lavova-vesta.png',rarity:'legend',hp:100,crit:.2,dodge:.1,stats:'+100 HP · +20 % kritický zásah · +10 % úhyb',desc:'Hlavní výhra Krypty pod planetou: padá v truhle z poraženého Magmového golema (spolu se 100 stříbrnými). Když ji máš na sobě: +100 HP, 20 % šance na kritický zásah (dvojnásobné poškození) a 10 % šance, že úderu uhneš. V obchodě se koupit ani prodat nedá.'},
   wood_sword_1:{name:'Dřevěný cvičák',slot:'weapon',icon:'🗡️',img:'img/drevo-mec-1.png',rarity:'common',dmg:1.3,price:20,stats:'Útok 13 (pěsti 10)',desc:'Hrubě otesaný dřevěný meč na trénink. Pořád lepší než pěsti: útok 13 v aréně a 1,3× DMG v klikačkách na příšery.'},
   wood_sword_2:{name:'Dřevěný meč s provazem',slot:'weapon',icon:'🗡️',img:'img/drevo-mec-2.png',rarity:'common',dmg:1.3,hit:.05,price:20,stats:'Útok 13 · +5 % šance zásahu',desc:'Rukojeť omotaná provazem, meč pevně drží v ruce. Útok 13 a v aréně +5 % šance, že trefíš. 1,3× DMG v klikačkách.'},
