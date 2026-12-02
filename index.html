@@ -185,6 +185,30 @@ body.playing .lvl-board:not([hidden]){display:block}
 .label.player.lv20{background:#3a2a08;border-color:#ffc300;color:#ffe08a}
 .inv{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,5,16,.6);padding:16px;box-sizing:border-box}
 .inv[hidden]{display:none}
+.map-card{position:relative;width:min(1180px,100%);max-height:calc(100vh - 32px);overflow:auto;box-sizing:border-box;padding:18px 22px 22px;border-radius:22px;color:#e8ecff;border:2px solid rgba(90,170,255,.45);box-shadow:0 0 40px rgba(60,140,255,.25),inset 0 0 40px rgba(60,140,255,.12);background:radial-gradient(1.5px 1.5px at 30px 40px,#fff,transparent) 0 0/220px 220px,radial-gradient(1px 1px at 140px 120px,#cfe4ff,transparent) 0 0/220px 220px,radial-gradient(1px 1px at 80px 190px,#9fc4ff,transparent) 0 0/220px 220px,radial-gradient(ellipse at 25% 45%,#16245a,#060818 60%)}
+.map-card header{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.map-card h2{margin:0;font:italic 900 clamp(28px,5vw,50px)/1.05 system-ui,sans-serif;background:linear-gradient(180deg,#e6fbff,#6fd8ff 55%,#2a9be8);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 12px rgba(70,190,255,.7))}
+.map-card header p{margin:0;flex:1;min-width:200px;font-size:14px;color:#c9d6ff}
+.map-main{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+.map-globe{position:relative;flex:1 1 380px;max-width:580px;aspect-ratio:1}
+.map-globe>img{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 0 50px rgba(70,160,255,.55)}
+.map-pin{position:absolute;transform:translate(-50%,-50%);width:40px;height:40px;border-radius:50%;border:3px solid #fff;font:900 16px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.55);padding:0;z-index:2}
+.map-pin:hover,.map-pin.sel{transform:translate(-50%,-50%) scale(1.15);box-shadow:0 0 18px rgba(255,255,255,.8)}
+.map-lbl{position:absolute;transform:translateX(-50%);margin-top:22px;white-space:nowrap;padding:2px 8px;border-radius:999px;background:rgba(8,10,30,.88);border:1px solid rgba(255,255,255,.35);font-size:11.5px;font-weight:900;color:#fff;pointer-events:none;z-index:1}
+.map-ice{position:absolute;right:-1%;top:-1%;width:15%;aspect-ratio:1;border-radius:50%;border:0;padding:0;cursor:pointer;background:radial-gradient(circle at 35% 30%,#fff,#bfe6ff 30%,#5aa9e6 65%,#1d4f9a);box-shadow:inset -8px -8px 16px rgba(0,20,70,.6),0 0 24px rgba(150,215,255,.75);z-index:2}
+.map-pop{position:absolute;z-index:4;width:min(230px,60%);display:flex;flex-direction:column;gap:4px;padding:14px;border-radius:16px;background:linear-gradient(180deg,rgba(28,22,60,.97),rgba(12,10,30,.97));border:3px solid #ffc300;box-shadow:0 12px 34px rgba(0,0,0,.6),0 0 22px rgba(255,195,0,.35);box-sizing:border-box}
+.map-pop[hidden]{display:none}
+.map-pop b{font-size:18px;color:#fff}.map-pop span{font-size:13px;color:#d6dcf5;line-height:1.35}
+.map-go{margin-top:8px;border:2px solid #fff3b0;border-radius:12px;padding:10px;min-height:44px;background:linear-gradient(180deg,#ffe066,#ffb800);color:#2a1a00;font:900 16px system-ui,sans-serif;cursor:pointer;box-shadow:0 4px 0 #b37a00}
+.map-side{flex:1 1 380px;display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;align-items:start}
+.map-grp{display:flex;flex-direction:column;gap:2px;padding:10px;border-radius:16px;border:2px solid var(--c);background:linear-gradient(180deg,rgba(38,30,92,.82),rgba(12,12,38,.9))}
+.map-grp h3{margin:0 0 4px;font-size:15px;letter-spacing:1px;text-transform:uppercase;color:var(--c)}
+.map-row{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:10px;padding:5px 6px;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.map-row:hover,.map-row.sel{background:rgba(255,211,77,.16)}
+.map-row i{flex:none;width:30px;height:30px;border-radius:50%;border:2px solid #fff;display:grid;place-items:center;font-style:normal;font-weight:900;font-size:14px}
+.map-row b{display:block;font-size:14px;color:#fff}.map-row small{font-size:12px;color:#c3cbea}
+.map-extra{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+#mapBtn,#playMap{border-color:#ffc300;color:#ffd84a;font-weight:900}
 .inv-card{width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#15122b;border:1px solid var(--panel-line);border-radius:18px;padding:18px 18px 20px;box-sizing:border-box;color:var(--ink)}
 .inv-card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
 .inv-card h2{margin:0;font-size:18px}
@@ -431,6 +455,16 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
     <p class="inv-detail" id="labNote"></p>
   </div>
 </section>
+<section class="inv" id="mapBox" hidden aria-labelledby="mapTitle">
+  <div class="map-card">
+    <header><h2 id="mapTitle">MAPA PLANETY</h2><p>Klikni na místo a postava se tam hned přenese.</p><button type="button" id="mapClose">Zavřít</button></header>
+    <div class="map-main">
+      <div class="map-globe" id="mapGlobe"><img src="img/mapa-planeta.webp" alt="Planeta followerů shora"><button type="button" class="map-ice" id="mapIce" aria-label="Ledová planeta"></button><div class="map-pop" id="mapPop" hidden></div></div>
+      <div class="map-side"><div id="mapList" style="display:contents"></div>
+        <div class="map-extra"><button type="button" id="mapPeople">Obyvatelé</button><button type="button" id="mapWhole">Celá planeta</button><button type="button" id="mapTown">Ke městu</button></div></div>
+    </div>
+  </div>
+</section>
 <section class="inv" id="shopBox" hidden aria-labelledby="shopTitle">
   <div class="inv-card shop-card">
     <header><h2 id="shopTitle">🛒 Obchod planety</h2><button type="button" id="shopClose">Zavřít</button></header>
@@ -647,6 +681,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <button id="whole" type="button">Celá planeta</button>
   <button id="town" type="button">Ke městu</button>
   <button id="iceBtn" type="button">Ledová planeta ❄️</button>
+  <button id="mapBtn" type="button" hidden>🗺️ Mapa</button>
 </div>
 
 <div class="play-ui" id="playUi" hidden>
@@ -655,7 +690,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <div class="abduct-flash" id="abductFlash" aria-hidden="true"></div>
   <div class="joy" id="joy" hidden aria-label="Joystick pro chůzi"><i id="joyKnob"></i></div>
   <button class="jump-btn" id="jumpBtn" type="button" hidden>Skok</button>
-  <div class="play-bar"><button type="button" id="playInv">Inventář 🎒</button><button type="button" id="playArena" hidden>Aréna ⚔️</button><button type="button" id="playDungeon" hidden>Krypta 💀</button></div>
+  <div class="play-bar"><button type="button" id="playInv">Inventář 🎒</button><button type="button" id="playArena" hidden>Aréna ⚔️</button><button type="button" id="playDungeon" hidden>Krypta 💀</button><button type="button" id="playMap" hidden>🗺️ Mapa</button></div>
   <button class="water-btn" id="waterBtn" type="button" hidden>💧 Zalít kytky</button>
   <button class="water-btn quest-btn" id="questBtn" type="button" hidden>🌱 Mluvit se zahradnicí</button>
   <button class="water-btn shop-btn" id="shopBtn" type="button" hidden>🛒 Otevřít obchod</button>
@@ -1432,7 +1467,7 @@ function dungeonGo(){
   if(hp.dead){toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.');return}
   location.href='dungeon.html'+digLook();
 }
-function arenaVis(){const d=dungeonOpen();for(const id of['dungeonBtn','playDungeon']){const b=document.getElementById(id);if(b)b.hidden=!(meId&&d)}const o=arenaOpen();portal.visible=o;const b=document.getElementById('arenaBtn');if(b)b.hidden=!(meId&&o);const pb=document.getElementById('playArena');if(pb)pb.hidden=!(meId&&o)}
+function arenaVis(){const d=dungeonOpen();for(const id of['dungeonBtn','playDungeon']){const b=document.getElementById(id);if(b)b.hidden=!(meId&&d)}const o=arenaOpen();portal.visible=o;const b=document.getElementById('arenaBtn');if(b)b.hidden=!(meId&&o);const pb=document.getElementById('playArena');if(pb)pb.hidden=!(meId&&o);mapVis()}
 setInterval(arenaVis,30000);
 function drawBossTag(u,dead,hp){
   const c=u.cv.getContext('2d'),W=u.cv.width,H=u.cv.height;
@@ -4877,6 +4912,78 @@ function stopPlay(){
 }
 playBtn.onclick=startPlay;
 document.getElementById('playExit').onclick=stopPlay;
+
+// ---------- Mapa planety (update 4. 12. 2026 12:00, admin dřív): místo tlačítek Aréna, Krypta, Minihry, Obyvatelé, Celá planeta, Ke městu a Ledová planeta ----------
+// Klik na místo = teleport postavy (spustí hru za postavu, když neběží); minihry rovnou otevře. x, y = poloha špendlíku v % obrázku img/mapa-planeta.webp.
+const MAP_GROUPS=[['m','Minihry','#b98cff','#7d3cf0','#fff'],['w','Práce a suroviny','#6fe07f','#22a83c','#0d2410'],['s','Obchod','#ffcf3a','#e09a00','#2a1a00'],['o','Ostatní','#7cc4ff','#2f7fe0','#fff']];
+const MAP_PLACES=[
+  ['arena','Aréna','Tahové souboje s příšerami, patra a stříbrné.','m',77.9,44.3],
+  ['krypta','Krypta','3D dungeon s klíči a bossem Magmovým golemem.','m',91.7,46.7],
+  ['dira','Cesta do středu země','Kopej co nejhlouběji, žebříček hráčů.','m',85.2,37.6],
+  ['ice','Ledová planeta','Let k ledové planetě v dálce.','m',null,null],
+  ['farma','Farmář','Zasej, zalij a sklid obilí na polích.','w',19.5,53],
+  ['pekarka','Pekařka','Z 5 obilí upeče chleba, chleba vykoupí.','w',8.7,58.4],
+  ['zahrada','Zahradnice','Úkoly se zaléváním kytek za XP.','w',50.3,51.7],
+  ['lekarna','Lékárna','Z bylin uvaříš antibiotika.','w',16.1,71.8],
+  ['lab','Laboratoř','Pomoz kladivem s opravou.','w',32.2,73.2],
+  ['obchod','Obchod planety','Kupuj výbavu a zbraně, prodávej věci.','s',11.4,36.9],
+  ['dum','Můj dům','Domov tvé postavy a kytky k zalévání.','o',40.3,43],
+  ['hrbitov','Hřbitov','Oživ kamarády u hrobu.','o',79.2,60.4]];
+const mapOn=()=>axeOpen(meId);
+let mapSel=null;
+function mapVis(){ // volá ji i arenaVis už při startu, proto bez const z téhle části (TDZ)
+  const on=axeOpen(meId);for(const id of ['mapBtn','playMap']){const b=document.getElementById(id);if(b)b.hidden=!on||(id==='playMap'&&!meId)}
+  if(on)for(const id of ['arenaBtn','dungeonBtn','games','openList','whole','town','iceBtn','playArena','playDungeon']){const b=document.getElementById(id);if(b)b.hidden=true}
+}
+const mapNear=(dir,k)=>{const a=dir.angleTo(START);return a<1e-4?dir.clone():slerpDir(dir,START,Math.min(.9,k/a))};
+function mapTarget(id){
+  if(id==='dira')return BASE.dir.clone().add(tangentOf(BASE.dir).multiplyScalar(Math.tan(.09))).normalize();
+  if(id==='farma'||id==='pekarka'){const g=farmGroup();if(!g)return mapNear(SITES.farmer.dir,.06);return mapNear(farmWorld(id==='farma'?g.userData.farm.hand:g.userData.farm.baker),.014)}
+  if(id==='zahrada')return mapNear(questNpc&&questNpc.userData.pos?questNpc.userData.pos:gardenDoor(),.012);
+  if(id==='lekarna'){const l=labPos();return l?mapNear(l,.012):mapNear(SITES.pharmacy.dir,.07)}
+  if(id==='lab')return mlabDoor();
+  if(id==='obchod')return shopDoor();
+  if(id==='hrbitov')return mapNear(CEM,CEM_R*1.15);
+  if(id==='dum'){for(const h of houses.values())if(h.standDir&&String(h.sig||'').split('|').includes(meId))return h.standDir.clone();return null}
+  return null;
+}
+function mapClose(){document.getElementById('mapBox').hidden=true}
+function mapGo(id){
+  const P=MAP_PLACES.find(p=>p[0]===id);if(!P)return;
+  if(id==='arena'){mapClose();arenaGo();return}
+  if(id==='krypta'){mapClose();dungeonGo();return}
+  if(id==='ice'){mapClose();if(play)stopPlay();flyToIce();return}
+  if(!meId||!acct.user){toast('🗺️ Teleport funguje po přihlášení přes Google.');return}
+  const dir=mapTarget(id);if(!dir){toast('🗺️ Tohle místo teď nejde najít.');return}
+  if(!play)startPlay();if(!play)return;
+  play.p.copy(dir).normalize();const f=tangentize(START.clone().sub(play.p),play.p);play.f.copy(f);play.face.copy(f);play.speed=0;play.camInit=false;
+  mapClose();liveSend(performance.now(),true);toast('✨ Teleport: '+P[1]);
+}
+function mapRender(){
+  const g=document.getElementById('mapGlobe'),list=document.getElementById('mapList'),num={};g.querySelectorAll('.map-pin,.map-lbl').forEach(e=>e.remove());list.replaceChildren();
+  MAP_PLACES.forEach((p,i)=>num[p[0]]=i+1);const grp=c=>MAP_GROUPS.find(q=>q[0]===c),dot=G=>`background:radial-gradient(circle at 35% 30%,${G[2]},${G[3]});color:${G[4]}`;
+  for(const [id,name,,c,x,y] of MAP_PLACES){if(x==null)continue;const G=grp(c);
+    const b=document.createElement('button');b.type='button';b.className='map-pin'+(mapSel===id?' sel':'');b.style.cssText=`left:${x}%;top:${y}%;`+dot(G);b.textContent=num[id];b.setAttribute('aria-label',name);b.onclick=()=>{mapSel=id;mapRender()};
+    const l=document.createElement('span');l.className='map-lbl';l.style.cssText=`left:${x}%;top:${y}%`;l.textContent=name;g.append(b,l)}
+  for(const G of MAP_GROUPS){const sec=document.createElement('section');sec.className='map-grp';sec.style.setProperty('--c',G[2]);const h=document.createElement('h3');h.textContent=G[1];sec.append(h);
+    for(const [id,name,what,c] of MAP_PLACES){if(c!==G[0])continue;const r=document.createElement('button');r.type='button';r.className='map-row'+(mapSel===id?' sel':'');r.innerHTML='<i></i><span><b></b><small></small></span>';
+      const i=r.querySelector('i');i.textContent=num[id];i.style.cssText=dot(G);r.querySelector('b').textContent=name;r.querySelector('small').textContent=what;r.onclick=()=>{mapSel=id;mapRender()};sec.append(r)}
+    list.append(sec)}
+  const pop=document.getElementById('mapPop'),P=MAP_PLACES.find(p=>p[0]===mapSel);if(!P){pop.hidden=true;return}
+  pop.replaceChildren();const b=document.createElement('b');b.textContent=P[1];const t=document.createElement('span');t.textContent=P[2];
+  const go=document.createElement('button');go.type='button';go.className='map-go';go.textContent=['arena','krypta','ice'].includes(P[0])?'Vstoupit':'Teleportovat';go.onclick=()=>mapGo(P[0]);pop.append(b,t,go);pop.hidden=false;
+  const x=P[4]??86,y=P[5]??10;pop.style.left=Math.max(2,Math.min(x+5,40))+'%';pop.style.top=Math.max(2,Math.min(y-10,58))+'%';
+}
+function mapOpen(){mapSel=null;keys.clear();mapRender();document.getElementById('mapBox').hidden=false}
+for(const id of ['mapBtn','playMap'])document.getElementById(id).onclick=mapOpen;
+document.getElementById('mapClose').onclick=mapClose;
+document.getElementById('mapIce').onclick=()=>{mapSel='ice';mapRender()};
+document.getElementById('mapPeople').onclick=()=>{mapClose();if(play)stopPlay();renderList();sheet.hidden=false;bar.hidden=true};
+document.getElementById('mapWhole').onclick=()=>{mapClose();if(play)stopPlay();document.getElementById('whole').onclick()};
+document.getElementById('mapTown').onclick=()=>{mapClose();if(play)stopPlay();document.getElementById('town').onclick()};
+document.getElementById('mapBox').addEventListener('keydown',e=>{if(e.key==='Escape')mapClose();e.stopPropagation()});
+document.getElementById('mapBox').addEventListener('click',e=>{if(e.target.id==='mapBox')mapClose()});
+mapVis();
 
 function obstacles(){ // houses and the fountain can't be walked through
   const o=[];
