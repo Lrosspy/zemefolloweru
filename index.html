@@ -4261,8 +4261,10 @@ function weaponRefresh(o,w){ // meč v pravé ruce (Zubatý meč má vlastní mo
   if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
   o.userData.twoHand=!!(want&&(AXE_ITEMS[want]||{}).twoHand);
 }
+// Železný hněv v klidu na planetě: topůrko šikmo dolů, dopředu a přes tělo, ostří k zemi
+const AXE_LOW_P=(()=>{const Y=new THREE.Vector3(-.4,-.38,.83).normalize(),X=new THREE.Vector3(0,-1,0).addScaledVector(Y,Y.y).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_axQ1=new THREE.Quaternion(),_axQ2=new THREE.Quaternion();
 function axeHand(id){ // sekera v ruce postavy (model ze sekery.js, v metrech -> zmenšený na postavičku); Železný hněv nízko oběma rukama
-  const a=AXE_ITEMS[id],w=new THREE.Group(),ax=makeAxeItem(id);ax.scale.setScalar({rezavy_zub:.16,sepot_oceli:.14,zelezny_hnev:.115}[a.model]);ax.rotation.y=-Math.PI/2;w.add(ax);
+  const a=AXE_ITEMS[id],w=new THREE.Group(),ax=makeAxeItem(id);ax.scale.setScalar({rezavy_zub:.16,sepot_oceli:.14,zelezny_hnev:.085}[a.model]);ax.rotation.y=-Math.PI/2;w.add(ax);
   w.position.y=.048;w.rotation.x=a.twoHand?2.5:1.9;return w;
 }
 function clothRefresh(o,pants,gloves,shield,pack,weapon){ // plátěné kalhoty (přes nohy), rukavice (přes ruce), dřevěný štít a batoh
@@ -4713,7 +4715,8 @@ function poseAvatar(a,T,speed){ // speed 0..1: swing legs and arms
   if(p.legL){p.legL.rotation.x=s*.8;p.legR.rotation.x=-s*.8}
   if(p.armL)p.armL.rotation.set(-s*.7,0,-.12);
   if(p.armR)p.armR.rotation.set(s*.7,0,p.armUp?Math.PI+.12:.12);
-  if(a.fig&&a.fig.userData.twoHand&&p.armUp){p.armL.rotation.set(-.55-s*.1,0,.62);p.armR.rotation.set(-.55-s*.1,0,Math.PI-.62)} // Železný hněv: obě ruce na topůrku nízko před tělem
+  if(a.fig&&a.fig.userData.twoHand&&p.armUp&&p.armL){p.armL.rotation.set(-.46+s*.08,0,.64);p.armR.rotation.set(-.45+s*.08,0,2.7); // Železný hněv: obě ruce na topůrku u boku (spočítáno, aby se ruce potkaly)
+    const w=p.armR.getObjectByName('handWeapon');if(w&&w.children[0])w.quaternion.copy(_axQ1.copy(p.armR.quaternion).invert().multiply(AXE_LOW_P)).multiply(_axQ2.copy(w.children[0].quaternion).invert())}
 }
 // jump: the feet rise to about the character's waist
 const GRAV=1.76,JUMP_V=.44;
