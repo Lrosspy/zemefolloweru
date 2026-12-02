@@ -75,6 +75,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="monsters.js"></script>
+<script src="sekery.js"></script>
 </head>
 <body>
 <header class="hud"><b>Krypta pod planetou</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
@@ -544,6 +545,9 @@ function animHero(h,sp,dt,t,air){
   h.arms.forEach((A,i)=>{const s=Math.sin(ph+i*Math.PI);
     if(i===0&&h.shield){A.sp.rotation.x=-.5+s*.1*a;A.sp.rotation.z=-.32;A.el.rotation.x=-1.05}
     else{A.sp.rotation.x=-s*amp*.9*a+Math.sin(t*1.6+i)*.02;A.sp.rotation.z=(i?1:-1)*.1;A.el.rotation.x=-.15-.5*a-.3*run}});
+  if(h.twoHand){const R=h.arms[1],Lf=h.arms[0],b=Math.sin(t*1.6)*.03;
+    R.sp.rotation.x=-.35+b;R.sp.rotation.z=.18;R.el.rotation.x=-.55;Lf.sp.rotation.x=-.7+b;Lf.sp.rotation.z=.62;Lf.el.rotation.x=-.75;
+    h.torso.rotation.y+=-.25}
   if(h.lantern)h.lantern.rotation.x=Math.sin(ph*2)*.25*a;
   if(h.cape)h.cape.rotation.x=.08+.45*a+.25*run+Math.sin(t*2.3)*.03;
   h.body.position.y=.95+Math.abs(Math.sin(ph))*.045*a-.03*run+Math.sin(t*2)*.004;
@@ -598,16 +602,18 @@ const TIERED={ // šedá / zelená (_u) / modrá (_r)
   cloth_pack_3:['Pletený batoh','backpack','🎒','platno-batoh-3',[{slots:2,hp:5},{slots:5,hp:8},{slots:8,hp:12}]]};
 for(const [k,[name,slot,icon,img,t]] of Object.entries(TIERED))t.forEach((u,n)=>{ITEMS[k+['','_u','_r'][n]]={name,slot,icon,img:'img/'+img+'.png',rarity:['common','uncommon','rare'][n],...u}});
 const tierOf=id=>/_r$/.test(id||'')?2:/_u$/.test(id||'')?1:0,baseOf=id=>String(id||'').replace(/_[ur]$/,'');
-const statTxt=it=>[it.slot==='weapon'?`Útok ${Math.round(it.dmg*10)}`:'',it.dmgAdd?`+${String(it.dmgAdd).replace('.',',')} útok`:'',it.hit?`${it.hit>0?'+':'−'}${Math.round(Math.abs(it.hit)*100)} % zásah`:'',
+const statTxt=it=>it.axeTxt||[it.slot==='weapon'?`Útok ${Math.round(it.dmg*10)}`:'',it.dmgAdd?`+${String(it.dmgAdd).replace('.',',')} útok`:'',it.hit?`${it.hit>0?'+':'−'}${Math.round(Math.abs(it.hit)*100)} % zásah`:'',
   it.block?`${Math.round(it.block*100)} % blok`:'',it.crit?`+${Math.round(it.crit*100)} % kritický zásah`:'',it.dodge?`+${Math.round(it.dodge*100)} % úhyb`:'',it.slots?`+${it.slots} políček`:'',it.hp?`+${it.hp} HP`:'',it.atk?`+${it.atk} útok`:'',it.def?`nepřítel trefí o ${Math.round(it.def*100)} % méně`:'',
   it.use==='eat'?'+20 HP':'',it.use==='heal'?'vyléčí všechny životy':''].filter(Boolean).join(' · ')||'bez bonusu';
 const SLOTS=[['talisman','Talisman','🧿'],['helmet','Helma','⛑️'],['necklace','Náhrdelník','📿'],['weapon','Zbraň','🗡️'],['armor','Brnění / vesta','🦺'],['shield','Štít','🛡️'],
   ['gloves','Rukavice','🧤'],['pants','Kalhoty','👖'],['bracelet','Náramek','⌚'],['backpack','Batoh','🎒'],['boots','Boty','🥾'],['banner','Banner','🚩']];
+for(const [k,a] of Object.entries(AXE_ITEMS))ITEMS[k]={name:a.name,slot:'weapon',icon:'🪓',img:a.img,rarity:a.rarity,dmg:a.atk/10,crit:a.crit||0,twoHand:!!a.twoHand,axeTxt:axeStats(k)}; // sekery (sekery.js)
 const BAG=Array.from({length:20},(_,i)=>'bag'+(i+1));
 
 /* ---------- výbava vidět na postavě ---------- */
 const rcol=id=>RAR[(ITEMS[id]||{}).rarity||'common'][1];
 function makeWeapon(id){
+  if(AXE_ITEMS[id]){const w=new THREE.Group(),ax=makeAxeItem(id),a=AXE_ITEMS[id];ax.rotation.y=-Math.PI/2;if(a.twoHand){ax.scale.setScalar(.85);ax.rotation.z=.35}w.add(ax);w.rotation.x=a.twoHand?Math.PI/2+.75:Math.PI/2;w.userData.axe=ax;return w} // sekera: ostří dolů
   const g=new THREE.Group(),b=baseOf(id),t=tierOf(id),rc=rcol(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
   const steel=M({color:0xc9ced6,metalness:.85,roughness:.25}),wood=M({color:0x8b5a2b,roughness:.8}),grip=M({color:0x3b2414,roughness:.9});
   A(new THREE.CylinderGeometry(.022,.022,.16,8),grip);
@@ -661,7 +667,7 @@ function makePack(id){
 }
 function dressHero(h,gear){
   for(const a of Object.values(h.at))a.clear();
-  h.cape=null;h.shield=!!gear.shield;h.armShield=null;h.blockShield=null;
+  h.cape=null;h.shield=!!gear.shield;h.armShield=null;h.blockShield=null;h.twoHand=!!(AXE_ITEMS[gear.weapon]||{}).twoHand;
   const A=(p,geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,p);
   const tint=id=>M({color:rcol(id),emissive:rcol(id),emissiveIntensity:.35,roughness:.5});
   // kalhoty
@@ -761,6 +767,7 @@ function invState(){ // stejné rozložení jako inventář na planetě
   if(sv)for(const [sl,it] of Object.entries(sv))if(own.includes(it)&&!used.has(it)&&(BAG.includes(sl)||ITEMS[it].slot===sl)){s[sl]=it;used.add(it)}
   for(const it of own){if(used.has(it))continue;const sl=ITEMS[it].slot;
     const fr=!sv&&sl!=='bag'&&!s[sl]?sl:BAG.slice(0,bagN()).find(b=>!s[b]);if(fr){s[fr]=it;used.add(it)}}
+  if(s.shield&&(ITEMS[s.weapon]||{}).twoHand){const sh=s.shield,b=BAG.slice(0,bagN()).find(x=>!s[x]);delete s.shield;if(b)s[b]=sh} // Železný hněv: obouruční, bez štítu
   return s;
 }
 const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k];return g};
@@ -876,6 +883,7 @@ async function invClick(key){
   if(BAG.slice(nAfter(next.backpack)).some(b=>next[b])){d.textContent='🎒 Nejdřív vyndej věci z políček navíc, jinak by se do menšího batohu nevešly.';return}
   const prev=st.equip;st.equip=next;refreshGear();renderInv();
   d.textContent=`${it.name} · ${RAR[it.rarity][0]} · ${statTxt(it)}`+(st.gear[it.slot]===item?' · máš na sobě':' · v batohu');
+  if(it.twoHand){const w=document.createElement('span');w.style.cssText='color:#ff4d4d;font-weight:800';w.textContent=' · '+AXE_WARN;d.append(w)}
   if(!st.demo&&!await api('PUT','equip/'+liveKey(st.nick),next)){st.equip=prev;refreshGear();renderInv();d.textContent='Nepodařilo se uložit. Zkus to znovu.'}
 }
 function openInv(){if(!gateEl.hidden)return;relock=locked();unlockMouse();for(const k in keys)keys[k]=false;renderInv();invEl.hidden=false;$('invX').focus()}
@@ -973,10 +981,11 @@ function doHits(c){
   for(const e of enemies){
     if(e.dead)continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=Math.hypot(dx,dz);
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
-    const crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0),n=Math.max(1,Math.round(base*c.mul*(.9+Math.random()*.2)*(crit?2:1)));
+    const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
+    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0),b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
     e.hp-=n;e.flash=.18;any=true;
     if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;if(free(kx,kz))e.g.position.set(kx,0,kz)}
-    pop(e.g.position.clone().setY(2),(crit?'KRIT! ':'')+'-'+n,crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
+    pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
     if(e.hp<=0){e.dead=.001;if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen! Vypadla truhla.');bossChest(e.g.position.x,e.g.position.z)}st.kills++;hud();toast('💀 '+e.d.name+' padl!');roomKey(e)}
   }
   if(any)shake=Math.max(shake,atk.i===2?.35:.15);
@@ -1443,12 +1452,13 @@ function loop(){
   vy-=12*dt;p.y=Math.max(gy,p.y+vy*dt);if(p.y<=gy){p.y=gy;vy=0}}
   // útoky
   if(atk.i>=0&&!pz){
-    const c=COMBO[atk.i];atk.t+=dt;const k=atk.t/c.dur;
+    const c=COMBO[atk.i];atk.t+=dt/axeDur(st.gear.weapon);const k=atk.t/c.dur;
     if(!atk.hit&&k>=c.imp){atk.hit=true;doHits(c)}
     if(atk.i===2&&k>.25&&k<.5){const fx=Math.sin(hero.g.rotation.y)*3*dt,fz=Math.cos(hero.g.rotation.y)*3*dt;if(free(p.x+fx,p.z+fz)){p.x+=fx;p.z+=fz}}
     if(k>=1){if(atk.queued&&atk.i<2)startHit(atk.i+1);else{atk.last=atk.i;atk.lastEnd=t;atk.i=-1}}
   }
   animHero(hero,speed,dt,t,p.y>gy+.05);
+  {const w=hero.at.handR.children[0],ax=w&&w.userData.axe;if(ax){axeAuraTick(ax,t);axeWave(ax,t,atk.i>=0?1:0)}}
   if(atk.i>=0)atkPose(hero,atk.i,atk.t/COMBO[atk.i].dur);
   blockAmt+=((st.block&&atk.i<0&&!st.dead&&!pz?1:0)-blockAmt)*Math.min(1,dt*14);
   if(blockAmt>.01){const A=hero.arms[0],W=hero.arms[1],k=blockAmt,mx=(o,v)=>o+(v-o)*k;

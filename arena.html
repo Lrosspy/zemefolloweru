@@ -83,6 +83,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <div class="crowd" id="crowdW" aria-live="polite"><div class="cbar"><i id="crowd"></i></div><span id="crowdT">Diváci 0 %</span></div>
 <nav class="acts" aria-label="Tvůj tah"><div class="row4" id="rowAtk"></div><div class="row5" id="rowMove"></div></nav>
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div><h1 id="mT"></h1><p id="mP"></p><div class="row" id="mRow"></div></div></section>
+<script src="sekery.js"></script>
 <script>
 (()=>{
 const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
@@ -102,6 +103,7 @@ const TRACK=10,REST=20,STA_REST=40,STA_REGEN=6,HAND=10,CROWD_MAX=100;
 const W8={boss_sword:2.5,basic_sword:1.2,basic_sword_g:1.3,wood_sword_1:1.3,wood_sword_2:1.3,wood_sword_3:1.4,wood_sword_1_u:1.4,wood_sword_2_u:1.4,wood_sword_3_u:1.5,wood_sword_1_r:1.6,wood_sword_2_r:1.6,wood_sword_3_r:1.8},TAL={earth_heart_1:1.5,earth_heart_2:1.2,earth_heart_3:1},BRC={lava_bracelet:5},BRC_CRIT={lava_bracelet:.1};
 // základní výbava z obchodu: šance zásahu u meče, výdrž u kalhot, útok a obrana u rukavic, HP u kalhot a rukavic
 const HIT={wood_sword_2:.05,wood_sword_3:-.05,wood_sword_2_u:.08,wood_sword_3_u:-.03,wood_sword_2_r:.12},STA={cloth_pants_3:10,cloth_pants_3_u:15,cloth_pants_3_r:25},ATKG={cloth_gloves_2:1,cloth_gloves_2_u:2,cloth_gloves_2_r:3},DEF={cloth_gloves_3:.05,cloth_gloves_3_u:.08,cloth_gloves_3_r:.12};
+for(const [k,a] of Object.entries(AXE_ITEMS)){W8[k]=a.atk/10;if(a.hit)HIT[k]=a.hit} // sekery (sekery.js)
 const CLOTH_HP={cloth_pants_1:5,cloth_pants_2:7,cloth_pants_3:5,cloth_gloves_1:5,cloth_gloves_2:3,cloth_gloves_3:5,cloth_pants_1_u:8,cloth_pants_2_u:10,cloth_pants_3_u:8,cloth_gloves_1_u:8,cloth_gloves_2_u:5,cloth_gloves_3_u:8,cloth_pants_1_r:12,cloth_pants_2_r:15,cloth_pants_3_r:12,cloth_gloves_1_r:12,cloth_gloves_2_r:8,cloth_gloves_3_r:12};
 // dřevěné štíty a batohy z obchodu (šedá / _u zelená / _r modrá)
 const tierOf=id=>/_r$/.test(id||'')?2:/_u$/.test(id||'')?1:0,baseOf=id=>String(id||'').replace(/_[ur]$/,'');
@@ -115,12 +117,14 @@ const MOVE={step:{d:1,sta:4},run:{d:3,sta:12},back:{d:-1,sta:4},jump:{d:-1,sta:1
 function monsterOf(f){const tier=Math.floor(f/10);return {hp:tier?105+5*tier:100,dmg:15+5*tier}} // 1–9: 100/15 · 10–19: 110/20 · každých dalších 10 pater +5/+5
 function playerDmg(gear){return Math.round(HAND*(W8[gear.weapon]||1)+(TAL[gear.talisman]||0)+(ATKG[gear.gloves]||0)+(BRC[gear.bracelet]||0))}
 const fighter=(pos,hp,max,dmg,smax=100)=>({pos,hp,max,dmg,sta:smax,smax,jump:false,rage:false,hit:0});
-function newFight(f,hp,hpMax,gear){const m=monsterOf(f),p=fighter(0,hp,hpMax,playerDmg(gear),100+(STA[gear.pants]||0)+shieldStat(gear,'sta'));p.hit=HIT[gear.weapon]||0;if(gear.armor==='golem_vest'){p.crit=.2;p.dodge=.1}if(BRC_CRIT[gear.bracelet])p.crit=(p.crit||0)+BRC_CRIT[gear.bracelet];const mon=fighter(TRACK,m.hp,m.hp,m.dmg);mon.hit=-(DEF[gear.gloves]||0)-shieldStat(gear,'def');return {f,p,m:mon,crowd:0,block:shieldStat(gear,'b'),over:null}}
+function newFight(f,hp,hpMax,gear){const m=monsterOf(f),p=fighter(0,hp,hpMax,playerDmg(gear),100+(STA[gear.pants]||0)+shieldStat(gear,'sta'));p.hit=HIT[gear.weapon]||0;{const ax=AXE_ITEMS[gear.weapon];if(ax){p.axe=ax;if(ax.crit)p.crit=(p.crit||0)+ax.crit}}if(gear.armor==='golem_vest'){p.crit=.2;p.dodge=.1}if(BRC_CRIT[gear.bracelet])p.crit=(p.crit||0)+BRC_CRIT[gear.bracelet];const mon=fighter(TRACK,m.hp,m.hp,m.dmg);mon.hit=-(DEF[gear.gloves]||0)-shieldStat(gear,'def');return {f,p,m:mon,crowd:0,block:shieldStat(gear,'b'),over:null}}
 const dist=S=>S.m.pos-S.p.pos;
+// výdrž útoku: sekera pomalejší / rychlejší = dražší / levnější útoky, Rezavý zub (Základní) levnější rychlý útok
+const staOf=(A,a)=>{const x=A.axe;let n=ATK[a].sta;if(x){n*=x.speed?1-x.speed:1;if(a==='quick'&&x.quickSta)n+=x.quickSta}return Math.round(n)};
 const atkDmg=(A,a,boost)=>Math.round(A.dmg*ATK[a].mul*(boost?1.5:1));
 function canDo(S,who,a){
   const A=S[who],d=dist(S);
-  if(ATK[a])return d<=1&&A.sta>=ATK[a].sta;
+  if(ATK[a])return d<=1&&A.sta>=staOf(A,a);
   if(a==='step'||a==='run')return d>1&&A.sta>=MOVE[a].sta;
   if(a==='back')return A.sta>=MOVE.back.sta&&(who==='p'?A.pos>0:A.pos<TRACK);
   if(a==='jump')return A.sta>=MOVE.jump.sta;
@@ -143,7 +147,7 @@ function doAct(S,who,a,rnd){
   }else if(a==='taunt'){cr(30);foe.rage=true;ev.push({who,kind:'taunt'})}
   else if(a==='roar'){ev.push({who,kind:'roar'})}
   else{
-    const A=ATK[a];me.sta-=A.sta;const boost=who==='p'&&S.crowd>=CROWD_MAX;
+    const A=ATK[a];me.sta-=staOf(me,a);const boost=who==='p'&&S.crowd>=CROWD_MAX;
     const chance=A.hit+(me.hit||0)-(me.rage?.2:0);me.rage=false;
     ev.push({who,kind:'atk',type:a,boost});
     if(boost)S.crowd=0;
@@ -151,7 +155,8 @@ function doAct(S,who,a,rnd){
     else if(!boost&&rnd()>chance){ev.push({who:o,kind:'dodge'});cr(who==='p'?-5:5)}
     else if(who==='m'&&foe.dodge&&rnd()<foe.dodge){ev.push({who:o,kind:'dodge'});cr(5)}
     else if(who==='m'&&S.block&&rnd()<S.block){ev.push({who:o,kind:'block'});cr(10)}
-    else{const n=Math.min(atkDmg(me,a,boost)*(me.crit&&rnd()<me.crit?2:1),foe.hp);foe.hp-=n;ev.push({who:o,kind:'hit',n,boost});
+    else{const x=me.axe,cru=!!(x&&x.crush&&rnd()<x.crush.p),base=cru&&x.crush.atk?Math.round(x.crush.atk*ATK[a].mul*(boost?1.5:1)):atkDmg(me,a,boost),q=x&&a==='quick'&&x.quickMul?1+x.quickMul:1; // drtivý úder sekery
+      const n=Math.min(Math.round(base*q*(cru&&x.crush.mul?x.crush.mul:1)*(me.crit&&rnd()<me.crit?2:1)),foe.hp);foe.hp-=n;ev.push({who:o,kind:'hit',n,boost,crush:cru});
       if(who==='p')cr(a==='power'?20:a==='normal'?12:8);
       if(foe.hp<=0)S.over=who==='p'?'win':'lose'}
   }
@@ -267,11 +272,33 @@ function drawPlayer(t){ // celá postava z boku (styl gladiátora), kouká dopra
   // přední paže se zbraní (při útoku máchne)
   const swing=-1.25+lunge*2.4-armA*.6;
   arm(swing+1.1*(g.weapon?0:0)+(g.weapon?0:.9),false,u*.8);
-  if(g.weapon){c.translate(0,u*.8);c.rotate(-1.2+lunge*.4);
+  if(AXE_ITEMS[g.weapon]){const ax=AXE_ITEMS[g.weapon];c.translate(0,u*.8);c.rotate(ax.twoHand?2.35-lunge*1.4:-1.2+lunge*.4);drawAxe(ax,u,line)}
+  else if(g.weapon){c.translate(0,u*.8);c.rotate(-1.2+lunge*.4);
     const wood=/^wood_/.test(g.weapon);c.fillStyle=wood?'#c49a62':'#d8dde6';line(2);c.beginPath();c.moveTo(-u*.08,-u*.1);c.lineTo(-u*.08,-u*1.45);c.lineTo(0,-u*1.65);c.lineTo(u*.08,-u*1.45);c.lineTo(u*.08,-u*.1);c.closePath();c.fill();c.stroke();
     c.fillStyle=g.weapon==='boss_sword'?'#7a2a8a':wood?'#6b4428':'#8a5a2a';c.fillRect(-u*.26,-u*.14,u*.52,u*.11);c.fillRect(-u*.06,-u*.05,u*.12,u*.3)}
   c.restore();
   if(vis.pFlash>0){c.save();c.globalAlpha=vis.pFlash*.35;c.fillStyle='#ff2a14';c.fillRect(x-u*.9,y-u*3.3,u*1.8,u*3.3);c.restore()}
+  c.restore();
+}
+function drawAxe(ax,u,line){ // sekera z boku: topůrko míří k -y, hlava nahoře, ostří dopředu (+x)
+  const L={rezavy_zub:1.05,sepot_oceli:1.45,zelezny_hnev:2.3}[ax.model],P=(pts,f)=>{c.fillStyle=f;c.beginPath();pts.forEach(([x,y],i)=>i?c.lineTo(x*u,y*u):c.moveTo(x*u,y*u));c.closePath();c.fill();c.stroke()};
+  c.save();line(2);if(ax.aura){c.shadowColor='#a24bff';c.shadowBlur=u*.7}
+  if(ax.model==='zelezny_hnev'){
+    c.fillStyle='#2a1a10';c.fillRect(-u*.07,-L*u,u*.14,L*u+u*.25);c.strokeRect(-u*.07,-L*u,u*.14,L*u+u*.25);
+    c.fillStyle='#7a4a22';for(let i=0;i<4;i++)c.fillRect(-u*.09,u*(-.05-i*.14),u*.18,u*.09);
+    c.fillStyle='#1a1a1e';c.beginPath();c.arc(0,u*.27,u*.1,0,7);c.fill();
+    const y=-L+.15;P([[0,y-.55],[.08,y-.6],[.55,y-.85],[.68,y-.35],[.55,y+.15],[.08,y-.1],[0,y-.12]],'#1d1d22');P([[0,y-.55],[-.08,y-.6],[-.55,y-.85],[-.68,y-.35],[-.55,y+.15],[-.08,y-.1],[0,y-.12]],'#1d1d22');
+    c.strokeStyle='#e6e9ef';c.lineWidth=Math.max(2,u*.06);c.beginPath();c.moveTo(.55*u,(y-.85)*u);c.quadraticCurveTo(.78*u,(y-.35)*u,.55*u,(y+.15)*u);c.moveTo(-.55*u,(y-.85)*u);c.quadraticCurveTo(-.78*u,(y-.35)*u,-.55*u,(y+.15)*u);c.stroke();line(2);
+    P([[-.06,y-.6],[.06,y-.6],[0,y-.95]],'#cfd3da');P([[-.08,y-.42],[.08,y-.42],[0,y-.26]],'#ff8a1a');
+  }else if(ax.model==='sepot_oceli'){
+    c.strokeStyle='#e9dcbc';c.lineWidth=u*.09;c.beginPath();c.moveTo(0,u*.2);c.bezierCurveTo(u*.08,-L*u*.3,-u*.08,-L*u*.6,0,-L*u);c.stroke();line(2);
+    const y=-L;P([[0,y-.02],[.42,y-.08],[.47,y+.22],[.38,y+.55],[.22,y+.3],[0,y+.2]],'#c9d6e8');P([[0,y+.02],[-.28,y+.1],[0,y+.18]],'#c9d6e8');
+    c.fillStyle='#16307a';c.beginPath();c.moveTo(0,(y+.3)*u);c.quadraticCurveTo(u*.25,(y+.55)*u,u*.12,(y+.85)*u);c.lineTo(u*.04,(y+.8)*u);c.quadraticCurveTo(u*.12,(y+.5)*u,-u*.04,(y+.35)*u);c.fill();
+  }else{
+    c.strokeStyle='#9c907a';c.lineWidth=u*.11;c.beginPath();c.moveTo(0,u*.15);c.lineTo(u*.03,-L*u*.5);c.lineTo(-u*.02,-L*u);c.stroke();line(2);
+    const y=-L;P([[-.12,y-.05],[.1,y-.08],[.36,y-.1],[.3,y+.02],[.38,y+.1],[.3,y+.2],[.37,y+.3],[.12,y+.32],[-.12,y+.18]],'#7a3a14');
+    c.strokeStyle='#c9b48a';c.lineWidth=Math.max(1.5,u*.035);c.beginPath();c.moveTo(-u*.12,(y-.05)*u);c.lineTo(u*.12,(y+.3)*u);c.moveTo(u*.12,(y-.05)*u);c.lineTo(-u*.12,(y+.3)*u);c.stroke();
+  }
   c.restore();
 }
 function drawMonster(t){
@@ -340,7 +367,7 @@ function hud(){
     b.classList.toggle('boost',!!ATK[a]&&S.crowd>=CROWD_MAX)}
 }
 function gearLine(){
-  const g=st.gear,w={boss_sword:'Zubatý meč',basic_sword:'Obyčejný meč',basic_sword_g:'Obyčejný meč',wood_sword_1:'Dřevěný cvičák',wood_sword_2:'Dřevěný meč s provazem',wood_sword_3:'Dřevěná šavle'}[String(g.weapon).replace(/_[ur]$/,'')]||'Pěsti',bits=[w+' · útok '+playerDmg(g)];
+  const g=st.gear,w={boss_sword:'Zubatý meč',basic_sword:'Obyčejný meč',basic_sword_g:'Obyčejný meč',wood_sword_1:'Dřevěný cvičák',wood_sword_2:'Dřevěný meč s provazem',wood_sword_3:'Dřevěná šavle'}[String(g.weapon).replace(/_[ur]$/,'')]||(AXE_ITEMS[g.weapon]||{}).name||'Pěsti',bits=[w+' · útok '+playerDmg(g)];
   {const b=shieldStat(g,'b');if(b)bits.push(`🛡️ blok ${Math.round(b*100)} %`)}if(g.banner==='founder_cape')bits.push('🧥 +50 HP');if(g.boots==='arena_boots')bits.push('🥾 +30 HP');{const c=(CLOTH_HP[g.pants]||0)+(CLOTH_HP[g.gloves]||0);if(c)bits.push('👖🧤 +'+c+' HP')}
   $('pSub').textContent=bits.join(' · ');
 }
@@ -364,7 +391,7 @@ async function play(ev){
       if(e.who==='p')lines.push(e.boost?'<b>Diváci šílí!</b> Tvůj '+ANAME[e.type]+' sedí jistě.':'Tvůj '+ANAME[e.type]+'…');
       else lines.push('Příšera: '+ANAME[e.type]+'…');await wait(e.type==='power'?320:180)}
     else if(e.kind==='roar'){vis.mRoar=1;vis.shake=.4}
-    else if(e.kind==='hit'){vis[e.who+'Flash']=1;vis.shake=(e.who==='p'?1:.6)*(e.n>20?1.4:1);pop(e.who,'−'+e.n,e.who==='p'?'#ff5a3a':'#ffd23a');
+    else if(e.kind==='hit'){vis[e.who+'Flash']=1;vis.shake=(e.who==='p'?1:.6)*(e.n>20?1.4:1);pop(e.who,(e.crush?'DRTIVÝ ÚDER! ':'')+'−'+e.n,e.who==='p'?'#ff5a3a':e.crush?'#c07bff':'#ffd23a');
       lines.push(e.who==='m'?`zásah, <b>−${e.n} HP</b>!`:`trefila tě, <b>−${e.n} HP</b>.`)}
     else if(e.kind==='dodge'){pop(e.who,'VEDLE','#ffffff');lines.push(e.who==='m'?'příšera uhnula.':'uhnul jsi!')}
     else if(e.kind==='evade'){pop(e.who,'VEDLE','#ffffff');lines.push(e.who==='m'?'příšera odskočila, rána šla vedle.':'díky odskoku tě minula.')}
@@ -474,9 +501,10 @@ function gate(title,text,link){modal(title,text,[link===false?null:btn('gold',li
 function wearOf(items,equip,floor,extra){ // stejně jako ve hře: uložené vybavení, jinak to, co máš
   const own=[...Object.keys(items||{}),...(extra||[])];if(floor>10)own.push('arena_shield');if(floor>50)own.push('arena_boots');
   const SLOT={boss_sword:'weapon',basic_sword:'weapon',basic_sword_g:'weapon',earth_heart_1:'talisman',earth_heart_2:'talisman',earth_heart_3:'talisman',founder_cape:'banner',golem_vest:'armor',arena_shield:'shield',wood_sword_1:'weapon',wood_sword_2:'weapon',wood_sword_3:'weapon',cloth_pants_1:'pants',cloth_pants_2:'pants',cloth_pants_3:'pants',cloth_gloves_1:'gloves',cloth_gloves_2:'gloves',cloth_gloves_3:'gloves',wood_shield_1:'shield',wood_shield_2:'shield',wood_shield_3:'shield',wood_shield_4:'shield',cloth_pack_1:'backpack',cloth_pack_2:'backpack',cloth_pack_3:'backpack',arena_boots:'boots',lava_bracelet:'bracelet'};
-  const slotOf=it=>SLOT[it]||SLOT[String(it).replace(/_[ur]$/,'')];
+  const slotOf=it=>AXE_ITEMS[it]?'weapon':SLOT[it]||SLOT[String(it).replace(/_[ur]$/,'')];
   const g={};if(equip&&typeof equip==='object'){for(const [s,it] of Object.entries(equip))if(slotOf(it)===s&&own.includes(it))g[s]=it}
   else for(const it of own){const s=slotOf(it);if(s&&!g[s])g[s]=it}
+  if(g.shield&&(AXE_ITEMS[g.weapon]||{}).twoHand)delete g.shield; // Železný hněv: obouruční, bez štítu
   return g;
 }
 async function start(){

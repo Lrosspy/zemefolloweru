@@ -691,6 +691,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="sekery.js"></script>
 <script>
 (() => {
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="fallback">3D zobrazení se nenačetlo. Obnov stránku.</div>');return}
@@ -4257,7 +4258,12 @@ function makeWoodSword(id){ // dřevěný meč z obchodu: světlé dřevo, tmav�
 function weaponRefresh(o,w){ // meč v pravé ruce (Zubatý meč má vlastní model, ten se jen ukazuje / skrývá)
   const a=o.getObjectByName('armR');if(!a)return;let m=a.getObjectByName('handWeapon');const want=w&&w!=='boss_sword'?w:null;
   if(m&&m.userData.w!==want){a.remove(m);m=null}
-  if(want&&!m){m=want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;m.position.y=.05;m.rotation.x=1.9;a.add(m)}
+  if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
+  o.userData.twoHand=!!(want&&(AXE_ITEMS[want]||{}).twoHand);
+}
+function axeHand(id){ // sekera v ruce postavy (model ze sekery.js, v metrech -> zmenšený na postavičku); Železný hněv nízko oběma rukama
+  const a=AXE_ITEMS[id],w=new THREE.Group(),ax=makeAxeItem(id);ax.scale.setScalar({rezavy_zub:.16,sepot_oceli:.14,zelezny_hnev:.115}[a.model]);ax.rotation.y=-Math.PI/2;w.add(ax);
+  w.position.y=.048;w.rotation.x=a.twoHand?2.5:1.9;return w;
 }
 function clothRefresh(o,pants,gloves,shield,pack,weapon){ // plátěné kalhoty (přes nohy), rukavice (přes ruce), dřevěný štít a batoh
   for(const n of ['legL','legR']){const lg=o.getObjectByName(n);if(!lg)continue;const m=lg.getObjectByName('clothPants');
@@ -4408,7 +4414,7 @@ function shopRender(){
 // Rarita se losuje podle RARITY.chance (šedá 50, zelená 30, modrá 15).
 let shopCache=null;
 function shopToday(){
-  if(shopCache&&Date.now()<shopCache.end)return shopCache;
+  if(shopCache&&Date.now()<shopCache.end&&shopCache.ax===axeOpen(meId))return shopCache;
   const now=Date.now(),parts=t=>Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(t).map(x=>[x.type,x.value]));
   const p=parts(now),half=+p.hour<12?0:1,seed=`${p.year}-${p.month}-${p.day}/${half}`;
   let end=now+60000;while(true){const q=parts(end);if(`${q.year}-${q.month}-${q.day}/${+q.hour<12?0:1}`!==seed)break;end+=60000} // konec období (hledá se po minutách, nejvýš 12 h)
@@ -4418,7 +4424,8 @@ function shopToday(){
   const cats=[['wood_sword',3],['cloth_pants',3],['cloth_gloves',3],['wood_shield',4],['cloth_pack',3]];
   for(let i=cats.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[cats[i],cats[j]]=[cats[j],cats[i]]} // 3 různé kategorie z 5
   const items=cats.slice(0,3).map(([c,cnt])=>{const n=1+Math.floor(rnd()*cnt);let r=rnd()*sum,t='';for(const [suf,ry] of tiers){r-=RARITY[ry].chance;if(r<0){t=suf;break}}return `${c}_${n}${t}`});
-  return shopCache={items,end,seed};
+  if(axeOpen(meId))items.push(weaponPick(rnd)); // 4. místo v nabídce: zbraň (meče a sekery)
+  return shopCache={items,end,seed,ax:axeOpen(meId)};
 }
 let shopSel=null,shopBusy=false;
 function shopTick(){ // odpočet „Nové zboží za: hh:mm:ss“ v levém rohu nabídky; po změně se nabídka sama přepíše
@@ -4435,21 +4442,22 @@ function shopOffersRender(){
   if(shopSel&&!SHOP_ITEMS.includes(shopSel))shopSel=null;
   document.getElementById('shopWho').textContent='Nabídka se mění ve 12:00 a o půlnoci. Zásoby jsou neomezené.';shopTick();
   for(const k of SHOP_ITEMS){const it=ITEMS[k],b=document.createElement('button');b.type='button';b.className='shop-offer'+(own.includes(k)?' own':'')+(shopSel===k?' sel':'');b.style.borderColor=RARITY[it.rarity].color;
-    b.innerHTML=`<img src="${it.img}" alt=""><b></b><span class="pr"></span>`;b.querySelector('b').textContent=it.name;b.querySelector('.pr').textContent=own.includes(k)?'✓ máš':it.price+' stříbrných';
-    b.setAttribute('aria-label',it.name+', '+(own.includes(k)?'už máš':it.price+' stříbrných'));tipBind(b,k);b.onclick=()=>{shopSel=k;shopOffersRender()};box.append(b)}
+    b.innerHTML=it.img?`<img src="${it.img}" alt=""><b></b><span class="pr"></span>`:`<span style="font-size:34px;line-height:48px">${it.icon}</span><b></b><span class="pr"></span>`;b.querySelector('b').textContent=it.name;b.querySelector('.pr').textContent=own.includes(k)?'✓ máš':priceTxt(it.price);
+    b.setAttribute('aria-label',it.name+', '+(own.includes(k)?'už máš':priceTxt(it.price)));tipBind(b,k);b.onclick=()=>{shopSel=k;shopOffersRender()};box.append(b)}
   const buy=document.getElementById('shopBuy');if(!shopSel){buy.hidden=true;return}
   const it=ITEMS[shopSel],has=own.includes(shopSel),money=Math.floor(+inv.money[liveKey(meId)]||0);buy.hidden=false;buy.replaceChildren();
   const t=document.createElement('b');t.textContent=it.name+' · '+it.stats;const d=document.createElement('span');d.textContent=it.desc;
-  const btn=document.createElement('button');btn.type='button';btn.textContent=has?(invOwned(meId).includes(shopSel)?'Už ho máš v inventáři':'Tuhle věc už jsi jednou koupil'):money<it.price?`Nemáš dost stříbrných (${it.price})`:`Koupit za ${it.price} stříbrných`;btn.disabled=has||money<it.price||shopBusy;btn.onclick=()=>shopBuy(shopSel);
-  buy.append(t,d,btn);
+  const wn=document.createElement('span');if(it.twoHand){wn.textContent=AXE_WARN;wn.style.cssText='color:#ff4d4d;font-weight:800'}
+  const btn=document.createElement('button');btn.type='button';btn.textContent=has?(invOwned(meId).includes(shopSel)?'Už ho máš v inventáři':'Tuhle věc už jsi jednou koupil'):money<it.price?`Nemáš dost peněz (${priceTxt(it.price)})`:`Koupit za ${priceTxt(it.price)}`;btn.disabled=has||money<it.price||shopBusy;btn.onclick=()=>shopBuy(shopSel);
+  buy.append(t,d);if(it.twoHand)buy.append(wn);buy.append(btn);
 }
 async function shopBuy(k){
   if(shopBusy||!acct.user||!meId||!shopOn()||!shopToday().items.includes(k)){shopOffersRender();return}const it=ITEMS[k];shopBusy=true;shopOffersRender();
   const key=liveKey(meId);let m=null;try{const r=await fetch(LIVE_DB+'/money/'+key+'.json',{cache:'no-store'});if(r.ok)m=+(await r.json())||0}catch(_){}
-  let ok=false;if(m!=null&&m>=it.price){const body={};body['money/'+key]=m-it.price;body['buys/'+key+'/'+k]=true;body['buys/'+key+'/last']=k;body['shoplog/'+key+'~'+k]={n:key,i:k,p:it.price,t:{'.sv':'timestamp'}};ok=await farmPatch(body);
+  let ok=false;if(m!=null&&m>=it.price&&(!AXE_ITEMS[k]||axeOpen(meId))){const body={};body['money/'+key]=m-it.price;body['buys/'+key+'/'+k]=true;body['buys/'+key+'/last']=k;body['shoplog/'+key+'~'+k]={n:key,i:k,p:it.price,t:{'.sv':'timestamp'}};ok=await farmPatch(body);
     if(ok){inv.money[key]=m-it.price;inv.buys=inv.buys||{};inv.buys[key]={...(inv.buys[key]||{}),[k]:true,last:k}}}
   shopBusy=false;shopRender();
-  toast(ok?`🛒 Koupil jsi ${it.name}! Najdeš ho v inventáři, nasaď si ho.`:m!=null&&m<it.price?'🛒 Nemáš dost stříbrných.':'🛒 Nákup se nepovedl, zkus to znovu.');
+  toast(ok?`🛒 Koupil jsi ${it.name}! Najdeš ho v inventáři, nasaď si ho.`:m!=null&&m<it.price?'🛒 Nemáš dost peněz.':'🛒 Nákup se nepovedl, zkus to znovu.');
   if(ok){try{hatRefresh()}catch(_){}try{invRender()}catch(_){}}
 }
 document.getElementById('shopBtn').onclick=shopOpen;
@@ -4523,6 +4531,10 @@ for(const [k,g] of Object.entries(GEAR_NEW))g.t.forEach((u,n)=>{const w=k.starts
   it.stats=gearStats(it);it.desc=['Jednoduchá základní verze','Pečlivě zpracovaná verze','Vzácná začarovaná verze'][n]+`: ${it.stats}.`+(g.slot==='backpack'?' Batoh nejde sundat, dokud máš věci v políčkách navíc.':'');ITEMS[k+['','_u','_r'][n]]=it});
 for(const [k,ups] of Object.entries(GEAR_TIERS))ups.forEach((u,n)=>{const b=ITEMS[k],w=b.slot==='weapon',it={...b,hit:0,sta:0,atk:0,def:0,...u,rarity:n?'rare':'uncommon',price:w?(n?100:40):(n?75:30)};
   it.stats=gearStats(it);it.desc=(n?'Vzácná začarovaná verze':'Pečlivě zpracovaná verze')+` věci ${b.name}: ${it.stats}.`+(w?` V klikačkách na příšery ${String(it.dmg).replace('.',',')}× DMG.`:'');ITEMS[k+(n?'_r':'_u')]=it});
+// Sekery (update 4. 12. 2026 12:00): statistiky a modely v sekery.js; Obyčejný a zelený meč jdou nově koupit v obchodě
+for(const [k,a] of Object.entries(AXE_ITEMS))ITEMS[k]={name:a.name,slot:'weapon',icon:'🪓',img:a.img,rarity:a.rarity,dmg:a.atk/10,crit:a.crit||0,twoHand:!!a.twoHand,price:a.price,stats:axeStats(k),
+  desc:a.desc+' '+axeStats(k)+'.'+(a.twoHand?' '+AXE_WARN+'.':'')+' V klikačkách na příšery '+String(a.atk/10).replace('.',',')+'× DMG.'};
+Object.assign(ITEMS.basic_sword,{price:SWORD_PRICE.basic_sword,stats:'Útok 12'});Object.assign(ITEMS.basic_sword_g,{price:SWORD_PRICE.basic_sword_g,stats:'Útok 13'});
 
 const inv={items:{},equip:{},money:{},herbs:{},loaded:false,sel:null};
 // Cesta do středu země contest: the 3 deepest diggers at DIG_END win Srdce země. /dig is frozen by the rules after DIG_END
@@ -4560,6 +4572,7 @@ function invState(id){ // {slot: itemId} with every owned item either worn or in
   if(saved)for(const [sl,it] of Object.entries(saved))if(own.includes(it)&&!used.has(it)&&(INV_BAG.includes(sl)||ITEMS[it].slot===sl)){st[sl]=it;used.add(it)}
   for(const it of own){if(used.has(it))continue;const sl=ITEMS[it].slot;
     const free=!saved&&sl!=='bag'&&!st[sl]?sl:INV_BAG.slice(0,invBagN(id)).find(b=>!st[b]);if(free){st[free]=it;used.add(it)}}
+  if(st.shield&&(ITEMS[st.weapon]||{}).twoHand){const sh=st.shield,b=INV_BAG.slice(0,invBagN(id)).find(x=>!st[x]);delete st.shield;if(b)st[b]=sh} // Železný hněv: obouruční, štít jde do batohu
   return st;
 }
 function weaponMult(id){try{const st=invState(id),it=ITEMS[st.weapon],tl=ITEMS[st.talisman];return (it&&it.dmg||1)+(tl&&tl.dmgAdd||0)}catch(_){return 1}}
@@ -4592,7 +4605,7 @@ function tipShow(el,k){
   const it=ITEMS[k];if(!it)return;const ry=RARITY[it.rarity||'common'];
   if(!tipEl){tipEl=document.createElement('div');tipEl.className='item-tip';tipEl.setAttribute('role','tooltip');document.body.append(tipEl)}
   tipEl.replaceChildren();const n=document.createElement('b');n.textContent=it.name;const r=document.createElement('span');r.className='rr';r.textContent=ry.name;r.style.color=ry.color;
-  const st=document.createElement('span');st.className='st';st.textContent=itemStats(k)||'Bez bonusů';tipEl.append(n,r,st);tipEl.style.borderColor=ry.color;tipEl.hidden=false;
+  const st=document.createElement('span');st.className='st';st.textContent=itemStats(k)||'Bez bonusů';tipEl.append(n,r,st);if(it.twoHand){const w=document.createElement('span');w.className='st';w.style.cssText='color:#ff4d4d;font-weight:800';w.textContent=AXE_WARN;tipEl.append(w)}tipEl.style.borderColor=ry.color;tipEl.hidden=false;
   const b=el.getBoundingClientRect(),t=tipEl.getBoundingClientRect();
   let x=b.left+b.width/2-t.width/2,y=b.top-t.height-8;if(y<8)y=b.bottom+8;x=Math.max(8,Math.min(innerWidth-t.width-8,x));
   tipEl.style.left=x+'px';tipEl.style.top=y+'px';
@@ -4700,6 +4713,7 @@ function poseAvatar(a,T,speed){ // speed 0..1: swing legs and arms
   if(p.legL){p.legL.rotation.x=s*.8;p.legR.rotation.x=-s*.8}
   if(p.armL)p.armL.rotation.set(-s*.7,0,-.12);
   if(p.armR)p.armR.rotation.set(s*.7,0,p.armUp?Math.PI+.12:.12);
+  if(a.fig&&a.fig.userData.twoHand&&p.armUp){p.armL.rotation.set(-.55-s*.1,0,.62);p.armR.rotation.set(-.55-s*.1,0,Math.PI-.62)} // Železný hněv: obě ruce na topůrku nízko před tělem
 }
 // jump: the feet rise to about the character's waist
 const GRAV=1.76,JUMP_V=.44;
