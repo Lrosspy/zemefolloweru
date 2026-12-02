@@ -3437,6 +3437,7 @@ async function xpDailyLogin(){ // +20 XP for the first visit of the day
     xp.loginDay=day;xpGain(20,'přihlášení');toast('☀️ Denní bonus +20 XP');}catch(_){}
 }
 const LVL_UNLOCKS=[[3,'číslo levelu u tvé jmenovky'],[5,'modrá jmenovka'],[10,'4. slot v batohu'],[20,'5. slot v batohu a zlatá jmenovka'],[30,'místo v síni slávy']];
+window.zfDbg=()=>{try{return {boss:bossReady(),bossN:Object.keys(bossSt.hits).length,dead:bossDead(),xp:!!xp.loaded,xpN:Object.keys(xp.earned).length,res:residents.length,top:lvlRanking().slice(0,6).map(([r,v])=>r.id+':'+v)}}catch(e){return 'ERR '+e.message}}; // ladění žebříčku (jen čtení)
 function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties within the same level); only levels are shown
   return residents.filter(r=>!r.left).map(r=>[r,xpOf(r.id)]).sort((p,q)=>q[1]-p[1]||String(p[0].name||p[0].id).localeCompare(String(q[0].name||q[0].id)));
 }
