@@ -3453,7 +3453,8 @@ function lvlBoardRender(){
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
 }
 async function rankOpen(){
-  if(!bossReady()||!xp.loaded){document.getElementById('rankMe').textContent='Načítám žebříček…';await Promise.all([bossReady()?0:bossLoad(),xp.loaded?0:xpLoad()])}
+  document.getElementById('rankMe').textContent='Načítám žebříček…';document.getElementById('rankList').replaceChildren(); // vždy čerstvá data (dlouho otevřená hra mohla mít stará)
+  await Promise.race([Promise.all([bossLoad(),xpLoad()]),new Promise(ok=>setTimeout(ok,5000))]);
   if(!xp.loaded){document.getElementById('rankMe').textContent='Žebříček se teď nepodařilo načíst. Zkus to za chvíli.';document.getElementById('rankList').replaceChildren();document.getElementById('lvlBox').hidden=true;document.getElementById('rankBox').hidden=false;return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1,ol=document.getElementById('rankList'),frag=document.createDocumentFragment();let meLi=null;
   document.getElementById('rankMe').textContent=pos?`Jsi na ${pos}. místě z ${rk.length} hráčů.`:`Hráčů na planetě: ${rk.length}.`;
