@@ -224,7 +224,8 @@ button.shop-offer{font:inherit;cursor:pointer;border:2px solid #9aa1ad;padding:6
 .shop-timer{margin:0 0 8px;text-align:left;font-size:13px;font-weight:800;color:#e8d9b8}
 .shop-timer b{font-variant-numeric:tabular-nums;color:#ffc300;font-weight:900}
 .shop-timer[hidden]{display:none}
-button.shop-offer img{width:100%;flex:1 1 0;min-height:0;object-fit:cover;border-radius:9px}
+button.shop-offer{aspect-ratio:auto;justify-content:flex-start}
+button.shop-offer img{width:100%;aspect-ratio:1;flex:none;object-fit:contain;border-radius:9px;background:rgba(255,255,255,.04)} /* celý obrázek */
 button.shop-offer b{font-size:11px;line-height:1.15}
 button.shop-offer .pr{font-size:11px;font-weight:900;color:#e8e8f0}
 button.shop-offer.own{opacity:.55}
@@ -234,15 +235,16 @@ button.shop-offer.sel{outline:3px solid #ffc300;outline-offset:1px}
 .shop-buy button{margin-top:8px;font:900 14px var(--body,system-ui);border:0;border-radius:999px;padding:9px 16px;background:#ffc300;color:#2b1d0e;cursor:pointer}
 .shop-buy button:disabled{opacity:.5;cursor:not-allowed}
 .shop-sell{display:flex;flex-direction:column;gap:6px}.shop-sell button{align-self:flex-start;font:900 14px var(--body,system-ui);border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#ffc300;color:#2b1d0e;cursor:pointer}.shop-sell button.warn{background:#ff7a59;color:#fff}.shop-sell button:disabled{opacity:.5;cursor:not-allowed}
-.shop-special{position:relative;margin-top:12px;border-radius:18px;overflow:hidden;border:2px solid #ffc300;background:#3a2a08;min-height:150px;display:grid;place-items:center}
+.shop-special{position:relative;margin-top:8px;border-radius:12px;overflow:hidden;border:2px solid #ffc300;background:#3a2a08;min-height:75px;display:grid;place-items:center;text-decoration:none;color:inherit;cursor:pointer}
+.shop-special:hover{filter:brightness(1.12)}
 .shop-rays{position:absolute;inset:-60%;background:repeating-conic-gradient(from 0deg,rgba(255,214,90,.38) 0deg 10deg,rgba(255,214,90,0) 10deg 22deg);animation:shopSpin 14s linear infinite}
 @keyframes shopSpin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.shop-rays{animation:none}}
-.shop-special-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:16px;background:radial-gradient(circle,rgba(58,42,8,.92) 40%,rgba(58,42,8,0) 75%)}
-.shop-special-in .ic{font-size:40px}
-.shop-special-in b{font-size:18px;color:#ffd84a}
-.shop-special-in span{font-size:13px;color:#ffe9b0}
-.shop-special-in em{margin-top:6px;font-style:normal;font-weight:900;font-size:12px;padding:4px 10px;border-radius:999px;background:#ffc300;color:#2b1d0e}
+.shop-special-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;text-align:center;padding:8px;background:radial-gradient(circle,rgba(58,42,8,.92) 40%,rgba(58,42,8,0) 75%)}
+.shop-special-in .ic{font-size:20px}
+.shop-special-in b{font-size:13px;color:#ffd84a}
+.shop-special-in span{font-size:11px;color:#ffe9b0}
+.shop-special-in em{margin-top:3px;font-style:normal;font-weight:900;font-size:10px;padding:2px 8px;border-radius:999px;background:#ffc300;color:#2b1d0e}
 .shop-purse{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;font-weight:900}
 .shop-purse span{display:inline-flex;align-items:center;gap:6px}
 .shop-bag{grid-template-columns:repeat(5,minmax(0,1fr))}
@@ -442,15 +444,15 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
           <div class="shop-offer"><span class="ic" aria-hidden="true">🔒</span><b>Již brzy</b></div>
         </div>
         <div class="shop-buy" id="shopBuy" hidden></div>
-        <div class="shop-special">
+        <a class="shop-special" href="https://ko-fi.com/zemefolloweru" target="_blank" rel="noopener noreferrer">
           <div class="shop-rays" aria-hidden="true"></div>
           <div class="shop-special-in">
             <span class="ic" aria-hidden="true">🏡</span>
             <b>Kup si vlastní pozemek</b>
             <span>s vlastním nastavením</span>
-            <em>Již brzy</em>
+            <em>Ko-fi ↗</em>
           </div>
-        </div>
+        </a>
         <p class="inv-who" id="shopWho">Nabídka se mění každý den.</p>
       </div>
       <div class="shop-col">
