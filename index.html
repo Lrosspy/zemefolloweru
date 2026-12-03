@@ -303,6 +303,12 @@ button.shop-offer.sel{outline:3px solid #ffc300;outline-offset:1px}
 .inv-money span:last-child{font-size:11px;font-weight:800;color:#e8c98a}
 .inv-sub{margin:16px 0 8px;font-size:14px}
 .inv-bag{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+/* batoh vpravo vedle postavy, ať je inventář nízký; na úzkých displejích pod sebou */
+#inv .inv-card{width:min(920px,100%)}
+.inv-cols{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.inv-cols>.inv-main{flex:1 1 380px;min-width:0}
+.inv-bagcol{flex:1 1 360px;min-width:0}
+.inv-bagcol .inv-sub{margin-top:0}
 .inv-detail{min-height:36px;font-size:13px;line-height:1.4;color:var(--ink-dim);margin:12px 0 0}
 .inv-detail b{color:var(--ink)}
 .boss-mg{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,5,16,.6);padding:16px;box-sizing:border-box}
@@ -437,14 +443,18 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <div class="inv-card">
     <header><h2 id="invTitle">🎒 Inventář</h2><button type="button" id="invClose">Zavřít</button></header>
     <p class="inv-who" id="invWho"></p>
+    <div class="inv-cols">
     <div class="inv-main">
       <div class="inv-doll" id="invDoll" aria-label="Vybavení na postavě"></div>
       <aside class="inv-side">
         <div class="inv-money" id="invMoney"><span class="coin g" aria-hidden="true"></span><b id="invGold">0</b><span>zlaté</span><span class="coin s" aria-hidden="true"></span><b id="invSilver">0</b><span>stříbrné</span><span class="dia" aria-hidden="true">💎</span><b id="invDia">0</b><span>diamanty</span></div>
       </aside>
     </div>
+    <div class="inv-bagcol">
     <h3 class="inv-sub">V batohu</h3>
     <div class="inv-bag" id="invBag" aria-label="Batoh"></div>
+    </div>
+    </div>
     <p class="inv-detail" id="invDetail" role="status" aria-live="polite">Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.</p>
   </div>
 </section>
