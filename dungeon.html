@@ -547,8 +547,9 @@ function animHero(h,sp,dt,t,air){
     else{A.sp.rotation.x=-s*amp*.9*a+Math.sin(t*1.6+i)*.02;A.sp.rotation.z=(i?1:-1)*.1;A.el.rotation.x=-.15-.5*a-.3*run}});
   if(h.twoHand){const R=h.arms[1],Lf=h.arms[0],b=Math.sin(t*1.6)*.025,w=h.at.handR.children[0]; // Železný hněv v pravé ruce u boku, ostří šikmo nahoru a ven (podle sošky od uživatele)
     if(!h.attacking){R.sp.rotation.set(-.3+b,0,.25);R.el.rotation.x=-1.0;
-      if(w&&w.userData.axe){h.g.updateMatrixWorld(true);const qh=h.g.getWorldQuaternion(_q1).invert().multiply(h.at.handR.getWorldQuaternion(_q2));w.quaternion.copy(qh.invert().multiply(AXE_LOW)).multiply(_qa.copy(w.userData.axe.quaternion).invert())}}
+      if(w&&w.userData.axe){w.userData.axe.rotation.y=-Math.PI/2;h.g.updateMatrixWorld(true);const qh=h.g.getWorldQuaternion(_q1).invert().multiply(h.at.handR.getWorldQuaternion(_q2));w.quaternion.copy(qh.invert().multiply(AXE_LOW)).multiply(_qa.copy(w.userData.axe.quaternion).invert())}}
     else if(w&&w.userData.axe)w.rotation.set(w.userData.rx,0,0)}
+  {const w=h.at&&h.at.handR.children[0];if(!h.twoHand&&!h.attacking&&w&&w.userData.axe&&w.userData.axe.rotation.y!==-Math.PI/2){w.rotation.set(w.userData.rx,0,0);w.userData.axe.rotation.y=-Math.PI/2}} // po seku zpět do klidu
   if(h.lantern)h.lantern.rotation.x=Math.sin(ph*2)*.25*a;
   if(h.cape)h.cape.rotation.x=.08+.45*a+.25*run+Math.sin(t*2.3)*.03;
   h.body.position.y=.95+Math.abs(Math.sin(ph))*.045*a-.03*run+Math.sin(t*2)*.004;
@@ -566,6 +567,8 @@ function atkPose(h,i,k){
   else{sx=L(-3,-.7);sz=.15;ex=L(-.6,-.1);tx=L(-.15,.35)}
   A.sp.rotation.x=mix(A.sp.rotation.x,sx);A.sp.rotation.z=mix(.1,sz);A.el.rotation.x=mix(A.el.rotation.x,ex);
   T.rotation.y=mix(T.rotation.y,ty);T.rotation.x=mix(T.rotation.x,tx);
+  const wp=h.at&&h.at.handR.children[0]; // sekery: při 1. a 2. seku míří sekera v prodloužení paže, ostřím po směru seku (ne kolmo nahoru)
+  if(wp&&wp.userData.axe){if(i<2){wp.rotation.set(Math.PI,0,0);wp.userData.axe.rotation.y=i===0?Math.PI:0}else{wp.rotation.set(wp.userData.rx,0,0);wp.userData.axe.rotation.y=-Math.PI/2}}
 }
 
 /* ---------- předměty: stejná id jako na planetě ---------- */
