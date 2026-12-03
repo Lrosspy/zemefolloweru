@@ -1487,6 +1487,7 @@ if(touch){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 
+if(qs.has('debug'))window.__krypta={spawnEnemy,hero,enemies,groundAt,monsterDrop}; // jen pro testování (?debug)
 /* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
 // co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
 const CULL=48,culled=[],cs=new THREE.Vector3(),_bx=new THREE.Box3();
