@@ -1319,9 +1319,8 @@ function loadMap(m){
   refreshLocks();
 }
 const mapData=()=>({v:1,items:mapItems.map(i=>({t:i.t,x:+i.x.toFixed(2),z:+i.z.toFixed(2),r:+i.r.toFixed(3),s:+i.s.toFixed(2)}))});
-const DEFAULT_MAP={v:1,items:[ // příšery zatím žádné – přidají se ve stavění (B)
-  ...[['crates',-6,-47.5,.3],['barrel',-1,-33.5,0],['chest',13,-111.5,0],['bones',8,-75,0],['bones',3,-90,0],['web',-1,-61,.8],['rubble',10,-63,0],['rubble',-1,-98,0],['cannon',-7,-123,1.57],['gold',8,-126.3,0],['anchor',12.5,-97,0],['bones',2,-146,0]]
-    .map(([t,x,z,r])=>({t,x,z,r,s:1}))]};
+const DEFAULT_MAP= // rozmístění od admina (záloha 3. 12. 2026); uložená mapa ve Firebase /hrobka/map má přednost
+{"v":1,"items":[{"t":"crates","x":-6,"z":-47.5,"r":0.3,"s":1},{"t":"barrel","x":-1,"z":-33.5,"r":0,"s":1},{"t":"chest","x":13,"z":-111.5,"r":0,"s":1},{"t":"bones","x":8,"z":-75,"r":0,"s":1},{"t":"bones","x":3,"z":-90,"r":0,"s":1},{"t":"web","x":-1,"z":-61,"r":0.8,"s":1},{"t":"rubble","x":10,"z":-63,"r":0,"s":1},{"t":"rubble","x":-1,"z":-98,"r":0,"s":1},{"t":"cannon","x":-7,"z":-123,"r":1.57,"s":1},{"t":"gold","x":8,"z":-126.3,"r":0,"s":1},{"t":"anchor","x":12.5,"z":-97,"r":0,"s":1},{"t":"bones","x":2,"z":-146,"r":0,"s":1},{"t":"banner","x":-3.5,"z":-149.5,"r":7.854,"s":1},{"t":"banner","x":15.75,"z":-150,"r":10.996,"s":1},{"t":"anchor","x":9,"z":-138.5,"r":12.566,"s":1},{"t":"cannon","x":19.5,"z":-146.75,"r":17.279,"s":1},{"t":"bones","x":19.25,"z":-145.25,"r":17.279,"s":1},{"t":"gate","x":4.5,"z":-139.5,"r":17.279,"s":1},{"t":"gate","x":4.5,"z":-142.75,"r":17.279,"s":1}]};
 function solidHit(x,z){ // kolize s položenými věcmi (otočený obdélník)
   for(const it of mapItems){if(!it.hb)continue;const dx=x-it.x,dz=z-it.z,c=Math.cos(it.r),s=Math.sin(it.r);
     const lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<it.hb[0]+.3&&Math.abs(lz)<it.hb[1]+.3)return true}
