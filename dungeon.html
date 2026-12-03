@@ -39,6 +39,9 @@ canvas{display:block;touch-action:none;outline:none}
 #demo{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#3a2a06;border:1px solid #e9c46a;color:#f4e3b5;font-size:13px}
 .tools{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
 .tools button,.btn{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #e9c46a;background:rgba(12,10,6,.8);color:#f4e3b5;font:700 14px 'Nunito Sans',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.vol{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 2px;border-radius:12px;border:2px solid #e9c46a;background:rgba(12,10,6,.8)}
+.tools .vol button{border:0;min-height:40px;padding:4px 8px;background:none;font-size:18px}
+.vol input{width:96px;accent-color:#e9c46a;cursor:pointer}
 .tools button:focus-visible,.btn:focus-visible,.cell:focus-visible{outline:3px solid #7ff2dc}
 body.ml canvas{cursor:none}
 body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibility:hidden}body.locked .over{background:#05080a}
@@ -87,11 +90,12 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
   <button id="edBtn" type="button" hidden>🔨 Stavění (B)</button>
   <button id="invBtn" type="button">🎒 Inventář (I)</button>
   <button id="modeBtn" type="button"></button>
+  <span class="vol" id="volBox"><button id="volBtn" type="button" aria-label="Ztlumit zvuk (M)">🔊</button><input id="vol" type="range" min="0" max="100" step="5" aria-label="Hlasitost zvuku"></span>
   <button id="homeBtn" type="button">⬅ Na planetu</button>
 </nav>
 <div id="boss" hidden><b id="bossN"></b><div class="bb"><i id="bossBar"></i></div></div>
 <div id="demo" hidden>Zkušební režim · nic se neukládá</div>
-<div id="help">WASD chůze · Shift běh · Mezerník skok · táhni myší = rozhlížení · Q = zamknout myš (otáčíš bez klikání, postava se točí s kamerou) · levé tlačítko = útok (3 údery za sebou) · pravé tlačítko = štít (drž) · I inventář · F akce · B stavění (admin)</div>
+<div id="help">WASD chůze · Shift běh · Mezerník skok · táhni myší = rozhlížení · Q = zamknout myš (otáčíš bez klikání, postava se točí s kamerou) · levé tlačítko = útok (3 údery za sebou) · pravé tlačítko = štít (drž) · I inventář · F akce · M ztlumit zvuk · B stavění (admin)</div>
 <button id="prompt" hidden></button>
 <div id="toast"></div>
 <div id="fade"></div>
@@ -1145,7 +1149,7 @@ function wraithAnim(e,dt,t){
 function monsterSound(e,dist){
   const want=(e.state==='chase'||e.state==='wind')&&!st.dead&&!document.hidden;
   if(!e.snd){if(!want)return;e.snd=new Audio(e.d.sound);e.snd.loop=true}
-  if(want){e.snd.volume=Math.max(0,Math.min(1,1.15-dist/26))*.85;if(e.snd.paused)e.snd.play().catch(()=>{})}
+  if(want){e.snd._v=Math.max(0,Math.min(1,1.15-dist/26))*.85;e.snd.volume=e.snd._v*masterVol();if(e.snd.paused)e.snd.play().catch(()=>{})}
   else if(!e.snd.paused)e.snd.pause();
 }
 // kořist: d.drop = {chance, rarity} → náhodná věc dané rarity (jen obchodní výbava s koncovkou _r/_u), uloží se do /dungeondrop
@@ -1454,7 +1458,7 @@ addEventListener('keydown',e=>{
   if(!invEl.hidden){if(e.code==='Escape'||e.code==='KeyI'){e.preventDefault();closeInv(e.code==='KeyI')}return}
   if(!gateEl.hidden)return;
   keys[e.code]=true;
-  if(!e.repeat){if(e.code==='KeyF'&&near)near.act();if(e.code==='KeyQ')toggleMode();if(e.code==='KeyI'){e.preventDefault();openInv()}}
+  if(!e.repeat){if(e.code==='KeyF'&&near)near.act();if(e.code==='KeyQ')toggleMode();if(e.code==='KeyI'){e.preventDefault();openInv()}if(e.code==='KeyM'){MUTED=!MUTED;volUi();applyVol();toast(MUTED?'🔇 Zvuk ztlumen (M)':'🔊 Zvuk zapnut (M)')}}
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
 });
 addEventListener('keyup',e=>{keys[e.code]=false});
@@ -1489,6 +1493,16 @@ addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProje
 
 
 if(qs.has('debug')&&!ONSITE)window.__krypta={spawnEnemy,hero,enemies,groundAt,monsterDrop}; // jen pro testování (?debug)
+
+/* ---------- hlasitost (🔊 vpravo nahoře, M = ztlumit), pamatuje si ji prohlížeč ---------- */
+let VOL=.8,MUTED=false;try{const v=JSON.parse(localStorage.getItem('kryptaVol')||'null');if(v){VOL=Math.max(0,Math.min(1,+v.v||0));MUTED=!!v.m}}catch(_){}
+const volEl=$('vol'),volBtn=$('volBtn'),masterVol=()=>MUTED?0:VOL;
+function volUi(){volEl.value=Math.round(VOL*100);volBtn.textContent=MUTED||VOL===0?'🔇':VOL<.4?'🔈':VOL<.75?'🔉':'🔊';const l=(MUTED?'Zapnout':'Ztlumit')+' zvuk (M)';volBtn.title=l;volBtn.setAttribute('aria-label',l);volEl.title='Hlasitost '+volEl.value+' %';try{localStorage.setItem('kryptaVol',JSON.stringify({v:VOL,m:MUTED}))}catch(_){}}
+function applyVol(){for(const e of enemies)if(e.snd&&e.snd._v!==undefined)e.snd.volume=e.snd._v*masterVol()}
+volEl.addEventListener('input',()=>{VOL=volEl.value/100;MUTED=false;volUi();applyVol()});
+volEl.addEventListener('change',()=>{volEl.blur();try{cv.focus()}catch(_){}});
+volBtn.addEventListener('click',()=>{MUTED=!MUTED;volUi();applyVol();volBtn.blur()});
+volUi();
 /* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
 // co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
 const CULL=48,culled=[],cs=new THREE.Vector3(),_bx=new THREE.Box3();
