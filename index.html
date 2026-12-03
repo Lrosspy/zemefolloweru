@@ -255,7 +255,9 @@ button.shop-offer .pr{font-size:11px;font-weight:900;color:#e8e8f0}
 button.shop-offer.own{opacity:.55}
 button.shop-offer.sel{outline:3px solid #ffc300;outline-offset:1px}
 .shop-buy{margin-top:10px;padding:10px 12px;border-radius:14px;background:#1d1838;border:1px solid rgba(255,255,255,.15);font-size:13px;line-height:1.4}
-.shop-buy b{display:block;font-size:14px}
+.shop-buy b{display:block;font-size:15px}
+.shop-buy>span{display:block;margin-top:3px}.shop-buy>span.st{color:#ffd84a;font-weight:800;font-size:12.5px}
+.shop-buy button{display:block}
 .shop-buy button{margin-top:8px;font:900 14px var(--body,system-ui);border:0;border-radius:999px;padding:9px 16px;background:#ffc300;color:#2b1d0e;cursor:pointer}
 .shop-buy button:disabled{opacity:.5;cursor:not-allowed}
 .shop-sell{display:flex;flex-direction:column;gap:6px}.shop-sell button{align-self:flex-start;font:900 14px var(--body,system-ui);border:0;border-radius:999px;padding:10px 16px;min-height:44px;background:#ffc300;color:#2b1d0e;cursor:pointer}.shop-sell button.warn{background:#ff7a59;color:#fff}.shop-sell button:disabled{opacity:.5;cursor:not-allowed}
@@ -4299,9 +4301,9 @@ function weaponRefresh(o,w){ // meč v pravé ruce (Zubatý meč má vlastní mo
   o.userData.twoHand=!!(want&&(AXE_ITEMS[want]||{}).twoHand);
 }
 // Železný hněv v klidu na planetě: topůrko šikmo dolů, dopředu a přes tělo, ostří k zemi
-const AXE_LOW_P=(()=>{const Y=new THREE.Vector3(-.4,-.38,.83).normalize(),X=new THREE.Vector3(0,-1,0).addScaledVector(Y,Y.y).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_axQ1=new THREE.Quaternion(),_axQ2=new THREE.Quaternion();
+const AXE_LOW_P=(()=>{const Y=new THREE.Vector3(.5,.78,.38).normalize(),X=new THREE.Vector3(0,0,1).addScaledVector(Y,-Y.z).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_axQ1=new THREE.Quaternion(),_axQ2=new THREE.Quaternion();
 function axeHand(id){ // sekera v ruce postavy (model ze sekery.js, v metrech -> zmenšený na postavičku); Železný hněv nízko oběma rukama
-  const a=AXE_ITEMS[id],w=new THREE.Group(),ax=makeAxeItem(id);ax.scale.setScalar({rezavy_zub:.16,sepot_oceli:.14,zelezny_hnev:.085}[a.model]);ax.rotation.y=-Math.PI/2;w.add(ax);
+  const a=AXE_ITEMS[id],w=new THREE.Group(),ax=makeAxeItem(id);ax.scale.setScalar({rezavy_zub:.16,sepot_oceli:.14,zelezny_hnev:.1}[a.model]);ax.rotation.y=-Math.PI/2;w.add(ax);
   w.position.y=.048;w.rotation.x=a.twoHand?2.5:1.9;return w;
 }
 function clothRefresh(o,pants,gloves,shield,pack,weapon){ // plátěné kalhoty (přes nohy), rukavice (přes ruce), dřevěný štít a batoh
@@ -4485,10 +4487,10 @@ function shopOffersRender(){
     b.setAttribute('aria-label',it.name+', '+(own.includes(k)?'už máš':priceTxt(it.price)));tipBind(b,k);b.onclick=()=>{shopSel=k;shopOffersRender()};box.append(b)}
   const buy=document.getElementById('shopBuy');if(!shopSel){buy.hidden=true;return}
   const it=ITEMS[shopSel],has=own.includes(shopSel),money=Math.floor(+inv.money[liveKey(meId)]||0);buy.hidden=false;buy.replaceChildren();
-  const t=document.createElement('b');t.textContent=it.name+' · '+it.stats;const d=document.createElement('span');d.textContent=it.desc;
+  const t=document.createElement('b');t.textContent=it.name;const sx=document.createElement('span');sx.className='st';sx.textContent=it.stats||'';const d=document.createElement('span');d.textContent=it.desc;
   const wn=document.createElement('span');if(it.twoHand){wn.textContent=AXE_WARN;wn.style.cssText='color:#ff4d4d;font-weight:800'}
   const btn=document.createElement('button');btn.type='button';btn.textContent=has?(invOwned(meId).includes(shopSel)?'Už ho máš v inventáři':'Tuhle věc už jsi jednou koupil'):money<it.price?`Nemáš dost peněz (${priceTxt(it.price)})`:`Koupit za ${priceTxt(it.price)}`;btn.disabled=has||money<it.price||shopBusy;btn.onclick=()=>shopBuy(shopSel);
-  buy.append(t,d);if(it.twoHand)buy.append(wn);buy.append(btn);
+  buy.append(t);if(it.stats)buy.append(sx);buy.append(d);if(it.twoHand)buy.append(wn);buy.append(btn);
 }
 async function shopBuy(k){
   if(shopBusy||!acct.user||!meId||!shopOn()||!shopToday().items.includes(k)){shopOffersRender();return}const it=ITEMS[k];shopBusy=true;shopOffersRender();
@@ -4571,8 +4573,7 @@ for(const [k,g] of Object.entries(GEAR_NEW))g.t.forEach((u,n)=>{const w=k.starts
 for(const [k,ups] of Object.entries(GEAR_TIERS))ups.forEach((u,n)=>{const b=ITEMS[k],w=b.slot==='weapon',it={...b,hit:0,sta:0,atk:0,def:0,...u,rarity:n?'rare':'uncommon',price:w?(n?100:40):(n?75:30)};
   it.stats=gearStats(it);it.desc=(n?'Vzácná začarovaná verze':'Pečlivě zpracovaná verze')+` věci ${b.name}: ${it.stats}.`+(w?` V klikačkách na příšery ${String(it.dmg).replace('.',',')}× DMG.`:'');ITEMS[k+(n?'_r':'_u')]=it});
 // Sekery (update 4. 12. 2026 12:00): statistiky a modely v sekery.js; Obyčejný a zelený meč jdou nově koupit v obchodě
-for(const [k,a] of Object.entries(AXE_ITEMS))ITEMS[k]={name:a.name,slot:'weapon',icon:'🪓',img:a.img,rarity:a.rarity,dmg:a.atk/10,crit:a.crit||0,twoHand:!!a.twoHand,price:a.price,stats:axeStats(k),
-  desc:a.desc+' '+axeStats(k)+'.'+(a.twoHand?' '+AXE_WARN+'.':'')+' V klikačkách na příšery '+String(a.atk/10).replace('.',',')+'× DMG.'};
+for(const [k,a] of Object.entries(AXE_ITEMS))ITEMS[k]={name:a.name,slot:'weapon',icon:'🪓',img:a.img,rarity:a.rarity,dmg:a.atk/10,crit:a.crit||0,twoHand:!!a.twoHand,price:a.price,stats:axeStats(k),desc:a.desc};
 Object.assign(ITEMS.basic_sword,{price:SWORD_PRICE.basic_sword,stats:'Útok 12'});Object.assign(ITEMS.basic_sword_g,{price:SWORD_PRICE.basic_sword_g,stats:'Útok 13'});
 
 const inv={items:{},equip:{},money:{},herbs:{},loaded:false,sel:null};
@@ -4752,7 +4753,7 @@ function poseAvatar(a,T,speed){ // speed 0..1: swing legs and arms
   if(p.legL){p.legL.rotation.x=s*.8;p.legR.rotation.x=-s*.8}
   if(p.armL)p.armL.rotation.set(-s*.7,0,-.12);
   if(p.armR)p.armR.rotation.set(s*.7,0,p.armUp?Math.PI+.12:.12);
-  if(a.fig&&a.fig.userData.twoHand&&p.armUp&&p.armL){p.armL.rotation.set(-.46+s*.08,0,.64);p.armR.rotation.set(-.45+s*.08,0,2.7); // Železný hněv: obě ruce na topůrku u boku (spočítáno, aby se ruce potkaly)
+  if(a.fig&&a.fig.userData.twoHand&&p.armUp&&p.armL){p.armR.rotation.set(-.55+s*.05,0,Math.PI+.3); // Železný hněv: obě ruce na topůrku u boku (spočítáno, aby se ruce potkaly)
     const w=p.armR.getObjectByName('handWeapon');if(w&&w.children[0])w.quaternion.copy(_axQ1.copy(p.armR.quaternion).invert().multiply(AXE_LOW_P)).multiply(_axQ2.copy(w.children[0].quaternion).invert())}
 }
 // jump: the feet rise to about the character's waist

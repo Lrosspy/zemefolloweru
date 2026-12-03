@@ -272,7 +272,7 @@ function drawPlayer(t){ // celá postava z boku (styl gladiátora), kouká dopra
   // přední paže se zbraní (při útoku máchne)
   const swing=-1.25+lunge*2.4-armA*.6;
   arm(swing+1.1*(g.weapon?0:0)+(g.weapon?0:.9),false,u*.8);
-  if(AXE_ITEMS[g.weapon]){const ax=AXE_ITEMS[g.weapon];c.translate(0,u*.8);c.rotate(ax.twoHand?2.35-lunge*1.4:-1.2+lunge*.4);drawAxe(ax,u,line)}
+  if(AXE_ITEMS[g.weapon]){const ax=AXE_ITEMS[g.weapon];c.translate(0,u*.8);c.rotate(ax.twoHand?.6+lunge*1.6:-1.2+lunge*.4);drawAxe(ax,u,line)}
   else if(g.weapon){c.translate(0,u*.8);c.rotate(-1.2+lunge*.4);
     const wood=/^wood_/.test(g.weapon);c.fillStyle=wood?'#c49a62':'#d8dde6';line(2);c.beginPath();c.moveTo(-u*.08,-u*.1);c.lineTo(-u*.08,-u*1.45);c.lineTo(0,-u*1.65);c.lineTo(u*.08,-u*1.45);c.lineTo(u*.08,-u*.1);c.closePath();c.fill();c.stroke();
     c.fillStyle=g.weapon==='boss_sword'?'#7a2a8a':wood?'#6b4428':'#8a5a2a';c.fillRect(-u*.26,-u*.14,u*.52,u*.11);c.fillRect(-u*.06,-u*.05,u*.12,u*.3)}

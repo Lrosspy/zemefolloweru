@@ -545,9 +545,8 @@ function animHero(h,sp,dt,t,air){
   h.arms.forEach((A,i)=>{const s=Math.sin(ph+i*Math.PI);
     if(i===0&&h.shield){A.sp.rotation.x=-.5+s*.1*a;A.sp.rotation.z=-.32;A.el.rotation.x=-1.05}
     else{A.sp.rotation.x=-s*amp*.9*a+Math.sin(t*1.6+i)*.02;A.sp.rotation.z=(i?1:-1)*.1;A.el.rotation.x=-.15-.5*a-.3*run}});
-  if(h.twoHand){const R=h.arms[1],Lf=h.arms[0],b=Math.sin(t*1.6)*.025,w=h.at.handR.children[0]; // obě ruce na topůrku u boku (spočítáno tak, aby se ruce potkaly)
-    Lf.sp.rotation.set(-.58+b,0,.57);Lf.el.rotation.x=-.07;
-    if(!h.attacking){R.sp.rotation.set(-.4+b,0,-.1);R.el.rotation.x=-.28;
+  if(h.twoHand){const R=h.arms[1],Lf=h.arms[0],b=Math.sin(t*1.6)*.025,w=h.at.handR.children[0]; // Železný hněv v pravé ruce u boku, ostří šikmo nahoru a ven (podle sošky od uživatele)
+    if(!h.attacking){R.sp.rotation.set(-.3+b,0,.25);R.el.rotation.x=-1.0;
       if(w&&w.userData.axe){h.g.updateMatrixWorld(true);const qh=h.g.getWorldQuaternion(_q1).invert().multiply(h.at.handR.getWorldQuaternion(_q2));w.quaternion.copy(qh.invert().multiply(AXE_LOW)).multiply(_qa.copy(w.userData.axe.quaternion).invert())}}
     else if(w&&w.userData.axe)w.rotation.set(w.userData.rx,0,0)}
   if(h.lantern)h.lantern.rotation.x=Math.sin(ph*2)*.25*a;
@@ -557,7 +556,7 @@ function animHero(h,sp,dt,t,air){
 }
 // 3 navazující seky: 1. zprava doleva, 2. zleva doprava, 3. shora dolů s výpadem
 // Železný hněv v klidu: topůrko z rukou šikmo dolů, dopředu a přes tělo, ostří k zemi
-const AXE_LOW=(()=>{const Y=new THREE.Vector3(-.45,-.6,.65).normalize(),X=new THREE.Vector3(0,-1,0).addScaledVector(Y,Y.y).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_qa=new THREE.Quaternion();
+const AXE_LOW=(()=>{const Y=new THREE.Vector3(.5,.8,.3).normalize(),X=new THREE.Vector3(0,0,1).addScaledVector(Y,-Y.z).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_qa=new THREE.Quaternion();
 const COMBO=[{dur:.36,imp:.42,mul:1,reach:2.2,kb:.35},{dur:.36,imp:.42,mul:1.2,reach:2.2,kb:.45},{dur:.56,imp:.5,mul:1.8,reach:2.6,kb:1}];
 function atkPose(h,i,k){
   const A=h.arms[1],T=h.torso,sm=x=>x*x*(3-2*x),p=sm(clamp((k-.18)/.34,0,1)),w=k<.75?1:1-sm((k-.75)/.25),L=(x,y)=>x+(y-x)*p,mix=(o,v)=>o+(v-o)*w;

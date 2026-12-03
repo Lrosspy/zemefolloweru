@@ -42,7 +42,7 @@ const axeOpen=nick=>Date.now()>=AXE_FROM||nick===AXE_ADMIN;
 const AXE_BASE={
   rusty_axe:{name:'Rezavý zub',model:'rezavy_zub',img:'img/rezavy-zub.png',desc:'Malá křivá sekera ze šrotu, hlavu drží jen provaz.'},
   whisper_axe:{name:'Šepot oceli',model:'sepot_oceli',img:'img/sepot-oceli.png',desc:'Lehká vousatá sekera z lesklé namodralé oceli s modrým proužkem látky.'},
-  wrath_axe:{name:'Železný hněv',model:'zelezny_hnev',img:'img/zelezny-hnev.png',desc:'Masivní obouruční dvoubřitá sekera s bodcem a runou. Drží se oběma rukama nízko u boku.'}};
+  wrath_axe:{name:'Železný hněv',model:'zelezny_hnev',img:'img/zelezny-hnev.png',desc:'Masivní dvoubřitá sekera s bodcem a runou.'}};
 const AXE_ITEMS={
   rusty_axe:    {base:'rusty_axe',rarity:'common',  atk:12,quickSta:-2,price:10},
   rusty_axe_u:  {base:'rusty_axe',rarity:'uncommon',atk:20,speed:-.3,price:70},
