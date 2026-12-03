@@ -20,6 +20,10 @@
              slime: color = barva slizu, glow = vnitřní záře, barY = výška ukazatele životů
    boss      true = velký ukazatel životů nahoře na obrazovce, když s ním bojuješ
    radius    jak je příšera široká (hráč jí neprojde, větší = snáz ji trefíš)
+   look.body 'wraith' = Runový přízrak (tvar a běh z Blender skriptu prizrak_blender.py → prizrak.js)
+   sound     zvuk, který příšera vydává dokola, když hráče honí nebo útočí (soubor ve složce snd/)
+   drop      kořist po zabití: {chance:0.05, rarity:'rare'} = 5% šance na náhodnou Vzácnou věc z obchodu;
+             dropFrom = konec hlášky „Právě jsi sebral … z <dropFrom>!“
    Pravidlo pro všechny příšery: zásah hráče nepřeruší rozběhnutý útok příšery (útok vždy dokončí).
 */
 window.MONSTERS={
@@ -37,6 +41,12 @@ window.MONSTERS={
     name:'Magmový golem',boss:true,hp:1500,dmg:35,speed:1.3,walk:.5,aggro:14,leash:22,range:1.25,reach:1.55,
     windup:1.3,atkDur:2.1,cooldown:2.4,respawn:600,scale:3.2,radius:.55,
     look:{body:'golem',color:0x2e2826,lava:0xff6a10,light:true}
+  },
+  rune_wraith:{ // vysoký bledý tvor bez očí se zářící runou v obličeji; běží 1,4× rychleji než hráč (5,2 m/s) – neutečeš
+    name:'Runový přízrak',hp:50,dmg:30,speed:7.3,walk:1.1,aggro:15,leash:45,range:1.7,reach:2.4,
+    windup:.55,atkDur:1.0,cooldown:1.5,respawn:90,scale:1,radius:.4,
+    sound:'snd/prizrak.mp3',drop:{chance:.05,rarity:'rare'},dropFrom:'přízraku',
+    look:{body:'wraith',barY:2.95}
   },
   acid_slime:{ // poloprůhledná kyselinová kostka, uvnitř zaseklé kosti a starý meč
     name:'Kyselinový sliz',hp:90,dmg:12,speed:1.7,walk:.6,aggro:8,leash:14,range:1.3,reach:1.7,

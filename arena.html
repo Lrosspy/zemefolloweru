@@ -526,9 +526,9 @@ async function start(){
     if(now()<ARENA_FROM&&a.nick!==ADMIN){st.user=null;gate('Aréna je zavřená','Brána do podsvětí se otevře <b>ve středu 25. 11. ve 12:00</b>.');return}
     st.nick=a.nick;$('pName').textContent='@'+a.nick;
     const k=liveKey(a.nick);
-    const [items,equip,fight,health,buys,gifts,dig,dwin]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k].map(P=>api('GET',P)));
+    const [items,equip,fight,health,buys,gifts,dig,dwin,ddrop]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k,'dungeondrop/'+k].map(P=>api('GET',P)));
     const extra=Object.keys(buys||{}).filter(x=>x!=='last'); // koupené v obchodě
-    if(gifts&&gifts.launch)extra.push('basic_sword_g');if(gifts&&gifts.lava)extra.push('lava_bracelet');if(dwin)extra.push('golem_vest');if(a.nick==='___1kelly1___')extra.push('boss_sword');
+    if(gifts&&gifts.launch)extra.push('basic_sword_g');if(gifts&&gifts.lava)extra.push('lava_bracelet');if(dwin)extra.push('golem_vest');for(const d of Object.keys(ddrop||{}))if(d!=='_t')extra.push(d);if(a.nick==='___1kelly1___')extra.push('boss_sword');
     if(dig&&now()>1795388399000){const top=Object.entries(dig).filter(([,v])=>v&&+v.c>0).sort((x,y)=>(+y[1].c-+x[1].c)||((+x[1].t||0)-(+y[1].t||0))).slice(0,3).map(([n])=>n),i=top.indexOf(k);if(i>=0)extra.push('earth_heart_'+(i+1))}
     st.floor=Math.max(1,+(fight&&fight.f)||1);st.gear=wearOf(items,equip,st.floor,extra);
     st.hpMax=hpMaxOf(st.gear);

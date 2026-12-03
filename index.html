@@ -4615,7 +4615,8 @@ function invOwned(id){
   for(const d of arenaDrops(id))if(!own.includes(d))own.push(d);
   if((inv.dungeonwin||{})[liveKey(id)]&&!own.includes('golem_vest'))own.push('golem_vest'); // výhra z Krypty (Magmový golem)
   for(const b of Object.keys((inv.buys||{})[liveKey(id)]||{}))if(ITEMS[b]&&!own.includes(b))own.push(b); // koupené v obchodě (/buys)
-  const sd=soldOf(id);return own.filter(k=>!(sd[k]&&isGear(k))); // prodané v obchodě (/sold) už hráč nemá
+  const dd=(inv.dungeondrop||{})[liveKey(id)]||{};for(const d of Object.keys(dd))if(ITEMS[d]&&!own.includes(d))own.push(d); // kořist z příšer v Kryptě (/dungeondrop)
+  const sd=soldOf(id);return own.filter(k=>!(sd[k]&&isGear(k)&&!(dd[k]&&+dd[k].t>+(sd[k].t||0)))); // prodané v obchodě (/sold) už hráč nemá – kromě věci, která znovu padla z příšery
 }
 function invState(id){ // {slot: itemId} with every owned item either worn or in the bag
   const own=invOwned(id),saved=inv.equip[invKey(id)],st={},used=new Set();
@@ -4633,7 +4634,7 @@ function invRefreshFigs(id){
 }
 let invTry=0;
 async function invLoad(){ // a failed read (network hiccup) must never look like an empty inventory: keep old data and retry
-  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin'];
+  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop'];
   const res=await Promise.all(keys.map(k=>fetch(LIVE_DB+'/'+k+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json().then(v=>({ok:true,v})):{ok:false}).catch(()=>({ok:false}))));
   let bad=0;res.forEach((r,i)=>{if(r.ok)inv[dst[i]]=r.v||{};else{bad++;inv[dst[i]]=inv[dst[i]]||{}}});
   if(!bad){inv.loaded=true;invTry=0}else setTimeout(invLoad,Math.min(30000,2000*++invTry));
