@@ -1479,6 +1479,14 @@ function dungeonGo(){
   if(hp.dead){toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.');return}
   location.href='dungeon.html'+digLook();
 }
+const HROBKA_FROM=8.64e15; // dungeon č. 2 Hrobka vládce pirátů: datum otevření zatím není, vidí jen admin
+const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||meId==='lubikosuch';
+function hrobkaGo(){
+  if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}
+  if(!hrobkaOpen()){toast('🏴‍☠️ Hrobka vládce pirátů se teprve chystá.');return}
+  if(hp.dead){toast('🪦 Jsi mrtvý. Do hrobky můžeš, až tě někdo oživí.');return}
+  location.href='hrobka.html'+digLook();
+}
 function arenaVis(){const d=dungeonOpen();for(const id of['dungeonBtn','playDungeon']){const b=document.getElementById(id);if(b)b.hidden=!(meId&&d)}const o=arenaOpen();portal.visible=o;const b=document.getElementById('arenaBtn');if(b)b.hidden=!(meId&&o);const pb=document.getElementById('playArena');if(pb)pb.hidden=!(meId&&o);mapVis()}
 setInterval(arenaVis,30000);
 function drawBossTag(u,dead,hp){
@@ -4931,6 +4939,7 @@ const MAP_GROUPS=[['m','Minihry','#b98cff','#7d3cf0','#fff'],['w','Práce a suro
 const MAP_PLACES=[
   ['arena','Aréna','Tahové souboje s příšerami, patra a stříbrné.','m',75.5,46.5],
   ['krypta','Krypta','3D dungeon s klíči a bossem Magmovým golemem.','m',92.5,50],
+  ['hrobka','Hrobka vládce pirátů','2. dungeon – zatím ho vidíš jen ty (admin).','m',null,null],
   ['dira','Cesta do středu země','Kopej co nejhlouběji, žebříček hráčů.','m',85.5,32],
   ['ice','Ledová planeta','Let k ledové planetě v dálce.','m',null,null],
   ['farma','Farmář','Zasej, zalij a sklid obilí na polích.','w',19.5,53],
@@ -4964,6 +4973,7 @@ function mapGo(id){
   const P=MAP_PLACES.find(p=>p[0]===id);if(!P)return;
   if(id==='arena'){mapClose();arenaGo();return}
   if(id==='krypta'){mapClose();dungeonGo();return}
+  if(id==='hrobka'){mapClose();hrobkaGo();return}
   if(id==='ice'){mapClose();if(play)stopPlay();flyToIce();return}
   if(!meId||!acct.user){toast('🗺️ Teleport funguje po přihlášení přes Google.');return}
   const dir=mapTarget(id);if(!dir){toast('🗺️ Tohle místo teď nejde najít.');return}
@@ -4971,19 +4981,20 @@ function mapGo(id){
   play.p.copy(dir).normalize();const f=tangentize(START.clone().sub(play.p),play.p);play.f.copy(f);play.face.copy(f);play.speed=0;play.camInit=false;
   mapClose();liveSend(performance.now(),true);toast('✨ Teleport: '+P[1]);
 }
+const mapPlaces=()=>MAP_PLACES.filter(p=>p[0]!=='hrobka'||hrobkaOpen()); // Hrobka jen pro admina, dokud není otevřená
 function mapRender(){
   const g=document.getElementById('mapGlobe'),list=document.getElementById('mapList'),num={};g.querySelectorAll('.map-pin,.map-lbl').forEach(e=>e.remove());list.replaceChildren();
-  MAP_PLACES.forEach((p,i)=>num[p[0]]=i+1);const grp=c=>MAP_GROUPS.find(q=>q[0]===c),dot=G=>`background:radial-gradient(circle at 35% 30%,${G[2]},${G[3]});color:${G[4]}`;
-  for(const [id,name,,c,x,y] of MAP_PLACES){if(x==null)continue;const G=grp(c);
+  mapPlaces().forEach((p,i)=>num[p[0]]=i+1);const grp=c=>MAP_GROUPS.find(q=>q[0]===c),dot=G=>`background:radial-gradient(circle at 35% 30%,${G[2]},${G[3]});color:${G[4]}`;
+  for(const [id,name,,c,x,y] of mapPlaces()){if(x==null)continue;const G=grp(c);
     const b=document.createElement('button');b.type='button';b.className='map-pin'+(mapSel===id?' sel':'');b.style.cssText=`left:${x}%;top:${y}%;`+dot(G);b.textContent=num[id];b.setAttribute('aria-label',name);b.onclick=()=>{mapSel=id;mapRender()};
     const l=document.createElement('span');l.className='map-lbl';l.style.cssText=`left:${x}%;top:${y}%`;l.textContent=name;g.append(b,l)}
   for(const G of MAP_GROUPS){const sec=document.createElement('section');sec.className='map-grp';sec.style.setProperty('--c',G[2]);const h=document.createElement('h3');h.textContent=G[1];sec.append(h);
-    for(const [id,name,what,c] of MAP_PLACES){if(c!==G[0])continue;const r=document.createElement('button');r.type='button';r.className='map-row'+(mapSel===id?' sel':'');r.innerHTML='<i></i><span><b></b><small></small></span>';
+    for(const [id,name,what,c] of mapPlaces()){if(c!==G[0])continue;const r=document.createElement('button');r.type='button';r.className='map-row'+(mapSel===id?' sel':'');r.innerHTML='<i></i><span><b></b><small></small></span>';
       const i=r.querySelector('i');i.textContent=num[id];i.style.cssText=dot(G);r.querySelector('b').textContent=name;r.querySelector('small').textContent=what;r.onclick=()=>{mapSel=id;mapRender()};sec.append(r)}
     list.append(sec)}
-  const pop=document.getElementById('mapPop'),P=MAP_PLACES.find(p=>p[0]===mapSel);if(!P){pop.hidden=true;return}
+  const pop=document.getElementById('mapPop'),P=mapPlaces().find(p=>p[0]===mapSel);if(!P){pop.hidden=true;return}
   pop.replaceChildren();const b=document.createElement('b');b.textContent=P[1];const t=document.createElement('span');t.textContent=P[2];
-  const go=document.createElement('button');go.type='button';go.className='map-go';go.textContent=['arena','krypta','ice'].includes(P[0])?'Vstoupit':'Teleportovat';go.onclick=()=>mapGo(P[0]);pop.append(b,t,go);pop.hidden=false;
+  const go=document.createElement('button');go.type='button';go.className='map-go';go.textContent=['arena','krypta','hrobka','ice'].includes(P[0])?'Vstoupit':'Teleportovat';go.onclick=()=>mapGo(P[0]);pop.append(b,t,go);pop.hidden=false;
   const x=P[4]??86,y=P[5]??10;pop.style.left=Math.max(2,Math.min(x+5,40))+'%';pop.style.top=Math.max(2,Math.min(y-10,58))+'%';
 }
 function mapOpen(){mapSel=null;keys.clear();mapRender();document.getElementById('mapBox').hidden=false}
