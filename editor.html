@@ -338,7 +338,7 @@ function makeHall(A,B){
 let renderer,scene,camera,controls,world,ghost,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 const pickables=[];const keys={};
 const matCache={};
-function mat(color,opt={}){const k=color+JSON.stringify(opt);return matCache[k]||(matCache[k]=new THREE.MeshLambertMaterial({color,...opt}))}
+function mat(color,opt={}){const k=color+JSON.stringify(opt);return matCache[k]||(matCache[k]=new THREE.MeshLambertMaterial({...opt,color:new THREE.Color(color).convertSRGBToLinear(),emissive:opt.emissive?new THREE.Color(opt.emissive).convertSRGBToLinear():0}))}
 function initScene(){
   const host=$('view');
   renderer=new THREE.WebGLRenderer({antialias:true});renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;renderer.setPixelRatio(Math.min(2,devicePixelRatio));host.append(renderer.domElement);
