@@ -181,15 +181,8 @@ body.playing .lvl-board:not([hidden]){display:block}
 .lvl-board li span{float:right;color:var(--sun);font-weight:800;margin-left:6px}
 .lvl-board li.is-me{color:var(--sun);font-weight:800}
 .lvl-board p{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--panel-line);font-size:12px;color:var(--ink-dim)}.lvl-board p b{color:var(--sun)}
-.lvl-toggle{display:none}
-.lvl-board .lvl-x{display:none;position:absolute;top:4px;right:6px;border:0;background:none;color:var(--ink-dim);font-size:18px;line-height:1;padding:4px;cursor:pointer}
-@media (max-width:700px),(pointer:coarse) and (max-height:500px){
-  body.playing .lvl-board:not([hidden]){display:none}
-  body.playing.lvl-open .lvl-board:not([hidden]){display:block;width:min(200px,52vw);font-size:12px;padding:8px 10px}
-  .lvl-board .lvl-x{display:block}
-  body.playing .lvl-toggle.on{display:block;position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;padding:8px 12px;font:inherit;font-size:14px;font-weight:800;color:var(--sun);border-radius:999px;cursor:pointer}
-  body.playing.lvl-open .lvl-toggle.on{display:none}
-}
+body.hide-board .lvl-board{display:none!important}
+@media (max-width:700px){body.playing .lvl-board:not([hidden]){width:min(190px,50vw);font-size:12px;padding:8px 10px}.lvl-board h3{font-size:12px}.lvl-board ol{line-height:1.5}}
 
 .label.player.lv5{border-color:#7fd8ff}
 .label.player.lv20{background:#3a2a08;border-color:#ffc300;color:#ffe08a}
@@ -402,9 +395,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
 .chat-log li.sys{color:var(--ink-dim);font-style:italic}
 .chat-open-btn{pointer-events:auto;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(20,18,40,.55);color:var(--ink);border:1px solid var(--panel-line)}
 .chat.open .chat-open-btn{display:none}
-.chat-hide-btn{pointer-events:auto;font-size:13px;padding:7px 10px;margin-left:6px;border-radius:999px;background:rgba(20,18,40,.55);color:var(--ink-dim);border:1px solid var(--panel-line);cursor:pointer}
-.chat.open .chat-hide-btn{display:none}
-.chat.mini:not(.open) .chat-log{display:none}
+body.hide-chat .chat:not(.open) .chat-log{display:none}
 .chat-form{display:none;gap:6px;align-items:center}
 .chat.open .chat-form{display:flex}
 .chat-form input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border-radius:10px;border:1px solid var(--panel-line);background:rgba(0,0,0,.35);color:var(--ink)}
@@ -438,6 +429,8 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <label class="set-row"><input type="checkbox" id="setPlayers" checked><span>Ukazovat postavy ostatních hráčů</span></label>
   <label class="set-row"><input type="checkbox" id="setNicks" checked><span>Ukazovat nicky hráčů</span></label>
   <label class="set-row"><input type="checkbox" id="setSites" checked><span>Ukazovat názvy staveb</span></label>
+  <label class="set-row"><input type="checkbox" id="setChat" checked><span>Ukazovat chat</span></label>
+  <label class="set-row"><input type="checkbox" id="setBoard" checked><span>Ukazovat žebříček levelů</span></label>
 </div>
 <section class="boss-mg" id="bossMg" hidden aria-labelledby="bossTitle">
   <div class="boss-card">
@@ -686,7 +679,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <button class="lvl" id="meLvl" type="button" hidden aria-label="Level a žebříček"><span class="lvl-top"><b id="meLvlN">Level 1</b><span id="meLvlXp">0/100 XP</span></span><span class="lvl-bar"><i id="meLvlFill"></i></span></button>
   <p class="me-rank" id="meRank" hidden></p>
 </aside>
-<button class="lvl-toggle card" id="lvlToggle" type="button" aria-label="Zobrazit žebříček levelů">🏆</button><aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><button class="lvl-x" id="lvlX" type="button" aria-label="Zavřít žebříček">✕</button><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p><small>Klikni pro celý žebříček</small></aside>
+<aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p><small>Klikni pro celý žebříček</small></aside>
 <section class="inv" id="rankBox" hidden aria-labelledby="rankTitle">
   <div class="inv-card">
     <header><h2 id="rankTitle">🏆 Žebříček všech hráčů</h2><button type="button" id="rankClose">Zavřít</button></header>
@@ -728,7 +721,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
 
 <div class="chat" id="chat" aria-label="Chat planety">
   <ul class="chat-log" id="chatLog" aria-live="polite"></ul>
-  <button class="chat-open-btn" id="chatOpen" type="button">💬 Psát do chatu</button><button class="chat-hide-btn" id="chatHide" type="button" aria-pressed="false">🙈 Skrýt chat</button>
+  <button class="chat-open-btn" id="chatOpen" type="button">💬 Psát do chatu</button>
   <form class="chat-form" id="chatForm" autocomplete="off">
     <label for="chatInput" style="position:absolute;left:-9999px">Zpráva</label>
     <input id="chatInput" maxlength="120" placeholder="Napiš zprávu…" enterkeyhint="send">
@@ -3515,10 +3508,10 @@ function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties w
 function bossReady(){try{return bossSt.loaded}catch(_){return false}} // ranking includes boss XP: wait for boss data, else positions jump
 function lvlBoardRender(){
   const card=document.getElementById('meRank'),board=document.getElementById('lvlBoard');
-  if(!meId||!acct.user||!residents.length||!bossReady()||!xp.loaded){card.hidden=board.hidden=true;document.getElementById('lvlToggle').classList.remove('on');return}
+  if(!meId||!acct.user||!residents.length||!bossReady()||!xp.loaded){card.hidden=board.hidden=true;return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
   card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
-  board.hidden=false;{const t=document.getElementById('lvlToggle');t.classList.add('on');t.textContent=pos?'🏆 '+pos+'.':'🏆'}const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
+  board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
   for(const [r,v] of rk.slice(0,5)){const li=document.createElement('li');if(r.id===meId)li.className='is-me';li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);ol.append(li)}
   const me=document.getElementById('lvlBoardMe');me.replaceChildren();
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
@@ -3537,7 +3530,7 @@ async function rankOpen(){
   document.getElementById('rankClose').onclick=close;
   box.addEventListener('keydown',e=>{if(e.key==='Escape')close();e.stopPropagation()});
   box.addEventListener('click',e=>{if(e.target===box)close()});
-  document.getElementById('lvlBoard').onclick=rankOpen;document.getElementById('lvlToggle').onclick=()=>document.body.classList.add('lvl-open');document.getElementById('lvlX').onclick=e=>{e.stopPropagation();document.body.classList.remove('lvl-open')};document.getElementById('meRank').onclick=rankOpen;document.getElementById('lvlMore').onclick=rankOpen;}
+  document.getElementById('lvlBoard').onclick=rankOpen;document.getElementById('meRank').onclick=rankOpen;document.getElementById('lvlMore').onclick=rankOpen;}
 function lvlCard(gained){
   const btn=document.getElementById('meLvl');if(!btn)return;
   try{lvlBoardRender()}catch(_){}
@@ -5316,10 +5309,7 @@ function chatOpen(){
 }
 function chatClose(){chat.el.classList.remove('open');chat.input.blur();chatRender()}
 chat.log.addEventListener('wheel',e=>{if(chat.el.classList.contains('open'))e.stopPropagation()},{passive:true});
-document.getElementById('chatOpen').onclick=chatOpen;{const ch=document.getElementById('chat'),hb=document.getElementById('chatHide');
-  const setMini=on=>{ch.classList.toggle('mini',on);hb.textContent=on?'👀 Zobrazit chat':'🙈 Skrýt chat';hb.setAttribute('aria-pressed',on);try{localStorage.setItem('zfChatMini',on?'1':'')}catch(_){}};
-  let m0=false;try{m0=localStorage.getItem('zfChatMini')==='1'}catch(_){}setMini(m0);
-  hb.onclick=e=>{e.stopPropagation();setMini(!ch.classList.contains('mini'))};}
+document.getElementById('chatOpen').onclick=chatOpen;
 document.getElementById('chatClose').onclick=chatClose;
 chat.input.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();chatClose()}e.stopPropagation()});
 addEventListener('keydown',e=>{
@@ -5420,18 +5410,20 @@ const $id=id=>document.getElementById(id);
 function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok)adminLoad();else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
-const setv={players:true,nicks:true,sites:true};
+const setv={players:true,nicks:true,sites:true,chat:true,board:true};
 try{Object.assign(setv,JSON.parse(localStorage.getItem('planeta-set')||'{}'))}catch(_){}
 function setApply(){
   playerGroup.visible=setv.players;
   document.body.classList.toggle('hide-players',!setv.players);document.body.classList.toggle('hide-nicks',!setv.nicks);document.body.classList.toggle('hide-sites',!setv.sites);$id('setSites').checked=setv.sites;
-  $id('setPlayers').checked=setv.players;$id('setNicks').checked=setv.nicks;
+  $id('setPlayers').checked=setv.players;$id('setNicks').checked=setv.nicks;document.body.classList.toggle('hide-chat',!setv.chat);document.body.classList.toggle('hide-board',!setv.board);$id('setChat').checked=setv.chat;$id('setBoard').checked=setv.board;
   try{localStorage.setItem('planeta-set',JSON.stringify(setv))}catch(_){}
 }
 setApply();
 $id('setPlayers').onchange=e=>{setv.players=e.target.checked;setApply()};
 $id('setNicks').onchange=e=>{setv.nicks=e.target.checked;setApply()};
 $id('setSites').onchange=e=>{setv.sites=e.target.checked;setApply()};
+$id('setChat').onchange=e=>{setv.chat=e.target.checked;setApply()};
+$id('setBoard').onchange=e=>{setv.board=e.target.checked;setApply()};
 $id('setBtn').onclick=()=>{const p=$id('setPanel'),open=p.hidden;p.hidden=!open;$id('setBtn').setAttribute('aria-expanded',String(open))};
 addEventListener('pointerdown',e=>{const p=$id('setPanel');if(!p.hidden&&!p.contains(e.target)&&!$id('setBtn').contains(e.target)){p.hidden=true;$id('setBtn').setAttribute('aria-expanded','false')}},true);
 $id('adminClose').onclick=()=>{adm.el.hidden=true};
