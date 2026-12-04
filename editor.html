@@ -38,6 +38,8 @@ h3{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.08em;c
 .box h2{margin:0 0 8px;font-size:18px}.box p{margin:0 0 14px;color:var(--mut)}
 .box .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 #dirty{color:var(--ac)}
+/* knihovna */
+.lib{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:6px}.lib button{font-size:12px;padding:4px 6px;text-align:left;overflow:hidden;text-overflow:ellipsis}.cat{font-size:11px;color:var(--mut);margin:8px 0 3px}
 kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 #top{overflow-x:auto;overflow-y:hidden}#top::-webkit-scrollbar{height:4px}#top::-webkit-scrollbar-thumb{background:var(--line)}
 @media(max-width:1200px){#top b{display:none}#top button{padding:5px 7px}#left{width:170px}#right{width:210px}#view{left:170px;right:210px}}
@@ -71,6 +73,11 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <button id="bNew" style="width:100%;margin-top:6px">+ Nový dungeon</button>
   <h3 style="margin-top:18px">Místnosti</h3>
   <div id="rlist" class="list"></div>
+  <h3 style="margin-top:18px">Předměty</h3>
+  <input type="text" id="libQ" placeholder="Hledat…" style="margin-bottom:4px">
+  <div id="lib"></div>
+  <button id="bGlb" style="width:100%;margin-top:6px">⬆️ Nahrát model (.glb)</button>
+  <div class="muted" style="margin-top:4px">Pravý klik na šablonu nebo model = smazat.</div>
 </div>
 <div id="right"><h3>Vlastnosti</h3><div id="props"></div></div>
 <div id="view"></div>
@@ -78,14 +85,21 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <div id="toast"></div>
 <div id="modal" class="modal" hidden><div class="box" id="mbox"></div></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
+<input type="file" id="glbIn" accept=".glb" hidden>
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
+<script src="dprops.js"></script>
 <script>
 'use strict';
 /* =========================================================
    Editor dungeonů – E1 jádro (místnosti, dveře, chodby, ukládání)
    Data dungeonu: Firebase /dungeons/<id>/map (jen admin), verze v /dungeons/<id>/hist/0–9
+   E2: předměty items:[{id,t,x,y,z,r,s,f,g}] (t = typ z dprops.js | 'glb:<model>'), knihovna /dungeons/knihovna {sablony,modely}, modely /dungeons/modely/<id>
    Formát: {v, name, theme, nid, rooms:[{id,n,k,x,z,w,d,h,f,th}], doors:[{id,r,s,o,w,h,k,lock}]}
      místnost: x,z = roh s nejmenšími souřadnicemi, w (osa x) × d (osa z), h výška, f patro
      dveře: r = místnost, s = strana (n: z min, s: z max, w: x min, e: x max), o = střed od začátku zdi
@@ -115,6 +129,10 @@ const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 let D=null,curId=null,user=null,online=false,dirty=false,serverT=0;
 let tool='select',sel=null,wallMode='full',topView=false,curFloor=0;
 const undoS=[],redoS=[];
+const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
+const DP=DProps(THREE);
+let LIB={sablony:{},modely:{}};const MODELS={},MODEL_LOAD={};
+let placeT=null,placeR=0,ghostG=null;
 let hallFirst=null;
 
 function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
@@ -131,10 +149,11 @@ async function api(method,path,body,q=''){
 const loadJs=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.append(s)});
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 
-function blank(name){return {v:1,name,theme:'krypta',nid:1,rooms:[],doors:[]}}
+function blank(name){return {v:1,name,theme:'krypta',nid:1,rooms:[],doors:[],items:[]}}
 function norm(d){ // RTDB vrací prázdná pole jako chybějící a pole někdy jako objekty
   const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
-  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),hs:+d.hs||0};
+  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),hs:+d.hs||0};
+  for(const it of o.items){it.x=+it.x||0;it.y=+it.y||0;it.z=+it.z||0;it.r=+it.r||0;it.s=+it.s||1;it.f=+it.f||0}
   for(const r of o.rooms){r.f=+r.f||0;r.k=r.k||'room';r.th=r.th||o.theme;r.h=+r.h||ROOM_H}
   for(const x of o.doors){x.k=x.k||'door';x.lock=!!x.lock}
   return o;
@@ -143,7 +162,7 @@ function norm(d){ // RTDB vrací prázdná pole jako chybějící a pole někdy 
 /* ---------- přihlášení (jen admin) ---------- */
 async function boot(){
   initScene();bindUi();setTool('select');
-  if(!ONSITE){online=false;$('who').textContent='offline režim (ukládá se jen do prohlížeče)';await refreshList();return}
+  if(!ONSITE){online=false;$('who').textContent='offline režim (ukládá se jen do prohlížeče)';loadLib();await refreshList();return}
   modal('<h2>Načítám…</h2><p>Ověřuji přihlášení.</p>');
   try{
     const B='https://www.gstatic.com/firebasejs/10.12.2/';
@@ -155,14 +174,14 @@ async function boot(){
       $('mSign').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>location.reload(),e=>toast('Přihlášení se nepovedlo: '+(e&&e.code||'zkus to znovu')));
       return;
     }
-    user=u;online=true;$('who').textContent='👑 '+u.email;closeModal();
+    user=u;online=true;$('who').textContent='👑 '+u.email;closeModal();loadLib();
   }catch(e){console.warn(e);modal('<h2>Něco se pokazilo</h2><p>Nepodařilo se načíst přihlášení. Zkus stránku obnovit.</p>');return}
   await refreshList();
 }
 
 async function refreshList(){
   let ids=[];
-  if(online){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{})}
+  if(online){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{}).filter(i=>i!=='knihovna'&&i!=='modely')}
   const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i))ids.push(i);
   ids.sort();
   $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
@@ -351,9 +370,9 @@ function panKeys(dt){
 function labelSprite(text){
   const c=document.createElement('canvas');c.width=512;c.height=96;const g=c.getContext('2d');
   g.font='bold 52px system-ui,sans-serif';g.textAlign='center';g.textBaseline='middle';g.lineWidth=10;g.strokeStyle='rgba(11,10,26,.9)';g.strokeText(text,256,48);g.fillStyle='#ffe58a';g.fillText(text,256,48);
-  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(8,1.5,1);s.renderOrder=5;return s;
+  const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(8,1.5,1);s.renderOrder=5;s.userData.label=true;return s;
 }
-function disposeGroup(g){g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material&&o.material.map)o.material.map.dispose();if(o.isSprite)o.material.dispose()});g.clear()}
+function disposeGroup(g){g.traverse(o=>{if(o.geometry&&!o.userData.keep)o.geometry.dispose();if(o.userData.label){o.material.map.dispose();o.material.dispose()}});g.clear()}
 function box(w,h,d,color,x,y,z,ud,opt){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(w,0.01),Math.max(h,0.01),Math.max(d,0.01)),opt?mat(color,opt):mat(color));m.position.set(x,y,z);if(ud){m.userData=ud;pickables.push(m)}return m}
 
 function rebuild(){
@@ -387,14 +406,136 @@ function rebuild(){
     world.add(p.ax==='x'?box(dr.w-0.3,0.06,1.2,col,p.m,y0+0.03,p.c,ud,{transparent:true,opacity:.6}):box(1.2,0.06,dr.w-0.3,col,p.c,y0+0.03,p.m,ud,{transparent:true,opacity:.6}));
     if(dr.lock){const k=p.ax==='x'?box(0.5,0.5,0.5,0xff5a5a,p.m,y0+H+0.6,p.c,ud):box(0.5,0.5,0.5,0xff5a5a,p.c,y0+H+0.6,p.m,ud);world.add(k)}
   }
+  const selIds=sel&&sel.t==='items'?sel.ids:[];
+  for(const it of D.items){
+    const g=buildType(it.t,hashId(it.id));g.position.set(it.x,it.f*FLOOR_H+it.y,it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);
+    g.traverse(o=>{if(o.isMesh){o.userData.t='item';o.userData.id=it.id;pickables.push(o)}});world.add(g);
+    if(selIds.includes(it.id))world.add(new THREE.BoxHelper(g,0xffc300));
+  }
   renderLists();renderProps();
+}
+
+/* ---------- předměty: knihovna, modely, šablony ---------- */
+const hashId=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return h};
+const itemName=t=>t.startsWith('tpl:')?((LIB.sablony[t.slice(4)]||{}).n||'Šablona'):t.startsWith('glb:')?((LIB.modely[t.slice(4)]||{}).n||'Model'):((DP.PROPS[t]||{}).name||t);
+function buildType(t,sd){
+  if(t.startsWith('glb:')){const mid=t.slice(4);if(MODELS[mid])return MODELS[mid].clone();loadModel(mid);
+    const g=new THREE.Group(),m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat(0x8866ff,{transparent:true,opacity:.5}));m.position.y=.5;g.add(m);return g}
+  const g=DP.build(t,sd);if(g)return g;
+  const q=new THREE.Group();q.add(new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6),mat(0xff00ff)));return q;
+}
+async function loadLib(){let l=null;if(online)l=await api('GET','dungeons/knihovna');if(!l)l=LS.get('ed-lib');
+  LIB={sablony:(l&&l.sablony)||{},modely:(l&&l.modely)||{}};renderLib();if(D)rebuild()}
+async function saveLib(){LS.set('ed-lib',LIB);if(online&&!await api('PUT','dungeons/knihovna',{...LIB,t:{'.sv':'timestamp'}}))toast('⚠️ Knihovna se neuložila na server',3500)}
+function renderLib(){
+  const el=$('lib');if(!el)return;const q=($('libQ').value||'').toLowerCase().trim(),hit=n=>!q||String(n).toLowerCase().includes(q);let h='';
+  const btn=(k,label,title='')=>`<button data-p="${esc(k)}" class="${placeT===k?'on':''}" title="${esc(title||label)}">${esc(label)}</button>`;
+  for(const [cat,ks] of DP.CATS){const b=ks.filter(k=>DP.PROPS[k]&&hit(DP.PROPS[k].name));if(b.length)h+=`<div class="cat">${cat}</div><div class="lib">${b.map(k=>btn(k,DP.PROPS[k].name)).join('')}</div>`}
+  const sb=Object.entries(LIB.sablony).filter(([k,v])=>hit(v.n));if(sb.length)h+=`<div class="cat">Moje šablony</div><div class="lib">${sb.map(([k,v])=>btn('tpl:'+k,'📦 '+v.n,v.n+' · '+arr(v.items).length+' věcí')).join('')}</div>`;
+  const md=Object.entries(LIB.modely).filter(([k,v])=>hit(v.n));if(md.length)h+=`<div class="cat">Moje modely</div><div class="lib">${md.map(([k,v])=>btn('glb:'+k,'🧊 '+v.n,`${v.n} · ${v.tris} trojúhelníků · ${v.kb} kB`)).join('')}</div>`;
+  el.innerHTML=h||'<div class="muted">Nic nenalezeno.</div>';
+  for(const b of el.querySelectorAll('[data-p]')){b.onclick=()=>{if(!D){toast('Nejdřív otevři nebo založ dungeon');return}startPlace(b.dataset.p)};b.oncontextmenu=e=>{e.preventDefault();libDelete(b.dataset.p)}}
+}
+async function libDelete(k){
+  if(k.startsWith('tpl:')){const v=LIB.sablony[k.slice(4)];if(!v||!await ask('Smazat šablonu?',`Šablona „${v.n}“ zmizí z knihovny. Věci už položené v dungeonech zůstanou.`,'Smazat'))return;delete LIB.sablony[k.slice(4)];await saveLib();renderLib();return}
+  if(k.startsWith('glb:')){const mid=k.slice(4),v=LIB.modely[mid];if(!v)return;const used=D?D.items.filter(i=>i.t===k).length:0;
+    if(!await ask('Smazat model?',`Model „${v.n}“ se smaže ze serveru.${used?` V tomhle dungeonu je položený ${used}×, místo něj bude fialová kostka.`:''}`,'Smazat'))return;
+    delete LIB.modely[mid];await saveLib();if(online)await api('DELETE','dungeons/modely/'+mid);try{localStorage.removeItem('ed-model-'+mid)}catch(_){}renderLib();return}
+}
+function startPlace(t){setTool('place');placeT=t;placeR=0;makeGhost();renderLib();$('hint').textContent=`Pokládáš: ${itemName(t)} – klik = položit, Q = otočit o 45°, Shift = jemný posun, Esc = konec`}
+function makeGhost(){
+  if(ghostG){scene.remove(ghostG);disposeGroup(ghostG);ghostG=null}if(!placeT)return;let g;
+  if(placeT.startsWith('tpl:')){const tp=LIB.sablony[placeT.slice(4)];g=new THREE.Group();for(const x of arr(tp&&tp.items)){const c=buildType(x.t,hashId(x.t+x.x+x.z));c.position.set(+x.x,+x.y||0,+x.z);c.rotation.y=+x.r||0;c.scale.setScalar(+x.s||1);g.add(c)}}
+  else g=buildType(placeT,7);
+  g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}});
+  g.visible=false;ghostG=g;scene.add(g);
+}
+function placeAt(px,pz){
+  pushUndo();
+  if(placeT.startsWith('tpl:')){const tp=LIB.sablony[placeT.slice(4)];if(!tp)return;const gid=nid('g'),ids=[],c=Math.cos(placeR),sn=Math.sin(placeR);
+    for(const x of arr(tp.items)){const id=nid('i');ids.push(id);D.items.push({id,t:x.t,x:r2(px+x.x*c+x.z*sn),y:+x.y||0,z:r2(pz-x.x*sn+x.z*c),r:r2((+x.r||0)+placeR),s:+x.s||1,f:curFloor,g:gid})}
+    sel={t:'items',ids}}
+  else{const id=nid('i');D.items.push({id,t:placeT,x:px,y:0,z:pz,r:r2(placeR),s:1,f:curFloor});sel={t:'items',ids:[id]}}
+  changed();
+}
+const selItems=()=>sel&&sel.t==='items'&&D?D.items.filter(i=>sel.ids.includes(i.id)):[];
+function itemsCenter(a){let x=0,z=0;for(const i of a){x+=i.x;z+=i.z}return [x/a.length,z/a.length]}
+function rotItems(deg){const a=selItems();if(!a.length)return;pushUndo();const th=deg*Math.PI/180,[cx,cz]=itemsCenter(a),c=Math.cos(th),s=Math.sin(th);
+  for(const i of a){if(a.length>1){const dx=i.x-cx,dz=i.z-cz;i.x=r2(cx+dx*c+dz*s);i.z=r2(cz-dx*s+dz*c)}i.r=r2((i.r+th)%(Math.PI*2))}changed()}
+function liftItems(d){const a=selItems();if(!a.length)return;pushUndo();for(const i of a)i.y=r2(clamp(i.y+d,-2,FLOOR_H-.5));changed()}
+function scaleItems(f){const a=selItems();if(!a.length)return;pushUndo();for(const i of a)i.s=r2(clamp(i.s*f,.2,5));changed()}
+function dupItems(){const a=selItems();if(!a.length)return;pushUndo();const map={},ids=[];
+  for(const i of a){const n={...i,id:nid('i'),x:r2(i.x+1),z:r2(i.z+1)};if(i.g)n.g=map[i.g]||(map[i.g]=nid('g'));D.items.push(n);ids.push(n.id)}sel={t:'items',ids};changed();toast('Zkopírováno – posuň to, kam chceš')}
+function groupItems(){const a=selItems();if(a.length<2){toast('Vyber aspoň 2 věci (Shift+klik)');return}pushUndo();const gid=nid('g');for(const i of a)i.g=gid;changed();toast('Spojeno – klik na jednu věc teď vybere celou skupinu')}
+function ungroupItems(){const a=selItems();if(!a.some(i=>i.g))return;pushUndo();for(const i of a)delete i.g;changed();toast('Skupina rozpojena')}
+function saveTemplate(){
+  const a=selItems();if(!a.length)return;
+  modal(`<h2>Uložit jako šablonu</h2><p>${a.length} věcí se uloží do knihovny. Pak je položíš jedním klikem do jakéhokoli dungeonu.</p><input type="text" id="mName" maxlength="30" placeholder="např. Pirátský tábor"><div class="btns"><button id="mOk" class="on">Uložit</button><button id="mNo">Zrušit</button></div>`);
+  const inp=$('mName');inp.focus();$('mNo').onclick=closeModal;
+  const go=async()=>{const n=inp.value.trim();if(!n){toast('Napiš název');return}closeModal();const [cx,cz]=itemsCenter(a);
+    const id=(slug(n)||'sablona').slice(0,20)+'-'+Date.now().toString(36);
+    LIB.sablony[id]={n,items:a.map(i=>({t:i.t,x:r2(i.x-cx),y:i.y,z:r2(i.z-cz),r:i.r,s:i.s}))};await saveLib();renderLib();toast('📦 Šablona „'+n+'“ je v knihovně')};
+  $('mOk').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go()};
+}
+
+/* ---------- nahrání .glb modelu: zmenšení, zjednodušení, uložení ---------- */
+function b64ToBuf(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer}
+function bufToB64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+const parseGlb=buf=>new Promise((ok,bad)=>new THREE.GLTFLoader().parse(buf,'',g=>{g.scene.traverse(o=>{if(o.isMesh)o.userData.keep=true});ok(g)},bad));
+const exportGlb=root=>new Promise((ok,bad)=>new THREE.GLTFExporter().parse(root,ok,bad,{binary:true}));
+const triCount=root=>{let n=0;root.traverse(o=>{if(o.isMesh){const g=o.geometry;n+=(g.index?g.index.count:g.attributes.position.count)/3}});return Math.round(n)};
+function avgColor(tex){try{const c=document.createElement('canvas');c.width=c.height=8;const x=c.getContext('2d');x.drawImage(tex.image,0,0,8,8);const d=x.getImageData(0,0,8,8).data;let r=0,g=0,b=0;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}const n=d.length/4;return new THREE.Color().setRGB(r/n/255,g/n/255,b/n/255)}catch(_){return new THREE.Color(0x999999)}}
+function flatMat(m){const c=m&&m.color?m.color.clone():new THREE.Color(0xcccccc);if(m&&m.map)c.multiply(avgColor(m.map));return new THREE.MeshStandardMaterial({color:c,roughness:.85})}
+async function loadModel(mid){
+  if(MODEL_LOAD[mid])return;MODEL_LOAD[mid]=1;let m=null;
+  if(online)m=await api('GET','dungeons/modely/'+mid);if(!m)m=LS.get('ed-model-'+mid);
+  if(!m||!m.glb){toast('Model „'+mid+'“ se nenačetl');return}
+  try{MODELS[mid]=(await parseGlb(b64ToBuf(m.glb))).scene;rebuild();makeGhost()}catch(e){console.warn(e)}
+}
+function uploadDialog(file){
+  modal(`<h2>Nahrát model</h2><p>${esc(file.name)} · ${Math.round(file.size/1024)} kB</p>
+    ${field('Název v knihovně','mN',file.name.replace(/\.glb$/i,''),'text','maxlength="30"')}
+    ${field('Výška ve hře (m) – postava má asi 1,8 m','mH',1.5,'number','step="0.1" min="0.2" max="15"')}
+    <div class="row"><label>Druh</label><select id="mT"><option value="2000">Předmět (nejvýš 2 000 trojúhelníků)</option><option value="5000">Boss nebo velká věc (nejvýš 5 000)</option></select></div>
+    <div class="btns"><button id="mOk" class="on">Nahrát</button><button id="mNo">Zrušit</button></div>`);
+  $('mNo').onclick=closeModal;
+  $('mOk').onclick=()=>{const n=$('mN').value.trim()||'Model',h=clamp(+$('mH').value||1.5,.2,15),lim=+$('mT').value;closeModal();processModel(file,n,h,lim)};
+}
+async function processModel(file,name,height,limit){
+  modal('<h2>Zpracovávám model…</h2><p>Zmenšuji a zjednodušuji. Chvilku to trvá.</p>');
+  try{
+    const src=(await parseGlb(await file.arrayBuffer())).scene;src.updateMatrixWorld(true);
+    const before=triCount(src),meshes=[];src.traverse(o=>{if(o.isMesh)meshes.push(o)});
+    if(!meshes.length)throw new Error('v souboru není žádný model');
+    const simplify=before>limit,ratio=Math.min(1,limit/before),root=new THREE.Group();
+    for(const o of meshes){
+      let g=o.geometry.clone();g.applyMatrix4(o.matrixWorld);let m=Array.isArray(o.material)?o.material[0]:o.material;
+      if(simplify){
+        const pos=new THREE.BufferGeometry();pos.setAttribute('position',g.attributes.position);if(g.index)pos.setIndex(g.index);
+        const merged=THREE.BufferGeometryUtils.mergeVertices(pos),cnt=merged.attributes.position.count;
+        g=new THREE.SimplifyModifier().modify(merged,Math.max(0,Math.floor(cnt*(1-ratio))));
+        g=g.index?g.toNonIndexed():g;g.computeVertexNormals();m=flatMat(m);
+      }
+      root.add(new THREE.Mesh(g,m));
+    }
+    const bb=new THREE.Box3().setFromObject(root),sz=bb.getSize(new THREE.Vector3()),k=height/Math.max(sz.y,1e-6);
+    for(const c of root.children){c.geometry.translate(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);c.geometry.scale(k,k,k)}
+    const after=triCount(root);let glb=await exportGlb(root),flat=simplify;
+    if(glb.byteLength>1.5e6){root.traverse(o=>{if(o.isMesh&&o.material.map)o.material=flatMat(o.material)});glb=await exportGlb(root);flat=true}
+    if(glb.byteLength>2.5e6)throw new Error('je i po zmenšení moc velký ('+Math.round(glb.byteLength/1024)+' kB)');
+    const mid=(slug(name)||'model').slice(0,20)+'-'+Date.now().toString(36),b64=bufToB64(glb),kb=Math.round(glb.byteLength/1024);
+    if(online){if(!await api('PUT','dungeons/modely/'+mid,{n:name,glb:b64,t:{'.sv':'timestamp'}}))throw new Error('nenahrál se na server')}else LS.set('ed-model-'+mid,{n:name,glb:b64});
+    LIB.modely[mid]={n:name,tris:after,kb,h:height};await saveLib();renderLib();
+    modal(`<h2>🧊 Model je v knihovně</h2><p>„${esc(name)}“: ${before} → <b>${after}</b> trojúhelníků · ${kb} kB · výška ${height} m.${simplify?' Zjednodušeno.':''}${flat?' Textury nahradila barva (low-poly styl jako zbytek hry).':''}</p><div class="btns"><button id="mOk" class="on">Položit do dungeonu</button><button id="mNo">Zavřít</button></div>`);
+    $('mNo').onclick=closeModal;$('mOk').onclick=()=>{closeModal();if(D)startPlace('glb:'+mid);else toast('Nejdřív otevři dungeon')};
+  }catch(e){console.warn(e);closeModal();toast('⚠️ Model se nepodařilo zpracovat: '+(e&&e.message||e),6000)}
 }
 
 /* ---------- seznam a vlastnosti ---------- */
 function renderLists(){
   if(!D){$('rlist').innerHTML='';return}
   const rs=D.rooms.filter(r=>r.k!=='hall');
-  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří</div>`:'<div class="muted">Žádné místnosti.</div>';
+  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří · ${D.items.length} věcí</div>`:'<div class="muted">Žádné místnosti.</div>';
   for(const b of $('rlist').querySelectorAll('button'))b.onclick=()=>{sel={t:'room',id:b.dataset.id};rebuild();focusRoom(room(b.dataset.id))};
 }
 function field(label,id,val,type='number',extra=''){return `<div class="row"><label>${label}</label><input type="${type}" id="${id}" value="${esc(val)}" ${extra}></div>`}
@@ -427,6 +568,23 @@ function renderProps(){
     set('pH',v=>{r.h=clamp(+v||ROOM_H,3,20);for(const d of D.doors)if(d.r===r.id&&d.k==='open')d.h=r.h});
     $('pDel').onclick=delSel;return;
   }
+  if(sel.t==='items'){
+    const a=selItems();if(!a.length){sel=null;return renderProps()}
+    const one=a.length===1?a[0]:null,grouped=a.some(i=>i.g);
+    P.innerHTML=`<div class="muted" style="margin-bottom:8px">${one?esc(itemName(one.t)):a.length+' věcí'}${grouped?' · ve skupině':''}</div>
+      ${one?`<div class="two">${field('X (m)','pX',one.x,'number','step="0.5"')}${field('Z (m)','pZ',one.z,'number','step="0.5"')}</div>
+      <div class="two">${field('Výška nad zemí','pY',one.y,'number','step="0.25"')}${field('Velikost ×','pS',one.s,'number','step="0.1" min="0.2" max="5"')}</div>
+      ${field('Otočení (°)','pR',Math.round(one.r*180/Math.PI),'number','step="15"')}`:''}
+      <div class="two" style="margin-bottom:8px"><button id="iRl">⟲ −45°</button><button id="iRr">⟳ +45°</button><button id="iUp">⬆ výš</button><button id="iDn">⬇ níž</button><button id="iBig">＋ větší</button><button id="iSm">－ menší</button></div>
+      <div style="display:flex;flex-direction:column;gap:6px"><button id="iDup">⧉ Duplikovat (Ctrl+D)</button>${a.length>1?'<button id="iGrp">🔗 Spojit do skupiny (Ctrl+G)</button>':''}${grouped?'<button id="iUng">✂️ Rozpojit skupinu</button>':''}<button id="iTpl">📦 Uložit jako šablonu</button><button id="pDel">🗑️ Smazat</button></div>
+      <div class="muted" style="margin-top:8px">Shift+klik = přidat do výběru. <kbd>Q</kbd> otočit, <kbd>PgUp</kbd>/<kbd>PgDn</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> velikost, Shift při tažení = jemný posun.</div>`;
+    if(one){const set=(k,fn)=>{$(k).onchange=()=>{pushUndo();fn(+$(k).value);changed()}};
+      set('pX',v=>one.x=r2(v||0));set('pZ',v=>one.z=r2(v||0));set('pY',v=>one.y=r2(clamp(v||0,-2,FLOOR_H-.5)));set('pS',v=>one.s=r2(clamp(v||1,.2,5)));set('pR',v=>one.r=r2((v||0)*Math.PI/180))}
+    $('iRl').onclick=()=>rotItems(-45);$('iRr').onclick=()=>rotItems(45);$('iUp').onclick=()=>liftItems(.25);$('iDn').onclick=()=>liftItems(-.25);
+    $('iBig').onclick=()=>scaleItems(1.1);$('iSm').onclick=()=>scaleItems(1/1.1);$('iDup').onclick=dupItems;$('iTpl').onclick=saveTemplate;$('pDel').onclick=delSel;
+    if($('iGrp'))$('iGrp').onclick=groupItems;if($('iUng'))$('iUng').onclick=ungroupItems;
+    return;
+  }
   if(sel.t==='door'){
     const dr=D.doors.find(d=>d.id===sel.id);if(!dr){sel=null;return renderProps()}
     const r=room(dr.r);
@@ -446,6 +604,7 @@ function renderProps(){
 function delSel(){
   if(!sel||!D)return;pushUndo();
   if(sel.t==='room'){D.rooms=D.rooms.filter(r=>r.id!==sel.id);D.doors=D.doors.filter(d=>d.r!==sel.id)}
+  else if(sel.t==='items')D.items=D.items.filter(i=>!sel.ids.includes(i.id));
   else D.doors=D.doors.filter(d=>d.id!==sel.id);
   sel=null;changed();
 }
@@ -470,10 +629,12 @@ const HINTS={
   select:'Klikni na místnost nebo dveře. Táhni místnost = posun, žluté rohy = velikost. Delete = smazat.',
   room:'Táhni levým tlačítkem po mřížce – vznikne místnost (nejméně 2×2 m).',
   door:'Najeď na zeď a klikni – vzniknou dveře. Na zdi, kde se 2 místnosti dotýkají, propojí obě.',
-  hall:'Klikni na první místnost a pak na druhou – vznikne chodba s dveřmi.'
+  hall:'Klikni na první místnost a pak na druhou – vznikne chodba s dveřmi.',
+  place:'Klik = položit, Q = otočit, Esc = konec.'
 };
 function setTool(t){
   tool=t;hallFirst=null;ghost.visible=false;
+  if(t!=='place'){placeT=null;if(ghostG){scene.remove(ghostG);disposeGroup(ghostG);ghostG=null}renderLib()}
   for(const b of document.querySelectorAll('[data-tool]'))b.classList.toggle('on',b.dataset.tool===t);
   $('hint').textContent=HINTS[t];renderer.domElement.style.cursor=t==='select'?'default':'crosshair';rebuild();
 }
@@ -484,6 +645,7 @@ function pick(types){const hits=ray.intersectObjects(pickables,false);for(const 
 let drag=null;
 function onDown(e){
   if(e.button!==0||!D)return;setMouse(e);const g=groundAt();
+  if(tool==='place'){if(!g||!placeT)return;const st=e.shiftKey?.1:.5;placeAt(r2(snap(g.x,st)),r2(snap(g.z,st)));return}
   if(tool==='room'){if(!g)return;drag={k:'new',x0:snap(g.x,1),z0:snap(g.z,1),x1:snap(g.x,1),z1:snap(g.z,1)};return}
   if(tool==='door'){
     const h=pick(['door','wall']);if(!h)return;
@@ -498,9 +660,13 @@ function onDown(e){
     if(hallFirst===id)return;const A=room(hallFirst);hallFirst=null;$('hint').textContent=HINTS.hall;makeHall(A,r);return;
   }
   // select
-  const h=pick(['handle','door','room','wall']);
+  const h=pick(['handle','item','door','room','wall']);
   if(!h){if(sel){sel=null;rebuild()}return}
   const u=h.object.userData;
+  if(u.t==='item'){const it=D.items.find(i=>i.id===u.id);if(!it)return;const grp=it.g?D.items.filter(i=>i.g===it.g).map(i=>i.id):[it.id];
+    if(e.shiftKey){let ids=sel&&sel.t==='items'?[...sel.ids]:[];ids=grp.every(i=>ids.includes(i))?ids.filter(i=>!grp.includes(i)):[...new Set([...ids,...grp])];sel=ids.length?{t:'items',ids}:null;rebuild();return}
+    if(!(sel&&sel.t==='items'&&sel.ids.includes(it.id))){sel={t:'items',ids:grp};rebuild()}
+    if(g)drag={k:'imove',before:JSON.stringify(D),gx:g.x,gz:g.z,orig:selItems().map(q=>[q,q.x,q.z]),moved:false};return}
   if(u.t==='door'){sel={t:'door',id:u.id};rebuild();return}
   const r=room(u.id);if(!r)return;
   if(u.t==='handle'){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]],fx=cs[(u.c+2)%4];drag={k:'size',r,before:JSON.stringify(D),fx:fx[0],fz:fx[1],orig:{...r}};return}
@@ -521,6 +687,9 @@ function onMove(e){
     const ok=w>=MIN_R&&d>=MIN_R&&!collides({x,z,w,d,f:curFloor,id:'_'});
     ghost.material.color.set(ok?0xffc300:0xff5a5a);ghost.scale.set(Math.max(w,0.2),0.3,Math.max(d,0.2));ghost.position.set(x+w/2,curFloor*FLOOR_H+0.15,z+d/2);ghost.visible=true;
     $('hint').textContent=`Místnost ${w} × ${d} m`+(ok?'':' – překrývá se nebo je moc malá');return}
+  if(tool==='place'&&ghostG&&g){const st=e.shiftKey?.1:.5;ghostG.position.set(snap(g.x,st),curFloor*FLOOR_H,snap(g.z,st));ghostG.rotation.y=placeR;ghostG.visible=true}
+  if(drag&&drag.k==='imove'&&g){const st=e.shiftKey?.1:.5,dx=snap(g.x-drag.gx,st),dz=snap(g.z-drag.gz,st);
+    if(dx!==drag.dx||dz!==drag.dz){drag.dx=dx;drag.dz=dz;drag.moved=!!(dx||dz);for(const [q,x,z] of drag.orig){q.x=r2(x+dx);q.z=r2(z+dz)}rebuild()}return}
   if(drag&&drag.k==='move'&&g){const r=drag.r,nx=drag.ox+snap(g.x-drag.gx,r.k==='hall'?0.5:1),nz=drag.oz+snap(g.z-drag.gz,r.k==='hall'?0.5:1);
     if(nx!==r.x||nz!==r.z){r.x=nx;r.z=nz;drag.moved=true;drag.bad=collides(r);rebuild();$('hint').textContent=drag.bad?'Překrývá se s jinou místností – pusť jinde':'Posouvám…'}return}
   if(drag&&drag.k==='size'&&g){const r=drag.r,s=r.k==='hall'?0.5:1,px=snap(g.x,s),pz=snap(g.z,s);
@@ -541,6 +710,7 @@ function onUp(e){
     if(w<MIN_R||d<MIN_R)return;const r={id:'',n:'',k:'room',x,z,w,d,h:ROOM_H,f:curFloor,th:D.theme||'krypta'};
     if(collides(r)){toast('Místnosti se nesmí překrývat (dotýkat se můžou)');return}
     pushUndo();r.id=nid('r');r.n='Místnost '+(D.rooms.filter(q=>q.k!=='hall').length+1);D.rooms.push(r);sel={t:'room',id:r.id};changed();return}
+  if(dg.k==='imove'){if(dg.moved){undoS.push(dg.before);if(undoS.length>100)undoS.shift();redoS.length=0;changed()}return}
   if(dg.k==='move'||dg.k==='size'){
     $('hint').textContent=HINTS[tool];
     if(dg.bad){D=JSON.parse(dg.before);toast('Tam se místnost nevejde – vráceno');rebuild();return}
@@ -562,17 +732,22 @@ function bindUi(){
   $('bUndo').onclick=undo;$('bRedo').onclick=redo;$('bDel').onclick=delSel;
   $('bTop').onclick=()=>setTop(!topView);$('bWalls').onclick=()=>setWalls(wallMode==='low'?'full':'low');
   $('bSave').onclick=save;$('bNew').onclick=newDungeon;$('bVer').onclick=versions;$('bExp').onclick=exportJson;
+  $('libQ').oninput=renderLib;$('bGlb').onclick=()=>$('glbIn').click();$('glbIn').onchange=e=>{const f=e.target.files[0];if(f)uploadDialog(f);e.target.value=''};
   $('bImp').onclick=()=>$('fileIn').click();$('fileIn').onchange=e=>{const f=e.target.files[0];if(f)importJson(f);e.target.value=''};
   addEventListener('keydown',e=>{
     const inField=/^(INPUT|SELECT|TEXTAREA)$/.test(document.activeElement&&document.activeElement.tagName);
     if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();save();return}
     if(inField||!$('modal').hidden)return;
     const k=e.key.toLowerCase();
-    if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k==='y'){e.preventDefault();redo()}return}
+    if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k==='y'){e.preventDefault();redo()}else if(k==='d'){e.preventDefault();dupItems()}else if(k==='g'){e.preventDefault();e.shiftKey?ungroupItems():groupItems()}return}
+    if(k==='q'){if(tool==='place'){placeR+=(e.shiftKey?-1:1)*Math.PI/4;if(ghostG)ghostG.rotation.y=placeR}else rotItems(e.shiftKey?-45:45);return}
+    if(k==='pageup'||k==='pagedown'){e.preventDefault();liftItems(k==='pageup'?.25:-.25);return}
+    if(k==='+'||k==='='){scaleItems(1.1);return}if(k==='-'){scaleItems(1/1.1);return}
     if('wasd'.includes(k)&&k.length===1){keys[k]=true;return}
     if(k==='v')setTool('select');else if(k==='r')setTool('room');else if(k==='e')setTool('door');else if(k==='c')setTool('hall');
     else if(k==='t')setTop(!topView);else if(k==='h')setWalls(wallMode==='low'?'full':'low');else if(k==='f')frameAll();
     else if(k==='delete'||k==='backspace')delSel();
+    else if(k==='escape'&&tool==='place'){setTool('select')}
     else if(k==='escape'){drag=null;ghost.visible=false;if(hallFirst){hallFirst=null;$('hint').textContent=HINTS[tool];rebuild()}else if(sel){sel=null;rebuild()}}
   });
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
