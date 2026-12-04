@@ -475,7 +475,7 @@ function rebuild(){
       }
     }
     if(r.k!=='hall'&&!dim){const lb=labelSprite(r.n||r.id);lb.position.set(r.x+r.w/2,y0+(wallMode==='low'?LOW_H:r.h)+1.2,r.z+r.d/2);world.add(lb)}
-    if(isSel&&tool==='select'&&r.f===curFloor){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]];cs.forEach(([x,z],i)=>world.add(box(0.9,0.9,0.9,0xffc300,x,y0+0.45,z,{t:'handle',id:r.id,c:i},{emissive:0x553d00})))}
+    if(isSel&&tool==='select'&&r.f===curFloor&&!r.lk){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]];cs.forEach(([x,z],i)=>world.add(box(0.9,0.9,0.9,0xffc300,x,y0+0.45,z,{t:'handle',id:r.id,c:i},{emissive:0x553d00})))}
   }
   for(const dr of D.doors){
     const p=doorPos(dr);if(!p||dr.k==='open')continue;if(p.f!==curFloor&&!allV)continue;buildF=p.f;
@@ -592,14 +592,19 @@ function placeAt(px,pz){
   else{const id=nid('i');D.items.push({id,t:placeT,x:px,y:0,z:pz,r:r2(placeR),s:1,f:curFloor});sel={t:'items',ids:[id]}}
   changed();
 }
+/* ---------- zámek: zamčená místnost / věc / spojení pater nejde posunout, otočit, zvětšit ani smazat (pole lk:true) ---------- */
+const lockMsg=()=>toast('🔒 Zamčeno – odemkni to v panelu vpravo');
+const anyLk=a=>a.some(i=>i&&i.lk);
+const lockRow=(on,what)=>`<label class="lockrow" style="display:flex;gap:8px;align-items:center;margin:0 0 10px;padding:8px 10px;border-radius:8px;border:1px solid var(--line);cursor:pointer;${on?'background:#3a2c10;border-color:#c9a227':''}"><input type="checkbox" id="pLock" ${on?'checked':''} style="width:auto">🔒 ${on?'Zamčeno':'Zamknout'} ${what}</label>`;
+const lockFields=(ids)=>{for(const i of ids){const e=$(i);if(e)e.disabled=true}};
 const selItems=()=>sel&&sel.t==='items'&&D?D.items.filter(i=>sel.ids.includes(i.id)):[];
 function itemsCenter(a){let x=0,z=0;for(const i of a){x+=i.x;z+=i.z}return [x/a.length,z/a.length]}
-function rotItems(deg){const a=selItems();if(!a.length)return;pushUndo();const th=deg*Math.PI/180,[cx,cz]=itemsCenter(a),c=Math.cos(th),s=Math.sin(th);
+function rotItems(deg){const a=selItems();if(!a.length)return;if(anyLk(a))return lockMsg();pushUndo();const th=deg*Math.PI/180,[cx,cz]=itemsCenter(a),c=Math.cos(th),s=Math.sin(th);
   for(const i of a){if(a.length>1){const dx=i.x-cx,dz=i.z-cz;i.x=r2(cx+dx*c+dz*s);i.z=r2(cz-dx*s+dz*c)}i.r=r2((i.r+th)%(Math.PI*2))}changed()}
-function liftItems(d){const a=selItems();if(!a.length)return;pushUndo();for(const i of a)i.y=r2(clamp(i.y+d,-2,FLOOR_H-.5));changed()}
-function scaleItems(f){const a=selItems();if(!a.length)return;pushUndo();for(const i of a)i.s=r2(clamp(i.s*f,.2,5));changed()}
+function liftItems(d){const a=selItems();if(!a.length)return;if(anyLk(a))return lockMsg();pushUndo();for(const i of a)i.y=r2(clamp(i.y+d,-2,FLOOR_H-.5));changed()}
+function scaleItems(f){const a=selItems();if(!a.length)return;if(anyLk(a))return lockMsg();pushUndo();for(const i of a)i.s=r2(clamp(i.s*f,.2,5));changed()}
 function dupItems(){const a=selItems();if(!a.length)return;pushUndo();const map={},ids=[];
-  for(const i of a){const n={...i,id:nid('i'),x:r2(i.x+1),z:r2(i.z+1)};if(i.g)n.g=map[i.g]||(map[i.g]=nid('g'));D.items.push(n);ids.push(n.id)}sel={t:'items',ids};changed();toast('Zkopírováno – posuň to, kam chceš')}
+  for(const i of a){const n={...i,id:nid('i'),x:r2(i.x+1),z:r2(i.z+1)};delete n.lk;if(i.g)n.g=map[i.g]||(map[i.g]=nid('g'));D.items.push(n);ids.push(n.id)}sel={t:'items',ids};changed();toast('Zkopírováno – posuň to, kam chceš')}
 function groupItems(){const a=selItems();if(a.length<2){toast('Vyber aspoň 2 věci (Shift+klik)');return}pushUndo();const gid=nid('g');for(const i of a)i.g=gid;changed();toast('Spojeno – klik na jednu věc teď vybere celou skupinu')}
 function ungroupItems(){const a=selItems();if(!a.some(i=>i.g))return;pushUndo();for(const i of a)delete i.g;changed();toast('Skupina rozpojena')}
 function saveTemplate(){
@@ -669,7 +674,7 @@ async function processModel(file,name,height,limit){
 function renderLists(){
   if(!D){$('rlist').innerHTML='';return}
   const rs=D.rooms.filter(r=>r.k!=='hall').sort((a,b)=>b.f-a.f);
-  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}${r.f?' · '+floorName(r.f):''}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří · ${D.items.length} věcí · ${D.links.length} spojení pater</div>`:'<div class="muted">Žádné místnosti.</div>';
+  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${r.lk?'🔒 ':''}${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}${r.f?' · '+floorName(r.f):''}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří · ${D.items.length} věcí · ${D.links.length} spojení pater</div>`:'<div class="muted">Žádné místnosti.</div>';
   for(const b of $('rlist').querySelectorAll('button'))b.onclick=()=>{const r=room(b.dataset.id);if(r.f!==curFloor)setFloor(r.f);sel={t:'room',id:b.dataset.id};rebuild();focusRoom(r)};
 }
 function field(label,id,val,type='number',extra=''){return `<div class="row"><label>${label}</label><input type="${type}" id="${id}" value="${esc(val)}" ${extra}></div>`}
@@ -691,6 +696,7 @@ function renderProps(){
     const r=room(sel.id);if(!r){sel=null;return renderProps()}
     const hall=r.k==='hall';
     P.innerHTML=`<div class="muted" style="margin-bottom:8px">${hall?'Úsek chodby':'Místnost'} · ${r.id}</div>
+      ${lockRow(r.lk,hall?'chodbu':'místnost')}
       ${hall?'':field('Název','pN',r.n||'','text','maxlength="30"')}
       <div class="row"><label>Motiv</label><select id="pTh">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}" ${r.th===k?'selected':''}>${v.n}</option>`).join('')}</select></div>
       <div class="row"><label>Textura stěn</label><select id="pWt">${wtOpts(r.wt||'','Jako celý dungeon')}</select></div>
@@ -700,6 +706,8 @@ function renderProps(){
       <div class="muted">Dveře: ${D.doors.filter(d=>d.r===r.id&&d.k!=='open').length}. Táhni žluté rohy pro změnu velikosti, místnost pro posun.</div>
       <div class="btns" style="margin-top:10px"><button id="pDel">🗑️ Smazat</button></div>`;
     const set=(k,fn)=>{const e=$(k);if(e)e.onchange=()=>{const before=JSON.stringify(D);fn(e.value);if(collides(r)){D=JSON.parse(before);toast('Takhle by se překrývala s jinou místností');rebuild();return}undoS.push(before);redoS.length=0;fixDoors(r);changed()}};
+    $('pLock').onchange=e=>{pushUndo();if(e.target.checked)r.lk=true;else delete r.lk;changed();toast(e.target.checked?'🔒 Zamčeno – nejde posunout, zvětšit ani smazat':'🔓 Odemčeno')};
+    if(r.lk)lockFields(['pX','pZ','pW','pD','pH','pDel']);
     set('pN',v=>r.n=v.trim()||r.n);set('pTh',v=>r.th=v);set('pWt',v=>{if(v)r.wt=v;else delete r.wt});
     set('pX',v=>r.x=snap(+v||0,hall?0.5:1));set('pZ',v=>r.z=snap(+v||0,hall?0.5:1));
     set('pW',v=>r.w=Math.max(MIN_R,snap(+v||MIN_R,hall?0.5:1)));set('pD',v=>r.d=Math.max(MIN_R,snap(+v||MIN_R,hall?0.5:1)));
@@ -709,7 +717,9 @@ function renderProps(){
   if(sel.t==='items'){
     const a=selItems();if(!a.length){sel=null;return renderProps()}
     const one=a.length===1?a[0]:null,grouped=a.some(i=>i.g);
+    const lk=anyLk(a);
     P.innerHTML=`<div class="muted" style="margin-bottom:8px">${one?esc(itemName(one.t)):a.length+' věcí'}${grouped?' · ve skupině':''}</div>
+      ${lockRow(lk,one?'věc':'vybrané věci')}
       ${one?`<div class="two">${field('X (m)','pX',one.x,'number','step="0.5"')}${field('Z (m)','pZ',one.z,'number','step="0.5"')}</div>
       <div class="two">${field('Výška nad zemí','pY',one.y,'number','step="0.25"')}${field('Velikost ×','pS',one.s,'number','step="0.1" min="0.2" max="5"')}</div>
       ${field('Otočení (°)','pR',Math.round(one.r*180/Math.PI),'number','step="15"')}${one.t.startsWith('m:')?mobPanel(one):''}`:''}
@@ -720,6 +730,8 @@ function renderProps(){
       set('pX',v=>one.x=r2(v||0));set('pZ',v=>one.z=r2(v||0));set('pY',v=>one.y=r2(clamp(v||0,-2,FLOOR_H-.5)));set('pS',v=>one.s=r2(clamp(v||1,.2,5)));set('pR',v=>one.r=r2((v||0)*Math.PI/180));if(one.t.startsWith('m:'))bindMob(one)}
     $('iRl').onclick=()=>rotItems(-45);$('iRr').onclick=()=>rotItems(45);$('iUp').onclick=()=>liftItems(.25);$('iDn').onclick=()=>liftItems(-.25);
     $('iBig').onclick=()=>scaleItems(1.1);$('iSm').onclick=()=>scaleItems(1/1.1);$('iDup').onclick=dupItems;$('iTpl').onclick=saveTemplate;$('pDel').onclick=delSel;
+    $('pLock').onchange=e=>{pushUndo();for(const i of a){if(e.target.checked)i.lk=true;else delete i.lk}changed();toast(e.target.checked?'🔒 Zamčeno – nejde posunout, otočit, zvětšit ani smazat':'🔓 Odemčeno')};
+    if(lk)lockFields(['pX','pZ','pY','pS','pR','iRl','iRr','iUp','iDn','iBig','iSm','pDel']);
     if($('iGrp'))$('iGrp').onclick=groupItems;if($('iUng'))$('iUng').onclick=ungroupItems;
     return;
   }
@@ -754,7 +766,9 @@ function renderProps(){
   }
 }
 function delSel(){
-  if(!sel||!D)return;pushUndo();
+  if(!sel||!D)return;
+  if((sel.t==='room'&&anyLk([room(sel.id)]))||(sel.t==='items'&&anyLk(selItems()))||(sel.t==='link'&&anyLk([D.links.find(l=>l.id===sel.id)])))return lockMsg();
+  pushUndo();
   if(sel.t==='room'){D.rooms=D.rooms.filter(r=>r.id!==sel.id);D.doors=D.doors.filter(d=>d.r!==sel.id)}
   else if(sel.t==='items')D.items=D.items.filter(i=>!sel.ids.includes(i.id));
   else if(sel.t==='link')D.links=D.links.filter(l=>l.id!==sel.id);
@@ -822,16 +836,16 @@ function onDown(e){
   const h=pick(['handle','item','link','door','room','wall']);
   if(!h){if(sel){sel=null;rebuild()}return}
   const u=h.object.userData;
-  if(u.t==='link'){const L=D.links.find(l=>l.id===u.id);if(!L)return;sel={t:'link',id:L.id};rebuild();if(g)drag={k:'lmove',L,before:JSON.stringify(D),gx:g.x,gz:g.z,ox:L.x,oz:L.z,moved:false};return}
+  if(u.t==='link'){const L=D.links.find(l=>l.id===u.id);if(!L)return;sel={t:'link',id:L.id};rebuild();if(g&&!L.lk)drag={k:'lmove',L,before:JSON.stringify(D),gx:g.x,gz:g.z,ox:L.x,oz:L.z,moved:false};return}
   if(u.t==='item'){const it=D.items.find(i=>i.id===u.id);if(!it)return;const grp=it.g?D.items.filter(i=>i.g===it.g).map(i=>i.id):[it.id];
     if(e.shiftKey){let ids=sel&&sel.t==='items'?[...sel.ids]:[];ids=grp.every(i=>ids.includes(i))?ids.filter(i=>!grp.includes(i)):[...new Set([...ids,...grp])];sel=ids.length?{t:'items',ids}:null;rebuild();return}
     if(!(sel&&sel.t==='items'&&sel.ids.includes(it.id))){sel={t:'items',ids:grp};rebuild()}
-    if(g)drag={k:'imove',before:JSON.stringify(D),gx:g.x,gz:g.z,orig:selItems().map(q=>[q,q.x,q.z]),moved:false};return}
+    if(g&&!anyLk(selItems()))drag={k:'imove',before:JSON.stringify(D),gx:g.x,gz:g.z,orig:selItems().map(q=>[q,q.x,q.z]),moved:false};return}
   if(u.t==='door'){sel={t:'door',id:u.id};rebuild();return}
   const r=room(u.id);if(!r)return;
-  if(u.t==='handle'){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]],fx=cs[(u.c+2)%4];drag={k:'size',r,before:JSON.stringify(D),fx:fx[0],fz:fx[1],orig:{...r}};return}
+  if(u.t==='handle'){if(r.lk)return lockMsg();const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]],fx=cs[(u.c+2)%4];drag={k:'size',r,before:JSON.stringify(D),fx:fx[0],fz:fx[1],orig:{...r}};return}
   if(!sel||sel.id!==r.id){sel={t:'room',id:r.id};rebuild()}
-  if(g)drag={k:'move',r,before:JSON.stringify(D),gx:g.x,gz:g.z,ox:r.x,oz:r.z,moved:false};
+  if(g&&!r.lk)drag={k:'move',r,before:JSON.stringify(D),gx:g.x,gz:g.z,ox:r.x,oz:r.z,moved:false};
 }
 function doorFromHit(h){
   const u=h.object.userData,r=room(u.id);if(!r)return null;const L=wallLine(r,u.s),p=h.point;
