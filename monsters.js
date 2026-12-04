@@ -24,6 +24,9 @@
    sound     zvuk, který příšera vydává dokola, když hráče honí nebo útočí (soubor ve složce snd/)
    drop      kořist po zabití: {chance:0.05, rarity:'rare'} = 5% šance na náhodnou Vzácnou věc z obchodu;
              dropFrom = konec hlášky „Právě jsi sebral … z <dropFrom>!“
+   look.body 'glb' = hotový 3D model ze souboru: model = cesta k .glb (složka models/), height = výška modelu v metrech;
+             díly modelu se hýbou podle jmen (Arm_L, Arm_R, Jaw, TatteredCape…), podstavec (Crypt Pedestal…) zůstane stát na místě
+   Statistiky jde přepsat u každé položené příšery zvlášť v editoru dungeonů (editor.html → vybrat příšeru → Statistiky).
    Pravidlo pro všechny příšery: zásah hráče nepřeruší rozběhnutý útok příšery (útok vždy dokončí).
 */
 window.MONSTERS={
@@ -47,6 +50,11 @@ window.MONSTERS={
     windup:.55,atkDur:1.0,cooldown:1.5,respawn:90,scale:1,radius:.4,
     sound:'snd/prizrak.mp3',drop:{chance:.05,rarity:'rare'},dropFrom:'přízraku',
     look:{body:'wraith',barY:2.95}
+  },
+  ice_king:{ // BOSS Ledové krypty: kostěný král v ledové zbroji s korunou z ledu, mrazivou holí a koulí v ruce, stojí na ledovém podstavci
+    name:'Ledový král',boss:true,hp:2500,dmg:40,speed:1.5,walk:.5,aggro:16,leash:24,range:2.2,reach:2.8,
+    windup:1.2,atkDur:2.0,cooldown:2.2,respawn:600,scale:1,radius:.9,
+    look:{body:'glb',model:'models/boss-ledova-krypta.glb',height:2.9,barY:3.4}
   },
   acid_slime:{ // poloprůhledná kyselinová kostka, uvnitř zaseklé kosti a starý meč
     name:'Kyselinový sliz',hp:90,dmg:12,speed:1.7,walk:.6,aggro:8,leash:14,range:1.3,reach:1.7,

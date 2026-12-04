@@ -99,6 +99,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
 <script src="dprops.js"></script>
 <script src="dtex.js"></script>
+<script src="monsters.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -492,6 +493,8 @@ function rebuild(){
     const g=buildType(it.t,hashId(it.id));g.position.set(it.x,it.f*FLOOR_H+it.y,it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);
     g.traverse(o=>{if(o.isMesh){o.userData.t='item';o.userData.id=it.id;if(it.f===curFloor)pickables.push(o)}});world.add(g);
     if(selIds.includes(it.id))world.add(new THREE.BoxHelper(g,0xffc300));
+    if(selIds.length===1&&selIds[0]===it.id&&it.t.startsWith('m:')){const r=+mobVal(it,'aggro')||0,pts=[];for(let i=0;i<64;i++){const a=i/64*Math.PI*2;pts.push(new THREE.Vector3(it.x+Math.cos(a)*r,it.f*FLOOR_H+.08,it.z+Math.sin(a)*r))}
+      world.add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xff5050})))}
   }
   for(const L of D.links){
     if(!allV&&L.f!==curFloor&&L.f!==curFloor-1)continue;
@@ -504,8 +507,51 @@ function rebuild(){
 
 /* ---------- předměty: knihovna, modely, šablony ---------- */
 const hashId=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return h};
-const itemName=t=>t.startsWith('tpl:')?((LIB.sablony[t.slice(4)]||{}).n||'Šablona'):t.startsWith('glb:')?((LIB.modely[t.slice(4)]||{}).n||'Model'):((DP.PROPS[t]||{}).name||t);
+const itemName=t=>t.startsWith('m:')?((MON[t.slice(2)]||{}).name||'Příšera'):t.startsWith('tpl:')?((LIB.sablony[t.slice(4)]||{}).n||'Šablona'):t.startsWith('glb:')?((LIB.modely[t.slice(4)]||{}).n||'Model'):((DP.PROPS[t]||{}).name||t);
+/* ---------- příšery z monsters.js: pokládání, náhled, statistiky (přepis u každé položené příšery v it.st) ---------- */
+const MON=window.MONSTERS||{},MOBGLB={},MOBLOAD={};
+const MSTATS=[['hp','Životy (HP)',10,1,1e6],['dmg','Poškození jednoho úderu',1,0,1e4],['speed','Rychlost při honění (m/s)',.1,0,20],['walk','Rychlost při hlídce (m/s)',.1,0,10],
+  ['aggro','Všimne si hráče na (m)',.5,0,60],['leash','Pronásleduje hráče do (m)',.5,0,100],['range','Začne útočit na (m)',.05,.2,10],['reach','Dosah úderu (m)',.05,.2,12],
+  ['windup','Nápřah do úderu (s) – čas na blok',.05,0,10],['atkDur','Délka celého útoku (s)',.05,.1,10],['cooldown','Pauza mezi útoky (s)',.1,0,30],['respawn','Oživení po smrti (s)',5,0,86400],['radius','Šířka těla (m)',.05,0,5]];
+const mobBase=t=>MON[String(t).slice(2)];
+const mobVal=(it,k)=>it.st&&it.st[k]!==undefined?it.st[k]:(mobBase(it.t)||{})[k];
+function mobObj(id){
+  const M=MON[id],out=new THREE.Group(),g=new THREE.Group();out.add(g);
+  if(!M){g.add(new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6),mat(0xff00ff)));return out}
+  const L=M.look||{},col=L.color||0xd8cfb6;
+  if(L.body==='glb'){
+    if(MOBGLB[id]){const c=MOBGLB[id].clone();c.rotation.y=Math.PI;g.add(c)} // model kouká do −Z, ve hře se kouká do +Z
+    else{if(!MOBLOAD[id]){MOBLOAD[id]=1;new THREE.GLTFLoader().load(L.model,gl=>{gl.scene.traverse(o=>{if(o.isMesh)o.userData.keep=true});MOBGLB[id]=gl.scene;rebuild();makeGhost()},undefined,e=>{console.warn(e);toast('Model příšery „'+M.name+'“ se nenačetl')})}
+      const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,L.height||2,12),mat(0x66ccff,{transparent:true,opacity:.4}));m.position.y=(L.height||2)/2;g.add(m)}
+  }else{
+    if(L.body==='slime'){const b=new THREE.Mesh(new THREE.BoxGeometry(1,.9,1),mat(col,{transparent:true,opacity:.7}));b.position.y=.45;g.add(b)}
+    else if(L.body==='golem'){for(const [x,y,z,r] of[[0,.5,0,.5],[0,1.2,0,.42],[-.45,1.15,0,.25],[.45,1.15,0,.25],[0,1.7,0,.22]]){const b=new THREE.Mesh(new THREE.DodecahedronGeometry(r),mat(col));b.position.set(x,y,z);g.add(b)}
+      const lv=new THREE.Mesh(new THREE.SphereGeometry(.2,8,6),mat(L.lava||0xff6a10,{emissive:L.lava||0xff6a10}));lv.position.set(0,1.2,.3);g.add(lv)}
+    else{const b=new THREE.Mesh(new THREE.CylinderGeometry(.2,.17,1.1,10),mat(L.body==='wraith'?0xc9c6bd:col));b.position.y=.95;g.add(b);
+      const h=new THREE.Mesh(new THREE.SphereGeometry(.16,12,8),mat(L.body==='wraith'?0xc9c6bd:col));h.position.y=1.65;g.add(h);
+      for(const s of[-1,1]){const e=new THREE.Mesh(new THREE.SphereGeometry(.035,6,4),mat(L.eyes||0xff3030,{emissive:L.eyes||0xff3030}));e.position.set(s*.06,1.67,.14);g.add(e);
+        const l=new THREE.Mesh(new THREE.CylinderGeometry(.07,.06,.45,6),mat(col));l.position.set(s*.1,.22,0);g.add(l)}}
+    g.scale.setScalar(M.scale||1);
+  }
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.55,.72,28),mat(M.boss?0xffc300:0xff4040,{side:THREE.DoubleSide}));ring.rotation.x=-Math.PI/2;ring.position.y=.04;out.add(ring); // příšery mají pod sebou kruh (boss zlatý)
+  return out;
+}
+function mobPanel(it){const M=mobBase(it.t)||{},ch=k=>it.st&&it.st[k]!==undefined?' ✎':'';
+  return `<div style="margin:12px 0 6px;font-weight:700">${mobVal(it,'boss')?'👑':'👹'} Statistiky příšery</div>
+    ${field('Jméno'+ch('name'),'msName',mobVal(it,'name')||'','text','maxlength="30"')}
+    <div class="row"><label><input type="checkbox" id="msBoss" ${mobVal(it,'boss')?'checked':''} style="width:auto"> Boss (velký ukazatel životů nahoře)${ch('boss')}</label></div>
+    ${MSTATS.map(([k,l,st,mn,mx])=>field(l+ch(k),'ms_'+k,mobVal(it,k)??'','number',`step="${st}" min="${mn}" max="${mx}"`)).join('')}
+    <div class="muted">✎ = změněno oproti výchozí hodnotě (monsters.js: ${esc(M.name||'')}). Velikost příšery mění „Velikost ×“ nahoře. Červený kruh kolem = na kolik metrů si všimne hráče.</div>
+    <button id="msReset" style="width:100%;margin-top:6px">↺ Vrátit výchozí statistiky</button>`}
+function bindMob(it){const M=mobBase(it.t)||{};
+  const put=(k,v)=>{pushUndo();it.st=it.st||{};if(v===undefined||v===M[k]||(typeof v==='number'&&isNaN(v)))delete it.st[k];else it.st[k]=v;if(!Object.keys(it.st).length)delete it.st;changed()};
+  $('msName').onchange=e=>put('name',e.target.value.trim()||M.name);
+  $('msBoss').onchange=e=>put('boss',e.target.checked?true:(M.boss?false:undefined));
+  for(const [k,,,mn,mx] of MSTATS)$('ms_'+k).onchange=e=>put(k,e.target.value===''?undefined:Math.round(clamp(+e.target.value,mn,mx)*100)/100);
+  $('msReset').onclick=()=>{if(!it.st)return;pushUndo();delete it.st;changed();toast('Statistiky vráceny na výchozí')};
+}
 function buildType(t,sd){
+  if(t.startsWith('m:'))return mobObj(t.slice(2));
   if(t.startsWith('glb:')){const mid=t.slice(4);if(MODELS[mid])return MODELS[mid].clone();loadModel(mid);
     const g=new THREE.Group(),m=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),mat(0x8866ff,{transparent:true,opacity:.5}));m.position.y=.5;g.add(m);return g}
   const g=DP.build(t,sd);if(g)return g;
@@ -518,6 +564,7 @@ function renderLib(){
   const el=$('lib');if(!el)return;const q=($('libQ').value||'').toLowerCase().trim(),hit=n=>!q||String(n).toLowerCase().includes(q);let h='';
   const btn=(k,label,title='')=>`<button data-p="${esc(k)}" class="${placeT===k?'on':''}" title="${esc(title||label)}">${esc(label)}</button>`;
   for(const [cat,ks] of DP.CATS){const b=ks.filter(k=>DP.PROPS[k]&&hit(DP.PROPS[k].name));if(b.length)h+=`<div class="cat">${cat}</div><div class="lib">${b.map(k=>btn(k,DP.PROPS[k].name)).join('')}</div>`}
+  const mb=Object.entries(MON).filter(([k,v])=>hit(v.name));if(mb.length)h+=`<div class="cat">Příšery a bossové</div><div class="lib">${mb.map(([k,v])=>btn('m:'+k,(v.boss?'👑 ':'👹 ')+v.name,`${v.name} · ${v.hp} HP · úder ${v.dmg}`)).join('')}</div>`;
   const sb=Object.entries(LIB.sablony).filter(([k,v])=>hit(v.n));if(sb.length)h+=`<div class="cat">Moje šablony</div><div class="lib">${sb.map(([k,v])=>btn('tpl:'+k,'📦 '+v.n,v.n+' · '+arr(v.items).length+' věcí')).join('')}</div>`;
   const md=Object.entries(LIB.modely).filter(([k,v])=>hit(v.n));if(md.length)h+=`<div class="cat">Moje modely</div><div class="lib">${md.map(([k,v])=>btn('glb:'+k,'🧊 '+v.n,`${v.n} · ${v.tris} trojúhelníků · ${v.kb} kB`)).join('')}</div>`;
   el.innerHTML=h||'<div class="muted">Nic nenalezeno.</div>';
@@ -665,12 +712,12 @@ function renderProps(){
     P.innerHTML=`<div class="muted" style="margin-bottom:8px">${one?esc(itemName(one.t)):a.length+' věcí'}${grouped?' · ve skupině':''}</div>
       ${one?`<div class="two">${field('X (m)','pX',one.x,'number','step="0.5"')}${field('Z (m)','pZ',one.z,'number','step="0.5"')}</div>
       <div class="two">${field('Výška nad zemí','pY',one.y,'number','step="0.25"')}${field('Velikost ×','pS',one.s,'number','step="0.1" min="0.2" max="5"')}</div>
-      ${field('Otočení (°)','pR',Math.round(one.r*180/Math.PI),'number','step="15"')}`:''}
+      ${field('Otočení (°)','pR',Math.round(one.r*180/Math.PI),'number','step="15"')}${one.t.startsWith('m:')?mobPanel(one):''}`:''}
       <div class="two" style="margin-bottom:8px"><button id="iRl">⟲ −45°</button><button id="iRr">⟳ +45°</button><button id="iUp">⬆ výš</button><button id="iDn">⬇ níž</button><button id="iBig">＋ větší</button><button id="iSm">－ menší</button></div>
       <div style="display:flex;flex-direction:column;gap:6px"><button id="iDup">⧉ Duplikovat (Ctrl+D)</button>${a.length>1?'<button id="iGrp">🔗 Spojit do skupiny (Ctrl+G)</button>':''}${grouped?'<button id="iUng">✂️ Rozpojit skupinu</button>':''}<button id="iTpl">📦 Uložit jako šablonu</button><button id="pDel">🗑️ Smazat</button></div>
       <div class="muted" style="margin-top:8px">Shift+klik = přidat do výběru. <kbd>Q</kbd> otočit, <kbd>PgUp</kbd>/<kbd>PgDn</kbd> výška, <kbd>+</kbd>/<kbd>−</kbd> velikost, Shift při tažení = jemný posun.</div>`;
     if(one){const set=(k,fn)=>{$(k).onchange=()=>{pushUndo();fn(+$(k).value);changed()}};
-      set('pX',v=>one.x=r2(v||0));set('pZ',v=>one.z=r2(v||0));set('pY',v=>one.y=r2(clamp(v||0,-2,FLOOR_H-.5)));set('pS',v=>one.s=r2(clamp(v||1,.2,5)));set('pR',v=>one.r=r2((v||0)*Math.PI/180))}
+      set('pX',v=>one.x=r2(v||0));set('pZ',v=>one.z=r2(v||0));set('pY',v=>one.y=r2(clamp(v||0,-2,FLOOR_H-.5)));set('pS',v=>one.s=r2(clamp(v||1,.2,5)));set('pR',v=>one.r=r2((v||0)*Math.PI/180));if(one.t.startsWith('m:'))bindMob(one)}
     $('iRl').onclick=()=>rotItems(-45);$('iRr').onclick=()=>rotItems(45);$('iUp').onclick=()=>liftItems(.25);$('iDn').onclick=()=>liftItems(-.25);
     $('iBig').onclick=()=>scaleItems(1.1);$('iSm').onclick=()=>scaleItems(1/1.1);$('iDup').onclick=dupItems;$('iTpl').onclick=saveTemplate;$('pDel').onclick=delSel;
     if($('iGrp'))$('iGrp').onclick=groupItems;if($('iUng'))$('iUng').onclick=ungroupItems;
