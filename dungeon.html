@@ -353,6 +353,28 @@ for(const [room,gx,z] of[[0,8.6,-24.5],[1,3,-52.5],[2,3,-101.5],[3,9,-128.5]]){
 }
 
 
+/* ---------- Síň odvážných: jména z komentářů KRYPTA (sin-odvaznych.json) ---------- */
+{
+  const W=1024,H=640,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  const tex=new THREE.CanvasTexture(c);tex.encoding=THREE.sRGBEncoding;tex.anisotropy=4;
+  const draw=names=>{
+    const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,'#2a2620');gr.addColorStop(1,'#16130f');g.fillStyle=gr;g.fillRect(0,0,W,H);
+    for(let i=0;i<500;i++){g.fillStyle=`rgba(255,255,255,${Math.random()*.04})`;g.fillRect(Math.random()*W,Math.random()*H,2+Math.random()*6,2)}
+    g.strokeStyle='#c99a3a';g.lineWidth=10;g.strokeRect(18,18,W-36,H-36);g.lineWidth=2;g.strokeRect(36,36,W-72,H-72);
+    g.textAlign='center';g.fillStyle='#ffd36a';g.shadowColor='#ff9a20';g.shadowBlur=18;g.font='bold 64px Georgia,serif';g.fillText('SÍŇ ODVÁŽNÝCH',W/2,112);
+    g.shadowBlur=0;g.fillStyle='#b89b6a';g.font='italic 26px Georgia,serif';g.fillText('Ti, kdo se odvážili vstoupit do krypty',W/2,152);
+    g.fillStyle='#e8dcc0';
+    if(!names.length){g.font='italic 34px Georgia,serif';g.fillText('Zatím prázdno… buď první.',W/2,330);g.font='26px Georgia,serif';g.fillStyle='#b89b6a';g.fillText('Napiš KRYPTA pod reel na @planetafolloweru',W/2,380);}
+    else{const n=names.slice(0,60),cols=n.length>20?3:n.length>10?2:1,rows=Math.ceil(n.length/cols),fs=Math.max(20,Math.min(34,380/rows));
+      g.font=`bold ${fs}px Georgia,serif`;n.forEach((t,i)=>{const cI=Math.floor(i/rows),r=i%rows;g.fillText(String(t).slice(0,22),W*(cI+.5)/cols,200+fs*.9+r*fs*1.18)});
+      if(names.length>60){g.font='italic 22px Georgia,serif';g.fillText(`…a dalších ${names.length-60}`,W/2,H-58)}}
+    tex.needsUpdate=true};
+  draw([]);
+  const pl=add(new THREE.Mesh(new THREE.PlaneGeometry(5.6,3.5),new THREE.MeshStandardMaterial({map:tex,roughness:.85,emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.35})),-13.85,3.1,-3);pl.rotation.y=Math.PI/2;
+  box(.12,3.8,5.9,stone(1,.6),-13.95,3.1,-3);
+  add(new THREE.PointLight(0xffb050,1.2,9,2),-12.4,4.6,-3);
+  fetch('sin-odvaznych.json?'+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():[]).then(a=>{if(Array.isArray(a))draw(a.filter(x=>typeof x==='string'&&x.trim()))}).catch(()=>{});
+}
 /* ---------- portál s houbami ---------- */
 const PX=-3;
 box(.5,5,.8,stone(.2,1.3),PX-1.85,2.5,-23.7);box(.5,5,.8,stone(.2,1.3),PX+1.85,2.5,-23.7);
