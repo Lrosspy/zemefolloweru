@@ -199,7 +199,9 @@ async function refreshList(){
   const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i))ids.push(i);
   ids.sort();
   $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
-  for(const b of $('dlist').querySelectorAll('button'))b.onclick=()=>openDungeon(b.dataset.id);
+  if(!ids.includes('hrobka'))$('dlist').insertAdjacentHTML('beforeend','<button id="bHrobka" title="Převedená Hrobka ze hry (místnosti, chodby, dveře a věci)">🏴‍☠️ Přidat Hrobku vládce pirátů</button>');
+  for(const b of $('dlist').querySelectorAll('button[data-id]'))b.onclick=()=>openDungeon(b.dataset.id);
+  if($('bHrobka'))$('bHrobka').onclick=addHrobka;
   const last=LS.get('ed-last');if(!D&&last&&ids.includes(last))openDungeon(last);
 }
 
@@ -221,6 +223,16 @@ function ask(title,text,okLbl){return new Promise(res=>{
   modal(`<h2>${esc(title)}</h2><p>${esc(text)}</p><div class="btns"><button id="mOk" class="on">${esc(okLbl)}</button><button id="mNo">Zrušit</button></div>`);
   $('mOk').onclick=()=>{closeModal();res(true)};$('mNo').onclick=()=>{closeModal();res(false)};
 })}
+
+async function addHrobka(){ // dungeon č. 2 převedený ze hry (dungeons/hrobka.json) – po načtení stačí uložit
+  if(dirty&&!await ask('Neuložené změny','Aktuální dungeon má neuložené změny. Pokračovat?','Pokračovat'))return;
+  let d=null;try{d=await (await fetch('dungeons/hrobka.json',{cache:'no-store'})).json()}catch(_){}
+  if(!d){toast('Hrobku se nepodařilo načíst');return}
+  curId='hrobka';D=norm(d);serverT=0;undoS.length=0;redoS.length=0;sel=null;hallFirst=null;LS.set('ed-last','hrobka');
+  const loc=LS.get('ed-list')||[];if(!loc.includes('hrobka')){loc.push('hrobka');LS.set('ed-list',loc)}
+  curFloor=0;$('flLbl').textContent=floorName(0);if(gridG)gridG.position.y=0;
+  $('dname').textContent='/ '+D.name;setDirty(true);rebuild();refreshList();frameAll();toast('🏴‍☠️ Hrobka je v editoru – ulož ji 💾 (Ctrl+S)',4500);
+}
 
 function newDungeon(){
   modal(`<h2>Nový dungeon</h2><p>Název (např. „Ledová jeskyně“).</p><input type="text" id="mName" maxlength="40"><div class="btns"><button id="mOk" class="on">Založit</button><button id="mNo">Zrušit</button></div>`);
