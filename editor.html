@@ -53,6 +53,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <button data-tool="room" title="Nakreslit místnost (R)">⬛ Místnost</button>
   <button data-tool="door" title="Dveře do zdi (E)">🚪 Dveře</button>
   <button data-tool="hall" title="Chodba mezi 2 místnostmi (C)">↔️ Chodba</button>
+  <button data-tool="link" title="Schody, žebřík, propadlo (G)">🪜 Patra</button>
   <div class="sep"></div>
   <button id="bUndo" title="Zpět (Ctrl+Z)">↶</button>
   <button id="bRedo" title="Znovu (Ctrl+Y)">↷</button>
@@ -60,6 +61,9 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <div class="sep"></div>
   <button id="bTop" title="Pohled shora (T)">🗺️ Shora</button>
   <button id="bWalls" title="Vysoké / nízké zdi (H)">🧱 Zdi: vysoké</button>
+  <div class="sep"></div>
+  <button id="bFlDn" title="O patro níž (Shift+PgDn)">▼</button><span id="flLbl" style="min-width:86px;text-align:center;font-weight:600">Přízemí</span><button id="bFlUp" title="O patro výš (Shift+PgUp)">▲</button>
+  <button id="bFlAll" title="Ukázat všechna patra najednou">👁 Jen toto patro</button>
   <div class="grow"></div>
   <span id="dirty"></span>
   <button id="bVer" title="Starší uložené verze">🕘 Verze</button>
@@ -100,6 +104,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
    Editor dungeonů – E1 jádro (místnosti, dveře, chodby, ukládání)
    Data dungeonu: Firebase /dungeons/<id>/map (jen admin), verze v /dungeons/<id>/hist/0–9
    E2: předměty items:[{id,t,x,y,z,r,s,f,g}] (t = typ z dprops.js | 'glb:<model>'), knihovna /dungeons/knihovna {sablony,modely}, modely /dungeons/modely/<id>
+   E3: spojení pater links:[{id,k:'stairs'|'ladder'|'trap',x,z,r(0–3 × 90°),w,f}] – schody/žebřík vedou z f do f+1, propadlo z f do f−1
    Formát: {v, name, theme, nid, rooms:[{id,n,k,x,z,w,d,h,f,th}], doors:[{id,r,s,o,w,h,k,lock}]}
      místnost: x,z = roh s nejmenšími souřadnicemi, w (osa x) × d (osa z), h výška, f patro
      dveře: r = místnost, s = strana (n: z min, s: z max, w: x min, e: x max), o = střed od začátku zdi
@@ -133,6 +138,9 @@ const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
 const DP=DProps(THREE);
 let LIB={sablony:{},modely:{}};const MODELS={},MODEL_LOAD={};
 let placeT=null,placeR=0,ghostG=null;
+let floorView='cur',linkK='stairs',linkR=0,ghostL=null,buildF=0;
+const LINK={stairs:{n:'Schody',w:2.5,l:9,ic:'🪜'},ladder:{n:'Žebřík',w:1,l:.6,ic:'🧗'},trap:{n:'Propadlo',w:2,l:2,ic:'🕳️'}};
+const floorName=f=>f===0?'Přízemí':f>0?f+'. patro':(-f)+'. podzemí';
 let hallFirst=null;
 
 function toast(t,ms=2200){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),ms)}
@@ -149,10 +157,11 @@ async function api(method,path,body,q=''){
 const loadJs=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.append(s)});
 const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}}};
 
-function blank(name){return {v:1,name,theme:'krypta',nid:1,rooms:[],doors:[],items:[]}}
+function blank(name){return {v:1,name,theme:'krypta',nid:1,rooms:[],doors:[],items:[],links:[]}}
 function norm(d){ // RTDB vrací prázdná pole jako chybějící a pole někdy jako objekty
   const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
-  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),hs:+d.hs||0};
+  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),links:arr(d.links),hs:+d.hs||0};
+  for(const l of o.links){l.x=+l.x||0;l.z=+l.z||0;l.r=(+l.r||0)&3;l.f=+l.f||0;l.w=+l.w||LINK[l.k].w}
   for(const it of o.items){it.x=+it.x||0;it.y=+it.y||0;it.z=+it.z||0;it.r=+it.r||0;it.s=+it.s||1;it.f=+it.f||0}
   for(const r of o.rooms){r.f=+r.f||0;r.k=r.k||'room';r.th=r.th||o.theme;r.h=+r.h||ROOM_H}
   for(const x of o.doors){x.k=x.k||'door';x.lock=!!x.lock}
@@ -199,6 +208,7 @@ async function openDungeon(id){
   if(loc&&loc.unsaved&&srv&&loc.at>serverT){
     if(await ask('Obnovit neuložené změny?',`V prohlížeči je záloha z ${new Date(loc.at).toLocaleString('cs-CZ')}, novější než verze na serveru.`,'Obnovit zálohu')){D=norm(loc.d);setDirty(true)}
   }
+  curFloor=0;$('flLbl').textContent=floorName(0);if(gridG)gridG.position.y=0;
   $('dname').textContent='/ '+(D.name||id);rebuild();refreshList();frameAll();
 }
 
@@ -335,7 +345,7 @@ function makeHall(A,B){
 }
 
 /* ---------- 3D scéna ---------- */
-let renderer,scene,camera,controls,world,ghost,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
+let gridG=null,renderer,scene,camera,controls,world,ghost,ray=new THREE.Raycaster(),mouse=new THREE.Vector2(),groundPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0);
 const pickables=[];const keys={};
 const matCache={};
 function mat(color,opt={}){const k=color+JSON.stringify(opt);return matCache[k]||(matCache[k]=new THREE.MeshLambertMaterial({...opt,color:new THREE.Color(color).convertSRGBToLinear(),emissive:opt.emissive?new THREE.Color(opt.emissive).convertSRGBToLinear():0}))}
@@ -349,8 +359,8 @@ function initScene(){
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-0.05;controls.screenSpacePanning=false;
   scene.add(new THREE.HemisphereLight(0xdfe6ff,0x3a3046,1.1));
   const sun=new THREE.DirectionalLight(0xffffff,0.6);sun.position.set(30,60,20);scene.add(sun);
-  const grid=new THREE.GridHelper(400,400,0x3a3566,0x1d1a36);grid.position.y=0.01;scene.add(grid);
-  const grid5=new THREE.GridHelper(400,80,0x534d8f,0x534d8f);grid5.position.y=0.015;grid5.material.opacity=.35;grid5.material.transparent=true;scene.add(grid5);
+  const grid=new THREE.GridHelper(400,400,0x3a3566,0x1d1a36);grid.position.y=0.01;gridG=new THREE.Group();gridG.add(grid);scene.add(gridG);
+  const grid5=new THREE.GridHelper(400,80,0x534d8f,0x534d8f);grid5.position.y=0.015;grid5.material.opacity=.35;grid5.material.transparent=true;gridG.add(grid5);
   const axes=new THREE.Group();
   axes.add(new THREE.Mesh(new THREE.BoxGeometry(400,0.03,0.12),new THREE.MeshBasicMaterial({color:0x8a3a3a})));
   const az=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.03,400),new THREE.MeshBasicMaterial({color:0x3a5a8a}));axes.add(az);axes.position.y=0.02;scene.add(axes);
@@ -373,18 +383,70 @@ function labelSprite(text){
   const s=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(c),depthTest:false,transparent:true}));s.scale.set(8,1.5,1);s.renderOrder=5;s.userData.label=true;return s;
 }
 function disposeGroup(g){g.traverse(o=>{if(o.geometry&&!o.userData.keep)o.geometry.dispose();if(o.userData.label){o.material.map.dispose();o.material.dispose()}});g.clear()}
-function box(w,h,d,color,x,y,z,ud,opt){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(w,0.01),Math.max(h,0.01),Math.max(d,0.01)),opt?mat(color,opt):mat(color));m.position.set(x,y,z);if(ud){m.userData=ud;pickables.push(m)}return m}
+const dimNow=()=>buildF<curFloor&&floorView!=='all';
+function matFor(color,opt){return dimNow()?mat(color,{transparent:true,opacity:.22,depthWrite:false}):opt?mat(color,opt):mat(color)}
+function box(w,h,d,color,x,y,z,ud,opt){const m=new THREE.Mesh(new THREE.BoxGeometry(Math.max(w,0.01),Math.max(h,0.01),Math.max(d,0.01)),matFor(color,opt));m.position.set(x,y,z);if(ud){m.userData=ud;if(buildF===curFloor)pickables.push(m)}return m}
+function floorHoles(r){ // díry v podlaze: schody/žebřík z patra pod, propadlo na tomto patře
+  const hs=[];for(const L of D.links){if(!((L.k!=='trap'&&L.f===r.f-1)||(L.k==='trap'&&L.f===r.f)))continue;const p=linkFp(L);
+    const x0=Math.max(p.x0,r.x),x1=Math.min(p.x1,r.x+r.w),z0=Math.max(p.z0,r.z),z1=Math.min(p.z1,r.z+r.d);
+    if(x1-x0>.05&&z1-z0>.05)hs.push({x0:clamp(x0-r.x,.02,r.w-.02),x1:clamp(x1-r.x,.02,r.w-.02),z0:clamp(z0-r.z,.02,r.d-.02),z1:clamp(z1-r.z,.02,r.d-.02)})}
+  return hs;
+}
+function floorMesh(r,color,y0,ud){
+  const hs=floorHoles(r);if(!hs.length)return box(r.w,0.2,r.d,color,r.x+r.w/2,y0-0.1,r.z+r.d/2,ud);
+  const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(r.w,0);sh.lineTo(r.w,r.d);sh.lineTo(0,r.d);sh.lineTo(0,0);
+  for(const h of hs){const q=new THREE.Path();q.moveTo(h.x0,h.z0);q.lineTo(h.x0,h.z1);q.lineTo(h.x1,h.z1);q.lineTo(h.x1,h.z0);q.lineTo(h.x0,h.z0);sh.holes.push(q)}
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:0.2,bevelEnabled:false});geo.rotateX(Math.PI/2);
+  const m=new THREE.Mesh(geo,matFor(color));m.position.set(r.x,y0,r.z);if(ud){m.userData=ud;if(buildF===curFloor)pickables.push(m)}return m;
+}
+/* ---------- spojení pater: schody, žebřík, propadlo ---------- */
+function linkFp(L){const d=LINK[L.k];let w=L.k==='ladder'?d.w:(+L.w||d.w),l=L.k==='trap'?w:d.l;if(L.r%2){const t=w;w=l;l=t}return {x0:L.x-w/2,x1:L.x+w/2,z0:L.z-l/2,z1:L.z+l/2}}
+const fpOver=(a,b)=>a.x0<b.x1-1e-6&&b.x0<a.x1-1e-6&&a.z0<b.z1-1e-6&&b.z0<a.z1-1e-6;
+const roomHolding=(fp,f)=>D.rooms.find(r=>r.f===f&&r.x-1e-6<=fp.x0&&fp.x1<=r.x+r.w+1e-6&&r.z-1e-6<=fp.z0&&fp.z1<=r.z+r.d+1e-6);
+const roomUnder=(fp,f)=>D.rooms.find(r=>r.f===f&&fpOver(fp,{x0:r.x,x1:r.x+r.w,z0:r.z,z1:r.z+r.d}));
+function linkErr(L){
+  const fp=linkFp(L);if(!roomHolding(fp,L.f))return 'Musí stát celé uvnitř jedné místnosti';
+  for(const o of D.links){if(o.id===L.id)continue;
+    if((o.f===L.f||(o.k!=='trap'&&o.f===L.f-1)||(L.k!=='trap'&&o.f===L.f+1&&o.k!=='trap')||(L.k==='trap'&&o.k!=='trap'&&o.f===L.f-1))&&fpOver(fp,linkFp(o)))return 'Překrývá se s jiným spojením pater'}
+  return '';
+}
+function linkWarn(L){const fp=linkFp(L),to=L.k==='trap'?L.f-1:L.f+1;return roomUnder(fp,to)?'':`Na patře „${floorName(to)}“ tady zatím není místnost – nakresli ji tam.`}
+function buildLink(L,ghost){
+  const g=new THREE.Group(),mm=c=>ghost?new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.45,depthWrite:false}):mat(c);
+  const add=(w,h,d,c,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mm(c));o.position.set(x,y,z);g.add(o);return o};
+  if(L.k==='stairs'){const w=+L.w||2.5,l=LINK.stairs.l,n=20,rise=FLOOR_H/n,run=l/n,hyp=Math.hypot(l,FLOOR_H),ang=Math.atan2(FLOOR_H,l);
+    for(let i=0;i<n;i++)add(w,(i+1)*rise,run,0x8a8478,0,(i+1)*rise/2,-l/2+run*(i+.5));
+    for(const sd of[-1,1]){add(.1,.1,hyp,0x6b4a2e,sd*(w/2-.05),FLOOR_H/2+1,0).rotation.x=-ang;for(let i=1;i<5;i++){const t=i/5;add(.08,1,.08,0x6b4a2e,sd*(w/2-.05),FLOOR_H*t+.5,-l/2+l*t)}}}
+  else if(L.k==='ladder'){const H=FLOOR_H+1;for(const sd of[-1,1])add(.08,H,.08,0x6b4a2e,sd*.42,H/2,0);for(let y=.35;y<H;y+=.35)add(.84,.05,.06,0x8a6a45,0,y,0)}
+  else{const w=+L.w||2,t=.15;add(w+2*t,.12,t,0x5a3d22,0,.06,-w/2-t/2);add(w+2*t,.12,t,0x5a3d22,0,.06,w/2+t/2);add(t,.12,w,0x5a3d22,-w/2-t/2,.06,0);add(t,.12,w,0x5a3d22,w/2+t/2,.06,0);
+    const lid=add(w,.08,.06,0x7a5230,0,.5,-w/2);lid.scale.y=1;lid.geometry=new THREE.BoxGeometry(w,1,.06);lid.position.set(0,.5,-w/2-.05)}
+  g.rotation.y=(L.r||0)*Math.PI/2;g.position.set(L.x,L.f*FLOOR_H,L.z);return g;
+}
+function setFloor(f){
+  f=clamp(f,-5,5);if(f===curFloor)return;const dy=(f-curFloor)*FLOOR_H;curFloor=f;controls.target.y+=dy;camera.position.y+=dy;
+  sel=null;hallFirst=null;$('flLbl').textContent=floorName(f);if(gridG)gridG.position.y=f*FLOOR_H;rebuild();
+  const n=D?D.rooms.filter(r=>r.f===f).length:0;toast(floorName(f)+(n?` · ${n} místností`:' – zatím prázdné, nakresli místnosti'));
+}
+function setFloorView(v){floorView=v;$('bFlAll').textContent=v==='all'?'👁 Všechna patra':'👁 Jen toto patro';rebuild()}
+function makeGhostL(){if(ghostL){scene.remove(ghostL);disposeGroup(ghostL);ghostL=null}if(tool!=='link')return;ghostL=buildLink({k:linkK,x:0,z:0,r:linkR,f:curFloor,w:LINK[linkK].w},true);ghostL.visible=false;scene.add(ghostL)}
+function linkPanel(){
+  return `<div class="muted" style="margin-bottom:8px">Co pokládáš (patro „${floorName(curFloor)}“):</div>
+    <div style="display:flex;flex-direction:column;gap:6px">${Object.entries(LINK).map(([k,v])=>`<button data-lk="${k}" class="${linkK===k?'on':''}">${v.ic} ${v.n} – ${k==='trap'?'dolů do '+floorName(curFloor-1):'nahoru do '+floorName(curFloor+1)}</button>`).join('')}</div>
+    <div class="muted" style="margin-top:10px"><kbd>Q</kbd> otočí o 90°. Musí stát celé uvnitř místnosti. V podlaze patra nad (u propadla v této podlaze) se sama udělá díra.<br><br>Schody jsou 9 m dlouhé (výška patra je 6 m), žebřík zabere 1 m.</div>`;
+}
 
 function rebuild(){
   disposeGroup(world);pickables.length=0;
   if(!D){renderLists();renderProps();return}
+  const allV=floorView==='all';
   for(const r of D.rooms){
+    if(r.f>curFloor&&!allV)continue;buildF=r.f;const dim=dimNow();
     const th=THEMES[r.th]||THEMES.krypta,y0=r.f*FLOOR_H,isSel=sel&&sel.t==='room'&&sel.id===r.id,isHall1=hallFirst===r.id;
-    const fl=box(r.w,0.2,r.d,isSel||isHall1?0xb08a1e:th.floor,r.x+r.w/2,y0-0.1,r.z+r.d/2,{t:'room',id:r.id});world.add(fl);
-    const H=wallMode==='low'?Math.min(LOW_H,r.h):r.h;
+    const fl=floorMesh(r,isSel||isHall1?0xb08a1e:th.floor,y0,{t:'room',id:r.id});world.add(fl);
+    const H=wallMode==='low'||dim?Math.min(LOW_H,r.h):r.h;
     for(const s of ['n','s','w','e']){
       const L=wallLine(r,s),gaps=gapsFor(r,s);let cur=L.a;const segs=[];
-      for(const g of gaps){if(g.a>cur+1e-6)segs.push([cur,g.a,0,H]);if(wallMode!=='low'&&g.h<r.h-1e-6)segs.push([g.a,g.b,g.h,r.h]);cur=Math.max(cur,g.b)}
+      for(const g of gaps){if(g.a>cur+1e-6)segs.push([cur,g.a,0,H]);if(wallMode!=='low'&&!dim&&g.h<r.h-1e-6)segs.push([g.a,g.b,g.h,r.h]);cur=Math.max(cur,g.b)}
       if(L.b>cur+1e-6)segs.push([cur,L.b,0,H]);
       const inward=(s==='n'||s==='w')?WALL_T/2:-WALL_T/2;
       for(const [a,b,h0,h1] of segs){
@@ -393,11 +455,11 @@ function rebuild(){
         world.add(wm);
       }
     }
-    if(r.k!=='hall'){const lb=labelSprite(r.n||r.id);lb.position.set(r.x+r.w/2,y0+(wallMode==='low'?LOW_H:r.h)+1.2,r.z+r.d/2);world.add(lb)}
-    if(isSel&&tool==='select'){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]];cs.forEach(([x,z],i)=>world.add(box(0.9,0.9,0.9,0xffc300,x,y0+0.45,z,{t:'handle',id:r.id,c:i},{emissive:0x553d00})))}
+    if(r.k!=='hall'&&!dim){const lb=labelSprite(r.n||r.id);lb.position.set(r.x+r.w/2,y0+(wallMode==='low'?LOW_H:r.h)+1.2,r.z+r.d/2);world.add(lb)}
+    if(isSel&&tool==='select'&&r.f===curFloor){const cs=[[r.x,r.z],[r.x+r.w,r.z],[r.x+r.w,r.z+r.d],[r.x,r.z+r.d]];cs.forEach(([x,z],i)=>world.add(box(0.9,0.9,0.9,0xffc300,x,y0+0.45,z,{t:'handle',id:r.id,c:i},{emissive:0x553d00})))}
   }
   for(const dr of D.doors){
-    const p=doorPos(dr);if(!p||dr.k==='open')continue;
+    const p=doorPos(dr);if(!p||dr.k==='open')continue;if(p.f!==curFloor&&!allV)continue;buildF=p.f;
     const isSel=sel&&sel.t==='door'&&sel.id===dr.id,col=isSel?0xffc300:dr.lock?0xb33a3a:0x7a5230,y0=p.f*FLOOR_H,ud={t:'door',id:dr.id};
     const H=wallMode==='low'?Math.min(LOW_H,dr.h):dr.h;
     const post=(m)=>p.ax==='x'?box(0.3,H,WALL_T+0.2,col,m,y0+H/2,p.c,ud):box(WALL_T+0.2,H,0.3,col,p.c,y0+H/2,m,ud);
@@ -408,10 +470,17 @@ function rebuild(){
   }
   const selIds=sel&&sel.t==='items'?sel.ids:[];
   for(const it of D.items){
+    if(it.f!==curFloor&&!allV)continue;
     const g=buildType(it.t,hashId(it.id));g.position.set(it.x,it.f*FLOOR_H+it.y,it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);
-    g.traverse(o=>{if(o.isMesh){o.userData.t='item';o.userData.id=it.id;pickables.push(o)}});world.add(g);
+    g.traverse(o=>{if(o.isMesh){o.userData.t='item';o.userData.id=it.id;if(it.f===curFloor)pickables.push(o)}});world.add(g);
     if(selIds.includes(it.id))world.add(new THREE.BoxHelper(g,0xffc300));
   }
+  for(const L of D.links){
+    if(!allV&&L.f!==curFloor&&L.f!==curFloor-1)continue;
+    const g=buildLink(L);if(L.f===curFloor)g.traverse(o=>{if(o.isMesh){o.userData.t='link';o.userData.id=L.id;pickables.push(o)}});world.add(g);
+    if(sel&&sel.t==='link'&&sel.id===L.id)world.add(new THREE.BoxHelper(g,0xffc300));
+  }
+  buildF=curFloor;
   renderLists();renderProps();
 }
 
@@ -534,14 +603,15 @@ async function processModel(file,name,height,limit){
 /* ---------- seznam a vlastnosti ---------- */
 function renderLists(){
   if(!D){$('rlist').innerHTML='';return}
-  const rs=D.rooms.filter(r=>r.k!=='hall');
-  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří · ${D.items.length} věcí</div>`:'<div class="muted">Žádné místnosti.</div>';
-  for(const b of $('rlist').querySelectorAll('button'))b.onclick=()=>{sel={t:'room',id:b.dataset.id};rebuild();focusRoom(room(b.dataset.id))};
+  const rs=D.rooms.filter(r=>r.k!=='hall').sort((a,b)=>b.f-a.f);
+  $('rlist').innerHTML=rs.length?rs.map(r=>`<button data-id="${r.id}" class="${sel&&sel.id===r.id?'on':''}">${esc(r.n||r.id)} <span class="muted">${r.w}×${r.d}${r.f?' · '+floorName(r.f):''}</span></button>`).join('')+`<div class="muted">+ ${D.rooms.length-rs.length} úseků chodeb · ${D.doors.filter(d=>d.k!=='open').length} dveří · ${D.items.length} věcí · ${D.links.length} spojení pater</div>`:'<div class="muted">Žádné místnosti.</div>';
+  for(const b of $('rlist').querySelectorAll('button'))b.onclick=()=>{const r=room(b.dataset.id);if(r.f!==curFloor)setFloor(r.f);sel={t:'room',id:b.dataset.id};rebuild();focusRoom(r)};
 }
 function field(label,id,val,type='number',extra=''){return `<div class="row"><label>${label}</label><input type="${type}" id="${id}" value="${esc(val)}" ${extra}></div>`}
 function renderProps(){
   const P=$('props');
   if(!D){P.innerHTML='<div class="muted">Vyber dungeon vlevo nebo založ nový.</div>';return}
+  if(tool==='link'&&!sel){P.innerHTML=linkPanel();for(const b of P.querySelectorAll('[data-lk]'))b.onclick=()=>{linkK=b.dataset.lk;makeGhostL();renderProps()};return}
   if(!sel){
     P.innerHTML=`${field('Název dungeonu','pName',D.name||'','text','maxlength="40"')}
       <div class="row"><label>Výchozí motiv nových místností</label><select id="pTheme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}" ${D.theme===k?'selected':''}>${v.n}</option>`).join('')}</select></div>
@@ -585,6 +655,20 @@ function renderProps(){
     if($('iGrp'))$('iGrp').onclick=groupItems;if($('iUng'))$('iUng').onclick=ungroupItems;
     return;
   }
+  if(sel.t==='link'){
+    const L=D.links.find(l=>l.id===sel.id);if(!L){sel=null;return renderProps()}
+    const to=L.k==='trap'?L.f-1:L.f+1,wrn=linkWarn(L);
+    P.innerHTML=`<div class="muted" style="margin-bottom:8px">${LINK[L.k].ic} ${LINK[L.k].n} · z „${floorName(L.f)}“ do „${floorName(to)}“</div>
+      <div class="two">${field('X (m)','pX',L.x,'number','step="0.5"')}${field('Z (m)','pZ',L.z,'number','step="0.5"')}</div>
+      ${L.k!=='ladder'?field(L.k==='trap'?'Velikost díry (m)':'Šířka schodů (m)','pW',L.w,'number',`step="0.5" min="1" max="${L.k==='trap'?4:6}"`):''}
+      <div class="btns" style="margin-bottom:8px"><button id="lRot">⟳ Otočit o 90° (Q)</button><button id="lGo">${to>L.f?'▲':'▼'} Přejít do „${floorName(to)}“</button></div>
+      ${wrn?`<div style="color:var(--ac);font-size:12px;margin-bottom:8px">⚠️ ${esc(wrn)}</div>`:''}
+      <button id="pDel">🗑️ Smazat</button>`;
+    const upd=fn=>()=>{const before=JSON.stringify(D);fn();const e=linkErr(L);if(e){D=JSON.parse(before);toast(e);rebuild();return}undoS.push(before);redoS.length=0;changed()};
+    $('pX').onchange=upd(()=>L.x=snap(+$('pX').value||0,.5));$('pZ').onchange=upd(()=>L.z=snap(+$('pZ').value||0,.5));
+    if($('pW'))$('pW').onchange=upd(()=>L.w=clamp(snap(+$('pW').value||LINK[L.k].w,.5),1,L.k==='trap'?4:6));
+    $('lRot').onclick=upd(()=>L.r=(L.r+1)&3);$('lGo').onclick=()=>setFloor(to);$('pDel').onclick=delSel;return;
+  }
   if(sel.t==='door'){
     const dr=D.doors.find(d=>d.id===sel.id);if(!dr){sel=null;return renderProps()}
     const r=room(dr.r);
@@ -605,6 +689,7 @@ function delSel(){
   if(!sel||!D)return;pushUndo();
   if(sel.t==='room'){D.rooms=D.rooms.filter(r=>r.id!==sel.id);D.doors=D.doors.filter(d=>d.r!==sel.id)}
   else if(sel.t==='items')D.items=D.items.filter(i=>!sel.ids.includes(i.id));
+  else if(sel.t==='link')D.links=D.links.filter(l=>l.id!==sel.id);
   else D.doors=D.doors.filter(d=>d.id!==sel.id);
   sel=null;changed();
 }
@@ -630,10 +715,12 @@ const HINTS={
   room:'Táhni levým tlačítkem po mřížce – vznikne místnost (nejméně 2×2 m).',
   door:'Najeď na zeď a klikni – vzniknou dveře. Na zdi, kde se 2 místnosti dotýkají, propojí obě.',
   hall:'Klikni na první místnost a pak na druhou – vznikne chodba s dveřmi.',
-  place:'Klik = položit, Q = otočit, Esc = konec.'
+  place:'Klik = položit, Q = otočit, Esc = konec.',
+  link:'Vyber vpravo schody, žebřík nebo propadlo a klikni do místnosti. Q = otočit.'
 };
 function setTool(t){
   tool=t;hallFirst=null;ghost.visible=false;
+  makeGhostL();
   if(t!=='place'){placeT=null;if(ghostG){scene.remove(ghostG);disposeGroup(ghostG);ghostG=null}renderLib()}
   for(const b of document.querySelectorAll('[data-tool]'))b.classList.toggle('on',b.dataset.tool===t);
   $('hint').textContent=HINTS[t];renderer.domElement.style.cursor=t==='select'?'default':'crosshair';rebuild();
@@ -645,6 +732,10 @@ function pick(types){const hits=ray.intersectObjects(pickables,false);for(const 
 let drag=null;
 function onDown(e){
   if(e.button!==0||!D)return;setMouse(e);const g=groundAt();
+  if(tool==='link'){
+    const h=pick(['link']);if(h){sel={t:'link',id:h.object.userData.id};rebuild();return}
+    if(!g)return;const L={id:'',k:linkK,x:snap(g.x,.5),z:snap(g.z,.5),r:linkR,f:curFloor,w:LINK[linkK].w},er=linkErr(L);if(er){toast(er);return}
+    pushUndo();L.id=nid('l');D.links.push(L);sel={t:'link',id:L.id};changed();const w=linkWarn(L);if(w)toast('Hotovo. '+w,4500);return}
   if(tool==='place'){if(!g||!placeT)return;const st=e.shiftKey?.1:.5;placeAt(r2(snap(g.x,st)),r2(snap(g.z,st)));return}
   if(tool==='room'){if(!g)return;drag={k:'new',x0:snap(g.x,1),z0:snap(g.z,1),x1:snap(g.x,1),z1:snap(g.z,1)};return}
   if(tool==='door'){
@@ -660,9 +751,10 @@ function onDown(e){
     if(hallFirst===id)return;const A=room(hallFirst);hallFirst=null;$('hint').textContent=HINTS.hall;makeHall(A,r);return;
   }
   // select
-  const h=pick(['handle','item','door','room','wall']);
+  const h=pick(['handle','item','link','door','room','wall']);
   if(!h){if(sel){sel=null;rebuild()}return}
   const u=h.object.userData;
+  if(u.t==='link'){const L=D.links.find(l=>l.id===u.id);if(!L)return;sel={t:'link',id:L.id};rebuild();if(g)drag={k:'lmove',L,before:JSON.stringify(D),gx:g.x,gz:g.z,ox:L.x,oz:L.z,moved:false};return}
   if(u.t==='item'){const it=D.items.find(i=>i.id===u.id);if(!it)return;const grp=it.g?D.items.filter(i=>i.g===it.g).map(i=>i.id):[it.id];
     if(e.shiftKey){let ids=sel&&sel.t==='items'?[...sel.ids]:[];ids=grp.every(i=>ids.includes(i))?ids.filter(i=>!grp.includes(i)):[...new Set([...ids,...grp])];sel=ids.length?{t:'items',ids}:null;rebuild();return}
     if(!(sel&&sel.t==='items'&&sel.ids.includes(it.id))){sel={t:'items',ids:grp};rebuild()}
@@ -687,6 +779,9 @@ function onMove(e){
     const ok=w>=MIN_R&&d>=MIN_R&&!collides({x,z,w,d,f:curFloor,id:'_'});
     ghost.material.color.set(ok?0xffc300:0xff5a5a);ghost.scale.set(Math.max(w,0.2),0.3,Math.max(d,0.2));ghost.position.set(x+w/2,curFloor*FLOOR_H+0.15,z+d/2);ghost.visible=true;
     $('hint').textContent=`Místnost ${w} × ${d} m`+(ok?'':' – překrývá se nebo je moc malá');return}
+  if(tool==='link'&&ghostL&&g){const L={id:'_',k:linkK,x:snap(g.x,.5),z:snap(g.z,.5),r:linkR,f:curFloor,w:LINK[linkK].w},er=linkErr(L);
+    ghostL.position.set(L.x,curFloor*FLOOR_H,L.z);ghostL.rotation.y=linkR*Math.PI/2;ghostL.visible=true;ghostL.traverse(o=>{if(o.material)o.material.color.set(er?0xff5a5a:0x7dff9a)});$('hint').textContent=er||(LINK[linkK].n+' – klikni pro položení. '+linkWarn(L))}
+  if(drag&&drag.k==='lmove'&&g){const L=drag.L,nx=drag.ox+snap(g.x-drag.gx,.5),nz=drag.oz+snap(g.z-drag.gz,.5);if(nx!==L.x||nz!==L.z){L.x=nx;L.z=nz;drag.moved=true;drag.bad=linkErr(L);rebuild();$('hint').textContent=drag.bad||'Posouvám…'}return}
   if(tool==='place'&&ghostG&&g){const st=e.shiftKey?.1:.5;ghostG.position.set(snap(g.x,st),curFloor*FLOOR_H,snap(g.z,st));ghostG.rotation.y=placeR;ghostG.visible=true}
   if(drag&&drag.k==='imove'&&g){const st=e.shiftKey?.1:.5,dx=snap(g.x-drag.gx,st),dz=snap(g.z-drag.gz,st);
     if(dx!==drag.dx||dz!==drag.dz){drag.dx=dx;drag.dz=dz;drag.moved=!!(dx||dz);for(const [q,x,z] of drag.orig){q.x=r2(x+dx);q.z=r2(z+dz)}rebuild()}return}
@@ -710,6 +805,7 @@ function onUp(e){
     if(w<MIN_R||d<MIN_R)return;const r={id:'',n:'',k:'room',x,z,w,d,h:ROOM_H,f:curFloor,th:D.theme||'krypta'};
     if(collides(r)){toast('Místnosti se nesmí překrývat (dotýkat se můžou)');return}
     pushUndo();r.id=nid('r');r.n='Místnost '+(D.rooms.filter(q=>q.k!=='hall').length+1);D.rooms.push(r);sel={t:'room',id:r.id};changed();return}
+  if(dg.k==='lmove'){$('hint').textContent=HINTS[tool];if(!dg.moved)return;if(dg.bad){D=JSON.parse(dg.before);toast(dg.bad+' – vráceno');rebuild();return}undoS.push(dg.before);redoS.length=0;changed();return}
   if(dg.k==='imove'){if(dg.moved){undoS.push(dg.before);if(undoS.length>100)undoS.shift();redoS.length=0;changed()}return}
   if(dg.k==='move'||dg.k==='size'){
     $('hint').textContent=HINTS[tool];
@@ -732,6 +828,7 @@ function bindUi(){
   $('bUndo').onclick=undo;$('bRedo').onclick=redo;$('bDel').onclick=delSel;
   $('bTop').onclick=()=>setTop(!topView);$('bWalls').onclick=()=>setWalls(wallMode==='low'?'full':'low');
   $('bSave').onclick=save;$('bNew').onclick=newDungeon;$('bVer').onclick=versions;$('bExp').onclick=exportJson;
+  $('bFlUp').onclick=()=>setFloor(curFloor+1);$('bFlDn').onclick=()=>setFloor(curFloor-1);$('bFlAll').onclick=()=>setFloorView(floorView==='all'?'cur':'all');
   $('libQ').oninput=renderLib;$('bGlb').onclick=()=>$('glbIn').click();$('glbIn').onchange=e=>{const f=e.target.files[0];if(f)uploadDialog(f);e.target.value=''};
   $('bImp').onclick=()=>$('fileIn').click();$('fileIn').onchange=e=>{const f=e.target.files[0];if(f)importJson(f);e.target.value=''};
   addEventListener('keydown',e=>{
@@ -740,14 +837,16 @@ function bindUi(){
     if(inField||!$('modal').hidden)return;
     const k=e.key.toLowerCase();
     if(e.ctrlKey||e.metaKey){if(k==='z'){e.preventDefault();e.shiftKey?redo():undo()}else if(k==='y'){e.preventDefault();redo()}else if(k==='d'){e.preventDefault();dupItems()}else if(k==='g'){e.preventDefault();e.shiftKey?ungroupItems():groupItems()}return}
+    if(k==='q'&&(tool==='link'||(sel&&sel.t==='link'))){if(tool==='link'&&!sel){linkR=(linkR+1)&3;makeGhostL()}else{const L=D.links.find(l=>l.id===sel.id);if(L){const before=JSON.stringify(D);L.r=(L.r+1)&3;const er=linkErr(L);if(er){D=JSON.parse(before);toast(er)}else{undoS.push(before);redoS.length=0;changed()}}}return}
     if(k==='q'){if(tool==='place'){placeR+=(e.shiftKey?-1:1)*Math.PI/4;if(ghostG)ghostG.rotation.y=placeR}else rotItems(e.shiftKey?-45:45);return}
+    if((k==='pageup'||k==='pagedown')&&e.shiftKey){e.preventDefault();setFloor(curFloor+(k==='pageup'?1:-1));return}
     if(k==='pageup'||k==='pagedown'){e.preventDefault();liftItems(k==='pageup'?.25:-.25);return}
     if(k==='+'||k==='='){scaleItems(1.1);return}if(k==='-'){scaleItems(1/1.1);return}
     if('wasd'.includes(k)&&k.length===1){keys[k]=true;return}
-    if(k==='v')setTool('select');else if(k==='r')setTool('room');else if(k==='e')setTool('door');else if(k==='c')setTool('hall');
+    if(k==='v')setTool('select');else if(k==='r')setTool('room');else if(k==='e')setTool('door');else if(k==='c')setTool('hall');else if(k==='g')setTool('link');
     else if(k==='t')setTop(!topView);else if(k==='h')setWalls(wallMode==='low'?'full':'low');else if(k==='f')frameAll();
     else if(k==='delete'||k==='backspace')delSel();
-    else if(k==='escape'&&tool==='place'){setTool('select')}
+    else if(k==='escape'&&(tool==='place'||tool==='link')){sel=null;setTool('select')}
     else if(k==='escape'){drag=null;ghost.visible=false;if(hallFirst){hallFirst=null;$('hint').textContent=HINTS[tool];rebuild()}else if(sel){sel=null;rebuild()}}
   });
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
