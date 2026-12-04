@@ -341,13 +341,13 @@ const matCache={};
 function mat(color,opt={}){const k=color+JSON.stringify(opt);return matCache[k]||(matCache[k]=new THREE.MeshLambertMaterial({color,...opt}))}
 function initScene(){
   const host=$('view');
-  renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(2,devicePixelRatio));host.append(renderer.domElement);
+  renderer=new THREE.WebGLRenderer({antialias:true});renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.1;renderer.setPixelRatio(Math.min(2,devicePixelRatio));host.append(renderer.domElement);
   scene=new THREE.Scene();scene.background=new THREE.Color(0x0b0a1a);
   camera=new THREE.PerspectiveCamera(50,1,0.1,2000);camera.position.set(30,40,40);
   controls=new THREE.OrbitControls(camera,renderer.domElement);
   controls.mouseButtons={LEFT:null,MIDDLE:THREE.MOUSE.ROTATE,RIGHT:THREE.MOUSE.PAN};
   controls.enableDamping=true;controls.maxPolarAngle=Math.PI/2-0.05;controls.screenSpacePanning=false;
-  scene.add(new THREE.HemisphereLight(0xcfd8ff,0x2a2236,0.85));
+  scene.add(new THREE.HemisphereLight(0xdfe6ff,0x3a3046,1.1));
   const sun=new THREE.DirectionalLight(0xffffff,0.6);sun.position.set(30,60,20);scene.add(sun);
   const grid=new THREE.GridHelper(400,400,0x3a3566,0x1d1a36);grid.position.y=0.01;scene.add(grid);
   const grid5=new THREE.GridHelper(400,80,0x534d8f,0x534d8f);grid5.position.y=0.015;grid5.material.opacity=.35;grid5.material.transparent=true;scene.add(grid5);
