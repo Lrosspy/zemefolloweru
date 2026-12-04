@@ -402,6 +402,9 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
 .chat-log li.sys{color:var(--ink-dim);font-style:italic}
 .chat-open-btn{pointer-events:auto;font-size:13px;padding:7px 12px;border-radius:999px;background:rgba(20,18,40,.55);color:var(--ink);border:1px solid var(--panel-line)}
 .chat.open .chat-open-btn{display:none}
+.chat-hide-btn{pointer-events:auto;font-size:13px;padding:7px 10px;margin-left:6px;border-radius:999px;background:rgba(20,18,40,.55);color:var(--ink-dim);border:1px solid var(--panel-line);cursor:pointer}
+.chat.open .chat-hide-btn{display:none}
+.chat.mini:not(.open) .chat-log{display:none}
 .chat-form{display:none;gap:6px;align-items:center}
 .chat.open .chat-form{display:flex}
 .chat-form input{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 11px;border-radius:10px;border:1px solid var(--panel-line);background:rgba(0,0,0,.35);color:var(--ink)}
@@ -725,7 +728,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
 
 <div class="chat" id="chat" aria-label="Chat planety">
   <ul class="chat-log" id="chatLog" aria-live="polite"></ul>
-  <button class="chat-open-btn" id="chatOpen" type="button">💬 Psát do chatu</button>
+  <button class="chat-open-btn" id="chatOpen" type="button">💬 Psát do chatu</button><button class="chat-hide-btn" id="chatHide" type="button" aria-pressed="false">🙈 Skrýt chat</button>
   <form class="chat-form" id="chatForm" autocomplete="off">
     <label for="chatInput" style="position:absolute;left:-9999px">Zpráva</label>
     <input id="chatInput" maxlength="120" placeholder="Napiš zprávu…" enterkeyhint="send">
@@ -5313,7 +5316,10 @@ function chatOpen(){
 }
 function chatClose(){chat.el.classList.remove('open');chat.input.blur();chatRender()}
 chat.log.addEventListener('wheel',e=>{if(chat.el.classList.contains('open'))e.stopPropagation()},{passive:true});
-document.getElementById('chatOpen').onclick=chatOpen;
+document.getElementById('chatOpen').onclick=chatOpen;{const ch=document.getElementById('chat'),hb=document.getElementById('chatHide');
+  const setMini=on=>{ch.classList.toggle('mini',on);hb.textContent=on?'👀 Zobrazit chat':'🙈 Skrýt chat';hb.setAttribute('aria-pressed',on);try{localStorage.setItem('zfChatMini',on?'1':'')}catch(_){}};
+  let m0=false;try{m0=localStorage.getItem('zfChatMini')==='1'}catch(_){}setMini(m0);
+  hb.onclick=e=>{e.stopPropagation();setMini(!ch.classList.contains('mini'))};}
 document.getElementById('chatClose').onclick=chatClose;
 chat.input.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();chatClose()}e.stopPropagation()});
 addEventListener('keydown',e=>{
