@@ -77,6 +77,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 @media (max-width:600px){.invg{grid-template-columns:minmax(0,1fr)}.tools{max-width:70vw}.tools button{padding:6px 10px;font-size:13px}}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="dtex.js"></script>
 <script src="monsters.js"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
@@ -195,10 +196,11 @@ const bannerC=canv(128,256,(x,w,h)=>{
 /* ---------- materiály a pomocníci ---------- */
 const M=o=>new THREE.MeshStandardMaterial(o);
 const cache={};
-const stone=(rx,ry)=>cache['s'+rx+ry]||(cache['s'+rx+ry]=(()=>{const t=T(brickC,rx,ry),m=M({map:t,bumpMap:t,bumpScale:.05,roughness:.95,color:0xbdb5a8});m.userData.kind='stone';return m})());
+const DT=DTex(THREE),WALL_TEX='cedic'; // stěny Hrobky: čedič s mořskou solí (dtex.js)
+const stone=(rx,ry)=>cache['s'+rx+ry]||(cache['s'+rx+ry]=(()=>{const t=T(DT.canvas(WALL_TEX),rx,ry),m=M({map:t,bumpMap:t,bumpScale:.05,roughness:.8,color:0xffffff});m.userData.kind='stone';return m})());
 const floor=(rx,ry)=>{const t=T(cobC,rx,ry),m=M({map:t,bumpMap:t,bumpScale:.07,roughness:.9});m.userData.kind='floor';return m};
 // kvádry z kamene a dlažby: textura podle skutečné velikosti a polohy (1 opakování = 4 m), takže cihly na sebe navazují a nejsou natažené
-const WORLDM={stone:(()=>{const t=T(brickC);return M({map:t,bumpMap:t,bumpScale:.05,roughness:.95,color:0xbdb5a8})})(),floor:(()=>{const t=T(cobC);return M({map:t,bumpMap:t,bumpScale:.07,roughness:.9})})()};
+const WORLDM={stone:DT.mat(WALL_TEX),floor:(()=>{const t=T(cobC);return M({map:t,bumpMap:t,bumpScale:.07,roughness:.9})})()};
 function worldUV(geo,ox,oy,oz,S){const p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;
   for(let i=0;i<p.count;i++){const x=p.getX(i)+ox,y=p.getY(i)+oy,z=p.getZ(i)+oz,ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));
     if(ax>.5)uv.setXY(i,z/S,y/S);else if(ay>.5)uv.setXY(i,x/S,z/S);else uv.setXY(i,x/S,y/S)}

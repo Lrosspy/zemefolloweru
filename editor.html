@@ -98,6 +98,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
 <script src="dprops.js"></script>
+<script src="dtex.js"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -105,7 +106,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
    Data dungeonu: Firebase /dungeons/<id>/map (jen admin), verze v /dungeons/<id>/hist/0–9
    E2: předměty items:[{id,t,x,y,z,r,s,f,g}] (t = typ z dprops.js | 'glb:<model>'), knihovna /dungeons/knihovna {sablony,modely}, modely /dungeons/modely/<id>
    E3: spojení pater links:[{id,k:'stairs'|'ladder'|'trap',x,z,r(0–3 × 90°),w,f}] – schody/žebřík vedou z f do f+1, propadlo z f do f−1
-   Formát: {v, name, theme, nid, rooms:[{id,n,k,x,z,w,d,h,f,th}], doors:[{id,r,s,o,w,h,k,lock}]}
+   Formát: {v, name, theme, wt, nid, rooms:[{id,n,k,x,z,w,d,h,f,th,wt}], doors:[{id,r,s,o,w,h,k,lock}]}
      místnost: x,z = roh s nejmenšími souřadnicemi, w (osa x) × d (osa z), h výška, f patro
      dveře: r = místnost, s = strana (n: z min, s: z max, w: x min, e: x max), o = střed od začátku zdi
    ========================================================= */
@@ -136,6 +137,10 @@ let tool='select',sel=null,wallMode='full',topView=false,curFloor=0;
 const undoS=[],redoS=[];
 const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
 const DP=DProps(THREE);
+const DT=DTex(THREE); // textury stěn (dtex.js, sdílené se hrou)
+const THEME_WT={krypta:'cihly',pirati:'prkna',jeskyne:'skala',voda:'skala',poklad:'piskovec',chodba:'cihly'};
+const wtOf=r=>(r.wt&&DT.LIST[r.wt]?r.wt:'')||(D&&D.wt&&DT.LIST[D.wt]?D.wt:'')||THEME_WT[r.th]||'cihly'; // místnost → dungeon → motiv
+const wtOpts=(cur,first)=>`<option value="" ${cur?'':'selected'}>${first}</option>`+Object.entries(DT.LIST).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.n}</option>`).join('');
 let LIB={sablony:{},modely:{}};const MODELS={},MODEL_LOAD={};
 let placeT=null,placeR=0,ghostG=null;
 let floorView='cur',linkK='stairs',linkR=0,ghostL=null,buildF=0;
@@ -160,7 +165,7 @@ const LS={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(_){return 
 function blank(name){return {v:1,name,theme:'krypta',nid:1,rooms:[],doors:[],items:[],links:[]}}
 function norm(d){ // RTDB vrací prázdná pole jako chybějící a pole někdy jako objekty
   const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
-  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),links:arr(d.links),hs:+d.hs||0};
+  d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',wt:d.wt||'',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),links:arr(d.links),hs:+d.hs||0};
   for(const l of o.links){l.x=+l.x||0;l.z=+l.z||0;l.r=(+l.r||0)&3;l.f=+l.f||0;l.w=+l.w||LINK[l.k].w}
   for(const it of o.items){it.x=+it.x||0;it.y=+it.y||0;it.z=+it.z||0;it.r=+it.r||0;it.s=+it.s||1;it.f=+it.f||0}
   for(const r of o.rooms){r.f=+r.f||0;r.k=r.k||'room';r.th=r.th||o.theme;r.h=+r.h||ROOM_H}
@@ -452,6 +457,7 @@ function rebuild(){
       for(const [a,b,h0,h1] of segs){
         const len=b-a,mid=(a+b)/2,hh=h1-h0,yc=y0+h0+hh/2,ud={t:'wall',id:r.id,s};
         const wm=L.ax==='x'?box(len,hh,WALL_T,isSel?0xd9a92a:th.wall,mid,yc,L.c+inward,ud):box(WALL_T,hh,len,isSel?0xd9a92a:th.wall,L.c+inward,yc,mid,ud);
+        if(!isSel&&!dim){wm.material=DT.mat(wtOf(r));DT.worldUV(wm.geometry,wm.position.x,wm.position.y,wm.position.z)}
         world.add(wm);
       }
     }
@@ -615,9 +621,11 @@ function renderProps(){
   if(!sel){
     P.innerHTML=`${field('Název dungeonu','pName',D.name||'','text','maxlength="40"')}
       <div class="row"><label>Výchozí motiv nových místností</label><select id="pTheme">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}" ${D.theme===k?'selected':''}>${v.n}</option>`).join('')}</select></div>
+      <div class="row"><label>Textura stěn celého dungeonu</label><select id="pWtD">${wtOpts(D.wt||'','Podle motivu místnosti')}</select></div>
       <div class="muted">Nic není vybrané. Klikni na místnost nebo dveře.<br><br><b>Ovládání</b><br>Pravé tlačítko = posun pohledu<br>Kolečko = přiblížení<br>Prostřední tlačítko = otáčení<br><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> posun, <kbd>T</kbd> shora, <kbd>H</kbd> zdi, <kbd>Ctrl+Z</kbd> zpět, <kbd>Ctrl+S</kbd> uložit</div>`;
     $('pName').onchange=e=>{pushUndo();D.name=e.target.value.trim()||curId;$('dname').textContent='/ '+D.name;changed()};
     $('pTheme').onchange=e=>{pushUndo();D.theme=e.target.value;changed()};
+    $('pWtD').onchange=e=>{pushUndo();D.wt=e.target.value;changed()};
     return;
   }
   if(sel.t==='room'){
@@ -626,13 +634,14 @@ function renderProps(){
     P.innerHTML=`<div class="muted" style="margin-bottom:8px">${hall?'Úsek chodby':'Místnost'} · ${r.id}</div>
       ${hall?'':field('Název','pN',r.n||'','text','maxlength="30"')}
       <div class="row"><label>Motiv</label><select id="pTh">${Object.entries(THEMES).map(([k,v])=>`<option value="${k}" ${r.th===k?'selected':''}>${v.n}</option>`).join('')}</select></div>
+      <div class="row"><label>Textura stěn</label><select id="pWt">${wtOpts(r.wt||'','Jako celý dungeon')}</select></div>
       <div class="two">${field('X (m)','pX',r.x,'number','step="1"')}${field('Z (m)','pZ',r.z,'number','step="1"')}</div>
       <div class="two">${field('Šířka (m)','pW',r.w,'number','step="1" min="2"')}${field('Hloubka (m)','pD',r.d,'number','step="1" min="2"')}</div>
       ${field('Výška stropu (m)','pH',r.h,'number','step="0.5" min="3" max="20"')}
       <div class="muted">Dveře: ${D.doors.filter(d=>d.r===r.id&&d.k!=='open').length}. Táhni žluté rohy pro změnu velikosti, místnost pro posun.</div>
       <div class="btns" style="margin-top:10px"><button id="pDel">🗑️ Smazat</button></div>`;
     const set=(k,fn)=>{const e=$(k);if(e)e.onchange=()=>{const before=JSON.stringify(D);fn(e.value);if(collides(r)){D=JSON.parse(before);toast('Takhle by se překrývala s jinou místností');rebuild();return}undoS.push(before);redoS.length=0;fixDoors(r);changed()}};
-    set('pN',v=>r.n=v.trim()||r.n);set('pTh',v=>r.th=v);
+    set('pN',v=>r.n=v.trim()||r.n);set('pTh',v=>r.th=v);set('pWt',v=>{if(v)r.wt=v;else delete r.wt});
     set('pX',v=>r.x=snap(+v||0,hall?0.5:1));set('pZ',v=>r.z=snap(+v||0,hall?0.5:1));
     set('pW',v=>r.w=Math.max(MIN_R,snap(+v||MIN_R,hall?0.5:1)));set('pD',v=>r.d=Math.max(MIN_R,snap(+v||MIN_R,hall?0.5:1)));
     set('pH',v=>{r.h=clamp(+v||ROOM_H,3,20);for(const d of D.doors)if(d.r===r.id&&d.k==='open')d.h=r.h});
