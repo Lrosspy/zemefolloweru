@@ -181,6 +181,16 @@ body.playing .lvl-board:not([hidden]){display:block}
 .lvl-board li span{float:right;color:var(--sun);font-weight:800;margin-left:6px}
 .lvl-board li.is-me{color:var(--sun);font-weight:800}
 .lvl-board p{margin:8px 0 0;padding-top:6px;border-top:1px solid var(--panel-line);font-size:12px;color:var(--ink-dim)}.lvl-board p b{color:var(--sun)}
+.lvl-toggle{display:none}
+.lvl-board .lvl-x{display:none;position:absolute;top:4px;right:6px;border:0;background:none;color:var(--ink-dim);font-size:18px;line-height:1;padding:4px;cursor:pointer}
+@media (max-width:700px),(pointer:coarse) and (max-height:500px){
+  body.playing .lvl-board:not([hidden]){display:none}
+  body.playing.lvl-open .lvl-board:not([hidden]){display:block;width:min(200px,52vw);font-size:12px;padding:8px 10px}
+  .lvl-board .lvl-x{display:block}
+  body.playing .lvl-toggle.on{display:block;position:fixed;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 120px);z-index:5;padding:8px 12px;font:inherit;font-size:14px;font-weight:800;color:var(--sun);border-radius:999px;cursor:pointer}
+  body.playing.lvl-open .lvl-toggle.on{display:none}
+}
+
 .label.player.lv5{border-color:#7fd8ff}
 .label.player.lv20{background:#3a2a08;border-color:#ffc300;color:#ffe08a}
 .inv{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:rgba(6,5,16,.6);padding:16px;box-sizing:border-box}
@@ -673,7 +683,7 @@ body.playing:has(#joy:not([hidden])) .chat{bottom:calc(env(safe-area-inset-botto
   <button class="lvl" id="meLvl" type="button" hidden aria-label="Level a žebříček"><span class="lvl-top"><b id="meLvlN">Level 1</b><span id="meLvlXp">0/100 XP</span></span><span class="lvl-bar"><i id="meLvlFill"></i></span></button>
   <p class="me-rank" id="meRank" hidden></p>
 </aside>
-<aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p><small>Klikni pro celý žebříček</small></aside>
+<button class="lvl-toggle card" id="lvlToggle" type="button" aria-label="Zobrazit žebříček levelů">🏆</button><aside class="lvl-board card" id="lvlBoard" hidden aria-label="Žebříček levelů"><button class="lvl-x" id="lvlX" type="button" aria-label="Zavřít žebříček">✕</button><h3>🏆 TOP 5 levelů</h3><ol id="lvlBoardList"></ol><p id="lvlBoardMe"></p><small>Klikni pro celý žebříček</small></aside>
 <section class="inv" id="rankBox" hidden aria-labelledby="rankTitle">
   <div class="inv-card">
     <header><h2 id="rankTitle">🏆 Žebříček všech hráčů</h2><button type="button" id="rankClose">Zavřít</button></header>
@@ -3502,10 +3512,10 @@ function lvlRanking(){ // everyone on the planet sorted by XP (XP decides ties w
 function bossReady(){try{return bossSt.loaded}catch(_){return false}} // ranking includes boss XP: wait for boss data, else positions jump
 function lvlBoardRender(){
   const card=document.getElementById('meRank'),board=document.getElementById('lvlBoard');
-  if(!meId||!acct.user||!residents.length||!bossReady()||!xp.loaded){card.hidden=board.hidden=true;return}
+  if(!meId||!acct.user||!residents.length||!bossReady()||!xp.loaded){card.hidden=board.hidden=true;document.getElementById('lvlToggle').classList.remove('on');return}
   const rk=lvlRanking(),pos=rk.findIndex(p=>p[0].id===meId)+1;
   card.hidden=!pos;if(pos){card.replaceChildren('🌍 V žebříčku levelů jsi ');const b=document.createElement('b');b.textContent=pos+'. z '+rk.length;card.append(b)}
-  board.hidden=false;const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
+  board.hidden=false;{const t=document.getElementById('lvlToggle');t.classList.add('on');t.textContent=pos?'🏆 '+pos+'.':'🏆'}const ol=document.getElementById('lvlBoardList');ol.replaceChildren();
   for(const [r,v] of rk.slice(0,5)){const li=document.createElement('li');if(r.id===meId)li.className='is-me';li.textContent=r.name||('@'+r.id);const sp=document.createElement('span');sp.textContent='L'+lvlOfXp(v);li.append(sp);ol.append(li)}
   const me=document.getElementById('lvlBoardMe');me.replaceChildren();
   if(pos){me.append('Ty: ');const b=document.createElement('b');b.textContent=pos+'. místo';me.append(b,' · L'+lvlOfXp(rk[pos-1][1]))}else me.textContent='Zatím nejsi v žebříčku.';
@@ -3524,7 +3534,7 @@ async function rankOpen(){
   document.getElementById('rankClose').onclick=close;
   box.addEventListener('keydown',e=>{if(e.key==='Escape')close();e.stopPropagation()});
   box.addEventListener('click',e=>{if(e.target===box)close()});
-  document.getElementById('lvlBoard').onclick=rankOpen;document.getElementById('meRank').onclick=rankOpen;document.getElementById('lvlMore').onclick=rankOpen;}
+  document.getElementById('lvlBoard').onclick=rankOpen;document.getElementById('lvlToggle').onclick=()=>document.body.classList.add('lvl-open');document.getElementById('lvlX').onclick=e=>{e.stopPropagation();document.body.classList.remove('lvl-open')};document.getElementById('meRank').onclick=rankOpen;document.getElementById('lvlMore').onclick=rankOpen;}
 function lvlCard(gained){
   const btn=document.getElementById('meLvl');if(!btn)return;
   try{lvlBoardRender()}catch(_){}
