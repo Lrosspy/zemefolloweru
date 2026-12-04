@@ -790,7 +790,7 @@ const PR=.35,inFp=(x,z,fp,m=0)=>x>=fp.x0+m&&x<=fp.x1-m&&z>=fp.z0+m&&z<=fp.z1-m;
 const inRoomW=(x,z,f)=>D.rooms.some(r=>r.f===f&&x>=r.x+PR&&x<=r.x+r.w-PR&&z>=r.z+PR&&z<=r.z+r.d-PR);
 function inDoorW(x,z,f){for(const dr of D.doors){const p=doorPos(dr);if(!p||p.f!==f)continue;const hw=dr.w/2-PR;if(hw<=0)continue;
   if(p.ax==='x'?(Math.abs(x-p.m)<=hw&&Math.abs(z-p.c)<=PR+.6):(Math.abs(z-p.m)<=hw&&Math.abs(x-p.c)<=PR+.6))return true}return false}
-const holeW=(x,z,f)=>D.links.find(L=>((L.k!=='trap'&&L.f===f-1)||(L.k==='trap'&&L.f===f))&&inFp(x,z,linkFp(L)));
+const holeW=(x,z,f)=>D.links.find(L=>((L.k!=='trap'&&L.f===f-1)||(L.k==='trap'&&L.f===f))&&inFp(x,z,linkFp(L),.08));
 const stairsW=(x,z,f)=>D.links.find(L=>L.k==='stairs'&&(L.f===f||L.f===f-1)&&inFp(x,z,linkFp(L),.05));
 function stairT(L,x,z){const th=L.r*Math.PI/2;return clamp(((x-L.x)*Math.sin(th)+(z-L.z)*Math.cos(th))/LINK.stairs.l+.5,0,1)}
 function itemBlockW(x,z,f){for(const it of D.items){if(it.f!==f||it.y>1.5)continue;const P=DP.PROPS[it.t];if(!P||!P.hb)continue;if(Math.hypot(x-it.x,z-it.z)<Math.max(P.hb[0],P.hb[1])*it.s+.2)return true}return false}
