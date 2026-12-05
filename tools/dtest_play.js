@@ -50,3 +50,4 @@ function startTest(){
   applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='🧪 Test: '+(DM.name||'dungeon');
   if($('demo'))$('demo').hidden=true;if($('edBtn'))$('edBtn').hidden=true;if($('flyBtn'))$('flyBtn').hidden=false;hud();loadoutOpen();
 }
+window.DTDBG={st,enemies,LOCKS,mapItems,AREAS,hero,free,groundAt,spots,setFY:y=>{FY=y}}; // ladění testu z konzole
