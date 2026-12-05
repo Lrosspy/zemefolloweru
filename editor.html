@@ -101,9 +101,9 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
-<script src="dprops.js"></script>
-<script src="dtex.js"></script>
-<script src="monsters.js"></script>
+<script src="dprops.js?v=20261205b"></script>
+<script src="dtex.js?v=20261205b"></script>
+<script src="monsters.js?v=20261205b"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -146,8 +146,9 @@ const DP=DProps(THREE);
 const DT=DTex(THREE); // textury stěn (dtex.js, sdílené se hrou)
 const THEME_WT={krypta:'cihly',pirati:'prkna',jeskyne:'skala',voda:'skala',poklad:'piskovec',chodba:'cihly'};
 const THEME_FT={krypta:'dlazba',pirati:'prkna_p',jeskyne:'hlina',voda:'pisek',poklad:'mramor',chodba:'desky'};
-const ftOf=r=>(r.ft&&DT.FLIST[r.ft]?r.ft:'')||(D&&D.ft&&DT.FLIST[D.ft]?D.ft:'')||THEME_FT[r.th]||'dlazba'; // podlaha: místnost → dungeon → motiv
-const ftOpts=(cur,first)=>`<option value="" ${cur?'':'selected'}>${first}</option>`+Object.entries(DT.FLIST).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.n}</option>`).join('');
+const FL_=DT.FLIST||{};
+const ftOf=r=>(r.ft&&FL_[r.ft]?r.ft:'')||(D&&D.ft&&FL_[D.ft]?D.ft:'')||THEME_FT[r.th]||'dlazba'; // podlaha: místnost → dungeon → motiv
+const ftOpts=(cur,first)=>`<option value="" ${cur?'':'selected'}>${first}</option>`+Object.entries(FL_).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.n}</option>`).join('');
 const wtOf=r=>(r.wt&&DT.LIST[r.wt]?r.wt:'')||(D&&D.wt&&DT.LIST[D.wt]?D.wt:'')||THEME_WT[r.th]||'cihly'; // místnost → dungeon → motiv
 const wtOpts=(cur,first)=>`<option value="" ${cur?'':'selected'}>${first}</option>`+Object.entries(DT.LIST).map(([k,v])=>`<option value="${k}" ${cur===k?'selected':''}>${v.n}</option>`).join('');
 let LIB={sablony:{},modely:{}};const MODELS={},MODEL_LOAD={};
@@ -471,7 +472,7 @@ function rebuild(){
     if(r.f>curFloor&&!allV)continue;buildF=r.f;const dim=dimNow();
     const th=THEMES[r.th]||THEMES.krypta,y0=r.f*FLOOR_H,isSel=sel&&sel.t==='room'&&sel.id===r.id,isHall1=hallFirst===r.id;
     const fl=floorMesh(r,isSel||isHall1?0xb08a1e:th.floor,y0,{t:'room',id:r.id});world.add(fl);
-    if(!isSel&&!isHall1&&!dim){fl.material=DT.fmat(ftOf(r));DT.worldUV(fl.geometry,fl.position.x,fl.position.y,fl.position.z)}
+    if(!isSel&&!isHall1&&!dim&&DT.fmat){fl.material=DT.fmat(ftOf(r));DT.worldUV(fl.geometry,fl.position.x,fl.position.y,fl.position.z)}
     const H=wallMode==='low'||dim?Math.min(LOW_H,r.h):r.h;
     for(const s of ['n','s','w','e']){
       const L=wallLine(r,s),gaps=gapsFor(r,s);let cur=L.a;const segs=[];

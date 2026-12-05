@@ -18,7 +18,7 @@ def cut(start,end,new):
 R('<title>Hrobka vládce pirátů</title>','<title>Test dungeonu</title>\n<meta name="robots" content="noindex">')
 # engine do <script type="text/plain"> – spustí ho až načítač, když má data dungeonu
 i=L.index('<script>\n',L.index('<script src="sekery.js"></script>'))
-L=L[:i]+'<script src="dtex.js"></script>\n<script src="dprops.js"></script>\n<script type="text/plain" id="engine">\n'+L[i+len('<script>\n'):]
+L=L[:i]+'<script src="dtex.js?v=20261205b"></script>\n<script src="dprops.js?v=20261205b"></script>\n<script type="text/plain" id="engine">\n'+L[i+len('<script>\n'):]
 i=L.index('</script>',L.index('id="engine"'))
 L=L[:i]+'</script>\n<script>\n'+open('tools/dtest_loader.js',encoding='utf-8').read()+'\n'+L[i:]
 R('<header class="hud"><b>Hrobka vládce pirátů</b>','<header class="hud"><b id="dtName">🧪 Test dungeonu</b>')
