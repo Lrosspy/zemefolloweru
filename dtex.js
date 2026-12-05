@@ -77,6 +77,7 @@ function DTex(THREE){
     const t=new THREE.CanvasTexture(canvas(k));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return tc[key]=t;
   }
   function mat(k){
+    if(SH.has(k))return fmat(k);
     if(!DRAW[k])k='cihly';if(mc[k])return mc[k];const t=tex(k);
     return mc[k]=new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:k==='prkna'?.03:.05,roughness:k==='cedic'?.8:.95,color:LIST[k].tint});
   }
@@ -134,11 +135,57 @@ function DTex(THREE){
       for(let i=0;i<60;i++){const cx=R()*w,cy=R()*h,r=12+R()*18,l=7+R()*8;wrap(x,w,h,()=>{x.fillStyle=`hsl(15,12%,${l}%)`;x.beginPath();for(let k=0;k<7;k++){const a=k/7*Math.PI*2,rr=r*(.75+R()*.35);k?x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr):x.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fill()})}
       speck(x,w,h,R,400,['#ffd060','#2a1a14'],.35)}
   };
+
+  // ---------- 10 materiálů pro stěny i podlahy (5. 12. 2026, podle předlohy od uživatele) ----------
+  const SH_LIST={dub:'Dubová prkna',beton:'Leštěný beton',terakota:'Terakotové dlaždice',vinyl:'Šedá prkna (vinyl)',carrara:'Carrarský mramor',
+    mozaika:'Skleněná mozaika',terazzo:'Terazzo',koberec:'Bouclé koberec',korek:'Korek',bridlice:'Břidlice'};
+  const SH=new Set(Object.keys(SH_LIST));
+  Object.assign(FDRAW,{
+    dub(x,w,h,R){x.fillStyle='#2a1a0c';x.fillRect(0,0,w,h);
+      for(let row=0;row<4;row++){let px=-R()*120;const y0=row*64;while(px<w){const len=110+R()*150,l=36+R()*10,sx=px;
+        wrap(x,w,h,()=>{x.fillStyle=`hsl(${30+R()*6},${42+R()*10}%,${l}%)`;x.fillRect(sx+1,y0+1,len-2,62);x.strokeStyle='rgba(70,40,15,.28)';x.lineWidth=1;
+          for(let k=0;k<9;k++){const yy=y0+4+R()*56;x.beginPath();x.moveTo(sx,yy);x.bezierCurveTo(sx+len*.3,yy+R()*6-3,sx+len*.7,yy+R()*6-3,sx+len,yy+R()*4-2);x.stroke()}
+          if(R()<.6){const kx=sx+20+R()*(len-40),ky=y0+12+R()*40;x.fillStyle='rgba(60,32,12,.75)';x.beginPath();x.ellipse(kx,ky,5,3.5,0,0,7);x.fill();x.strokeStyle='rgba(60,32,12,.35)';for(const r of[8,12]){x.beginPath();x.ellipse(kx,ky,r,r*.55,0,0,7);x.stroke()}}});px+=len}}},
+    beton(x,w,h,R){x.fillStyle='#8c8b88';x.fillRect(0,0,w,h);
+      for(let i=0;i<60;i++){const cx=R()*w,cy=R()*h,r=15+R()*45;wrap(x,w,h,()=>{const g=x.createRadialGradient(cx,cy,0,cx,cy,r);const v=R()<.5?255:40;g.addColorStop(0,`rgba(${v},${v},${v},${.04+R()*.05})`);g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(cx-r,cy-r,r*2,r*2)})}
+      speck(x,w,h,R,900,['#4a4a48','#b5b4b0'],.35)},
+    terakota(x,w,h,R){x.fillStyle='#b9aea2';x.fillRect(0,0,w,h);
+      for(let i=0;i<4;i++)for(let j=0;j<4;j++){const tx=i*64+4,ty=j*64+4,hu=12+R()*10,sa=40+R()*15,l=46+R()*12;
+        x.fillStyle=`hsl(${hu},${sa}%,${l}%)`;x.beginPath();x.roundRect?x.roundRect(tx,ty,56,56,6):x.rect(tx,ty,56,56);x.fill();
+        for(let k=0;k<14;k++){x.fillStyle=`hsla(${hu+R()*10-5},${sa}%,${l+R()*14-7}%,.35)`;x.beginPath();x.arc(tx+4+R()*48,ty+4+R()*48,3+R()*9,0,7);x.fill()}
+        x.fillStyle='rgba(255,255,255,.08)';x.fillRect(tx+3,ty+3,50,4)}},
+    vinyl(x,w,h,R){for(let i=0;i<4;i++){const l=44+R()*12;x.fillStyle=`hsl(30,4%,${l}%)`;x.fillRect(i*64,0,64,h);
+        x.strokeStyle='rgba(40,40,40,.22)';x.lineWidth=1;for(let k=0;k<22;k++){const sx=i*64+2+R()*60;x.beginPath();x.moveTo(sx,0);x.bezierCurveTo(sx+R()*4-2,h*.3,sx+R()*4-2,h*.7,sx,h);x.stroke()}
+        x.strokeStyle='rgba(255,255,255,.1)';for(let k=0;k<8;k++){const sx=i*64+R()*64;x.beginPath();x.moveTo(sx,0);x.lineTo(sx,h);x.stroke()}
+        x.fillStyle='rgba(20,20,20,.55)';x.fillRect(i*64,0,1.5,h);const cut=R()*h;x.fillRect(i*64,cut,64,1.5)}},
+    carrara(x,w,h,R){x.fillStyle='#ebe9e4';x.fillRect(0,0,w,h);
+      for(let i=0;i<25;i++){const cx=R()*w,cy=R()*h,r=20+R()*40;wrap(x,w,h,()=>{x.fillStyle=`rgba(200,198,195,${.08+R()*.08})`;x.beginPath();x.arc(cx,cy,r,0,7);x.fill()})}
+      for(let k=0;k<9;k++){let px=R()*w,py=R()*h;const a=R()*Math.PI*2,lw=.6+R()*1.6;x.strokeStyle=`rgba(${120+R()*40|0},${120+R()*40|0},${125+R()*40|0},${.35+R()*.3})`;x.lineWidth=lw;
+        wrap(x,w,h,()=>{x.beginPath();x.moveTo(px,py);let qx=px,qy=py;for(let j=0;j<7;j++){qx+=Math.cos(a+R()-.5)*22;qy+=Math.sin(a+R()-.5)*22;x.lineTo(qx,qy);if(R()<.3){x.moveTo(qx,qy);x.lineTo(qx+R()*20-10,qy+R()*20-10);x.moveTo(qx,qy)}}x.stroke()})}},
+    mozaika(x,w,h,R){x.fillStyle='#d6dde2';x.fillRect(0,0,w,h);
+      for(let i=0;i<16;i++)for(let j=0;j<16;j++){const tx=i*16+1,ty=j*16+1,l=62+R()*28,hu=200+R()*20;const g=x.createLinearGradient(tx,ty,tx+14,ty+14);
+        g.addColorStop(0,`hsl(${hu},${20+R()*25}%,${l}%)`);g.addColorStop(.5,`hsl(${hu},${10+R()*20}%,${Math.min(96,l+15)}%)`);g.addColorStop(1,`hsl(${hu},${25+R()*20}%,${l-12}%)`);
+        x.fillStyle=g;x.fillRect(tx,ty,14,14);if(R()<.5){x.fillStyle='rgba(255,255,255,.55)';x.fillRect(tx+2,ty+2,5,2)}}},
+    terazzo(x,w,h,R){x.fillStyle='#2c2c2f';x.fillRect(0,0,w,h);const cols=['#e8e4dc','#c9c4bb','#9a9792','#6b6a68','#b5452e','#d9803a','#5a8a8a','#f2efe8'];
+      for(let i=0;i<520;i++){const cx=R()*w,cy=R()*h,r=1.5+R()*5,c=cols[(R()*cols.length)|0];wrap(x,w,h,()=>{x.fillStyle=c;x.beginPath();const n=5+((R()*3)|0);for(let k=0;k<n;k++){const a=k/n*Math.PI*2,rr=r*(.6+R()*.5);k?x.lineTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr):x.moveTo(cx+Math.cos(a)*rr,cy+Math.sin(a)*rr)}x.closePath();x.fill()})}},
+    koberec(x,w,h,R){x.fillStyle='#a8977a';x.fillRect(0,0,w,h);x.lineWidth=1.6;
+      for(let j=0;j<64;j++)for(let i=0;i<64;i++){const cx=i*4+(j%2)*2,cy=j*4,l=55+R()*18;x.strokeStyle=`hsl(36,${18+R()*10}%,${l}%)`;x.beginPath();x.arc(cx,cy,1.8,Math.PI,0);x.stroke()}
+      speck(x,w,h,R,600,['#6a5a44','#e6dccb'],.3)},
+    korek(x,w,h,R){x.fillStyle='#b98450';x.fillRect(0,0,w,h);
+      for(let i=0;i<2600;i++){const cx=R()*w,cy=R()*h,r=.6+R()*2.4;x.fillStyle=`hsl(${26+R()*10},${45+R()*20}%,${30+R()*35}%)`;x.beginPath();x.ellipse(cx,cy,r,r*(.5+R()*.5),R()*3,0,7);x.fill()}},
+    bridlice(x,w,h,R){x.fillStyle='#16181a';x.fillRect(0,0,w,h);
+      for(let i=0;i<2;i++)for(let j=0;j<2;j++){const tx=i*128+2,ty=j*128+2,l=20+R()*7;x.fillStyle=`hsl(210,6%,${l}%)`;x.fillRect(tx,ty,124,124);
+        for(let k=0;k<26;k++){const yy=ty+R()*124,xx=tx+R()*60;x.fillStyle=`rgba(${R()<.5?'255,255,255':'0,0,0'},${.05+R()*.08})`;x.beginPath();x.moveTo(xx,yy);x.lineTo(xx+30+R()*60,yy+R()*10-5);x.lineTo(xx+20+R()*60,yy+6+R()*10);x.lineTo(xx-5,yy+4);x.closePath();x.fill()}
+        x.strokeStyle='rgba(255,255,255,.08)';x.lineWidth=1;for(let k=0;k<6;k++){const yy=ty+R()*124;x.beginPath();x.moveTo(tx,yy);x.lineTo(tx+124,yy+R()*16-8);x.stroke()}}}
+  });
+  for(const k of SH){FLIST[k]={n:SH_LIST[k]};LIST[k]={n:SH_LIST[k],tint:0xffffff};DRAW[k]=FDRAW[k]}
+  const SH_ROUGH={carrara:.3,mozaika:.12,beton:.55,vinyl:.7,terazzo:.45};
   const fcc={},fmc={};
   function fcanvas(k){if(!FDRAW[k])k='dlazba';if(fcc[k])return fcc[k];const c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d');x.scale(2,2);
     let seed=7;for(const ch of k)seed=seed*31+ch.charCodeAt(0)|0;FDRAW[k](x,256,256,rng(seed));return fcc[k]=c}
   function fmat(k){if(!FDRAW[k])k='dlazba';if(fmc[k])return fmc[k];const t=new THREE.CanvasTexture(fcanvas(k));t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=4;
     const o={map:t,bumpMap:t,bumpScale:k==='mramor'||k==='led'?.01:.05,roughness:k==='led'?.25:k==='mramor'?.4:.92};
+    if(SH_ROUGH[k]!==undefined)o.roughness=SH_ROUGH[k];if(k==='mozaika'){o.metalness=.25;o.bumpScale=.02}if(k==='koberec')o.bumpScale=.08;
     if(k==='led')o.metalness=.1;if(k==='lava'){o.emissive=new THREE.Color(0xff7a20);o.emissiveMap=t;o.emissiveIntensity=.9}
     return fmc[k]=new THREE.MeshStandardMaterial(o)}
   return {LIST,canvas,tex,mat,worldUV,FLIST,fcanvas,fmat};
