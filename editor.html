@@ -191,6 +191,7 @@ function blank(name){return {xwalls:[],v:1,name,theme:'krypta',nid:1,rooms:[],do
 function norm(d){ // RTDB vrací prázdná pole jako chybějící a pole někdy jako objekty
   const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
   d=d||{};const o={v:1,name:d.name||curId,theme:d.theme||'krypta',wt:d.wt||'',ft:d.ft||'',nid:+d.nid||1,rooms:arr(d.rooms),doors:arr(d.doors),items:arr(d.items),links:arr(d.links),xwalls:arr(d.xwalls),hs:+d.hs||0};
+  for(const w of o.xwalls){w.doors=arr(w.doors);for(const d of w.doors){d.o=+d.o||0;d.w=+d.w||DOOR_W;d.h=+d.h||DOOR_H;d.lock=!!d.lock}}
   for(const l of o.links){l.x=+l.x||0;l.z=+l.z||0;l.r=(+l.r||0)&3;l.f=+l.f||0;l.w=+l.w||LINK[l.k].w}
   for(const it of o.items){it.x=+it.x||0;it.y=+it.y||0;it.z=+it.z||0;it.r=+it.r||0;it.s=+it.s||1;it.f=+it.f||0}
   for(const r of o.rooms){r.f=+r.f||0;r.k=r.k||'room';r.th=r.th||o.theme;r.h=+r.h||ROOM_H}
@@ -531,9 +532,9 @@ function rebuild(){
   }
   for(const w of D.xwalls){
     if(w.f>curFloor&&!allV)continue;buildF=w.f;const dim=dimNow(),isS=sel&&sel.t==='xwall'&&sel.id===w.id;
-    const m=xwMesh(w,isS?0xd9a92a:(THEMES.krypta.wall),wallMode==='low'||dim);
-    if(!isS&&!dim){m.material=DT.mat(w.wt||(D.wt&&DT.LIST[D.wt]?D.wt:'cihly'));DT.worldUV(m.geometry,m.position.x,m.position.y,m.position.z)}
-    m.userData={t:'xwall',id:w.id};if(w.f===curFloor)pickables.push(m);world.add(m);
+    for(const m of xwMeshes(w,isS?0xd9a92a:(THEMES.krypta.wall),wallMode==='low'||dim)){
+      if(!isS&&!dim&&!m.userData.frame){m.material=DT.mat(w.wt||(D.wt&&DT.LIST[D.wt]?D.wt:'cihly'));DT.worldUV(m.geometry,m.position.x,m.position.y,m.position.z)}
+      m.userData.t='xwall';m.userData.id=w.id;if(w.f===curFloor)pickables.push(m);world.add(m)}
   }
   for(const L of D.links){
     if(!allV&&L.f!==curFloor&&L.f!==curFloor-1)continue;
@@ -551,8 +552,19 @@ const XW_T=.4;
 const xwLen=w=>Math.hypot(w.x1-w.x0,w.z1-w.z0);
 function xwH(w){if(+w.h>0)return +w.h;const mx=(w.x0+w.x1)/2,mz=(w.z0+w.z1)/2,r=D&&D.rooms.find(q=>q.f===w.f&&mx>=q.x&&mx<=q.x+q.w&&mz>=q.z&&mz<=q.z+q.d);return r?r.h:ROOM_H}
 function segDist(px,pz,w){const dx=w.x1-w.x0,dz=w.z1-w.z0,l2=dx*dx+dz*dz||1e-9,t=Math.max(0,Math.min(1,((px-w.x0)*dx+(pz-w.z0)*dz)/l2));return Math.hypot(px-(w.x0+t*dx),pz-(w.z0+t*dz))}
-function xwMesh(w,color,low){const len=Math.max(xwLen(w),.05),H=low?Math.min(LOW_H,xwH(w)):xwH(w),t=+w.t||XW_T,geo=new THREE.BoxGeometry(len,H,t),ang=Math.atan2(w.z1-w.z0,w.x1-w.x0);
-  geo.rotateY(-ang);const cx=(w.x0+w.x1)/2,cz=(w.z0+w.z1)/2,cy=w.f*FLOOR_H+H/2;const m=new THREE.Mesh(geo,matFor(color));m.position.set(cx,cy,cz);return m}
+function xwProj(px,pz,w){const dx=w.x1-w.x0,dz=w.z1-w.z0,L=Math.hypot(dx,dz)||1e-9,t=Math.max(0,Math.min(L,((px-w.x0)*dx+(pz-w.z0)*dz)/L));return {d:Math.hypot(px-(w.x0+dx*t/L),pz-(w.z0+dz*t/L)),s:t,L}}
+function xwGaps(w){const L=xwLen(w);return (w.doors||[]).map(d=>({a:Math.max(0,d.o-d.w/2),b:Math.min(L,d.o+d.w/2),h:d.h,d})).sort((a,b)=>a.a-b.a)}
+function xwDoorFits(w,o,dw,skip){const L=xwLen(w);if(o-dw/2<.05||o+dw/2>L-.05)return false;return !(w.doors||[]).some(d=>d!==skip&&Math.abs(d.o-o)<(d.w+dw)/2+.2)}
+function xwBlocked(x,z,w,R_){const p=xwProj(x,z,w);if(p.d>=(+w.t||XW_T)/2+R_)return false;return !(w.doors||[]).some(d=>Math.abs(p.s-d.o)<d.w/2-R_)} // ve dveřích se projde
+function xwMeshes(w,color,low){ // stěna rozdělená otvory dveří (+ překlad nad dveřmi)
+  const L=Math.max(xwLen(w),.05),H=low?Math.min(LOW_H,xwH(w)):xwH(w),t=+w.t||XW_T,ang=Math.atan2(w.z1-w.z0,w.x1-w.x0),ux=Math.cos(ang),uz=Math.sin(ang),out=[],segs=[];let cur=0;
+  for(const g of xwGaps(w)){if(g.a>cur+1e-6)segs.push([cur,g.a,0,H]);if(!low&&g.h<H-1e-6)segs.push([g.a,g.b,g.h,H]);cur=Math.max(cur,g.b)}if(L>cur+1e-6)segs.push([cur,L,0,H]);
+  for(const [a,b,h0,h1] of segs){const geo=new THREE.BoxGeometry(b-a,h1-h0,t);geo.rotateY(-ang);const m=new THREE.Mesh(geo,matFor(color));const c=(a+b)/2;m.position.set(w.x0+ux*c,w.f*FLOOR_H+h0+(h1-h0)/2,w.z0+uz*c);out.push(m)}
+  for(const g of xwGaps(w)){const c=(g.a+g.b)/2,col=g.d.lock?0xb33a3a:0x7a5230,Hd=low?Math.min(LOW_H,g.h):g.h;
+    for(const e of[g.a+.12,g.b-.12]){const geo=new THREE.BoxGeometry(.24,Hd,t+.2);geo.rotateY(-ang);const m=new THREE.Mesh(geo,matFor(col));m.position.set(w.x0+ux*e,w.f*FLOOR_H+Hd/2,w.z0+uz*e);m.userData.frame=1;out.push(m)}
+    if(g.d.lock){const k=new THREE.Mesh(new THREE.BoxGeometry(.5,.5,.5),matFor(0xff5a5a));k.position.set(w.x0+ux*c,w.f*FLOOR_H+Hd+.6,w.z0+uz*c);k.userData.frame=1;out.push(k)}}
+  return out;
+}
 const hashId=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return h};
 const itemName=t=>t==='start'?'Start hráče':t.startsWith('m:')?((MON[t.slice(2)]||{}).name||'Příšera'):t.startsWith('tpl:')?((LIB.sablony[t.slice(4)]||{}).n||'Šablona'):t.startsWith('glb:')?((LIB.modely[t.slice(4)]||{}).n||'Model'):((DP.PROPS[t]||{}).name||t);
 /* ---------- příšery z monsters.js: pokládání, náhled, statistiky (přepis u každé položené příšery v it.st) ---------- */
@@ -797,11 +809,23 @@ function renderProps(){
       <div class="two">${field('Výška (0 = do stropu)','pH',+w.h||0,'number','step="0.5" min="0" max="20"')}${field('Tloušťka (m)','pT',+w.t||XW_T,'number','step="0.1" min="0.1" max="3"')}</div>
       <div class="row"><label>Textura</label><select id="pWt">${wtOpts(w.wt||'','Jako celý dungeon')}</select></div>
       <div class="muted" style="margin-bottom:8px">Tažením stěnu posuneš. Nízká výška (1 m) = zídka, přes kterou je vidět.</div>
+      <h3 style="margin-top:12px">🚪 Dveře ve stěně (${(w.doors||[]).length})</h3>
+      ${(w.doors||[]).map((d,i)=>`<div style="border:1px solid var(--line);border-radius:8px;padding:8px;margin-bottom:6px">
+        <div class="two">${field('Od začátku (m)','dO'+i,d.o,'number','step="0.5"')}${field('Šířka (m)','dW'+i,d.w,'number','step="0.2" min="1" max="8"')}</div>
+        <div class="two">${field('Výška (m)','dH'+i,d.h,'number','step="0.2" min="2" max="12"')}<div class="row"><label>&nbsp;</label><label><input type="checkbox" id="dL${i}" ${d.lock?'checked':''}> Zamčené</label></div></div>
+        <button id="dX${i}">🗑️ Smazat tyhle dveře</button></div>`).join('')}
+      <button id="xDoor" style="width:100%;margin-bottom:8px">🚪 Přidat dveře doprostřed</button>
       <div class="btns"><button id="xDup">⧉ Kopie vedle</button><button id="pDel">🗑️ Smazat</button></div>`;
     const set=(k,fn)=>{$(k).onchange=()=>{pushUndo();fn($(k).value);changed()}};
     set('pX0',v=>w.x0=r2(+v||0));set('pZ0',v=>w.z0=r2(+v||0));set('pX1',v=>w.x1=r2(+v||0));set('pZ1',v=>w.z1=r2(+v||0));
     set('pH',v=>w.h=clamp(+v||0,0,20));set('pT',v=>w.t=clamp(+v||XW_T,.1,3));set('pWt',v=>{if(v)w.wt=v;else delete w.wt});
-    $('xDup').onclick=()=>{pushUndo();const n={...w,id:nid('w'),x0:w.x0+1,z0:w.z0+1,x1:w.x1+1,z1:w.z1+1};D.xwalls.push(n);sel={t:'xwall',id:n.id};changed()};
+    (w.doors||[]).forEach((d,i)=>{
+      const upd=fn=>()=>{const before=JSON.stringify(D);fn();if(!xwDoorFits(w,d.o,d.w,d)){D=JSON.parse(before);toast('Takhle se dveře do stěny nevejdou');rebuild();return}undoS.push(before);redoS.length=0;changed()};
+      $('dO'+i).onchange=upd(()=>d.o=snap(+$('dO'+i).value||0,.5));$('dW'+i).onchange=upd(()=>d.w=clamp(+$('dW'+i).value||DOOR_W,1,8));
+      $('dH'+i).onchange=upd(()=>d.h=clamp(+$('dH'+i).value||DOOR_H,2,Math.max(2,xwH(w))));$('dL'+i).onchange=()=>{pushUndo();d.lock=$('dL'+i).checked;changed()};
+      $('dX'+i).onclick=()=>{pushUndo();w.doors.splice(i,1);changed()}});
+    $('xDoor').onclick=()=>{const L=xwLen(w),dw=Math.min(DOOR_W,L-.2),o=snap(L/2,.5);if(dw<1||!xwDoorFits(w,o,dw)){toast('Doprostřed se dveře nevejdou – zkus nástroj 🚪 Dveře a klikni jinam na stěnu');return}pushUndo();(w.doors=w.doors||[]).push({o,w:dw,h:Math.min(DOOR_H,xwH(w)),lock:false});changed()};
+    $('xDup').onclick=()=>{pushUndo();const n={...JSON.parse(JSON.stringify(w)),id:nid('w'),x0:w.x0+1,z0:w.z0+1,x1:w.x1+1,z1:w.z1+1};D.xwalls.push(n);sel={t:'xwall',id:n.id};changed()};
     $('pDel').onclick=delSel;return;
   }
   if(sel.t==='link'){
@@ -856,7 +880,7 @@ const stairsW=(x,z,f)=>D.links.find(L=>L.k==='stairs'&&(L.f===f||L.f===f-1)&&inF
 function stairT(L,x,z){const th=L.r*Math.PI/2;return clamp(((x-L.x)*Math.sin(th)+(z-L.z)*Math.cos(th))/LINK.stairs.l+.5,0,1)}
 function itemBlockW(x,z,f){for(const it of D.items){if(it.f!==f||it.y>1.5)continue;const P=DP.PROPS[it.t];if(!P||!P.hb)continue;if(Math.hypot(x-it.x,z-it.z)<Math.max(P.hb[0],P.hb[1])*it.s+.2)return true}return false}
 function canStand(x,z){
-  if(D.xwalls.some(w=>w.f===play.f&&segDist(x,z,w)<(+w.t||XW_T)/2+PR&&xwH(w)>.6))return false;
+  if(D.xwalls.some(w=>w.f===play.f&&xwH(w)>.6&&xwBlocked(x,z,w,PR)))return false;
   const S=stairsW(x,z,play.f);
   if(S){if(play.onS===S.id)return true;const t=stairT(S,x,z);return play.f===S.f?t<.2:t>.8}
   const H=holeW(x,z,play.f);if(H&&H.k!=='trap')return false;
@@ -968,8 +992,11 @@ function onDown(e){
   if(tool==='place'){if(!g||!placeT)return;const st=e.shiftKey?.1:.5;placeAt(r2(snap(g.x,st)),r2(snap(g.z,st)));return}
   if(tool==='room'){if(!g)return;drag={k:'new',x0:snap(g.x,1),z0:snap(g.z,1),x1:snap(g.x,1),z1:snap(g.z,1)};return}
   if(tool==='door'){
-    const h=pick(['door','wall']);if(!h)return;
+    const h=pick(['door','xwall','wall']);if(!h)return;
     if(h.object.userData.t==='door'){sel={t:'door',id:h.object.userData.id};rebuild();return}
+    if(h.object.userData.t==='xwall'){const w=D.xwalls.find(q=>q.id===h.object.userData.id);if(!w)return;const o=snap(xwProj(h.point.x,h.point.z,w).s,.5),dw=Math.min(DOOR_W,xwLen(w)-.2);
+      if(dw<1||!xwDoorFits(w,o,dw)){toast('Sem se dveře nevejdou (stěna je krátká nebo tu už dveře jsou)');return}
+      pushUndo();(w.doors=w.doors||[]).push({o,w:dw,h:Math.min(DOOR_H,xwH(w)),lock:false});sel={t:'xwall',id:w.id};changed();toast('🚪 Dveře přidány – nastavíš je vpravo');return}
     const dp=doorFromHit(h);if(!dp){toast('Sem se dveře nevejdou');return}
     pushUndo();const id=nid('d');D.doors.push({id,r:dp.r.id,s:dp.s,o:dp.o,w:DOOR_W,h:Math.min(DOOR_H,dp.r.h),k:'door',lock:false});sel={t:'door',id};changed();return;
   }

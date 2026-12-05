@@ -14,4 +14,5 @@ const stairsBlock=(x,z)=>DM.links.some(L=>{if(L.k!=='stairs'||!inBox(x,z,lfp(L))
 const XW=DM.xwalls||[];
 const xwHD=w=>{if(+w.h>0)return +w.h;const mx=(w.x0+w.x1)/2,mz=(w.z0+w.z1)/2,r=DM.rooms.find(q=>q.f===(w.f||0)&&mx>=q.x&&mx<=q.x+q.w&&mz>=q.z&&mz<=q.z+q.d);return r?r.h:5};
 const segD=(px,pz,w)=>{const dx=w.x1-w.x0,dz=w.z1-w.z0,l2=dx*dx+dz*dz||1e-9,t=Math.max(0,Math.min(1,((px-w.x0)*dx+(pz-w.z0)*dz)/l2));return Math.hypot(px-(w.x0+t*dx),pz-(w.z0+t*dz))};
-const xwBlock=(x,z)=>{const f=flOf(FY);return XW.some(w=>(w.f||0)===f&&xwHD(w)>.6&&segD(x,z,w)<(+w.t||.4)/2+.35)}; // samostatné stěny z editoru
+const xwP=(px,pz,w)=>{const dx=w.x1-w.x0,dz=w.z1-w.z0,L=Math.hypot(dx,dz)||1e-9,t=Math.max(0,Math.min(L,((px-w.x0)*dx+(pz-w.z0)*dz)/L));return {d:Math.hypot(px-(w.x0+dx*t/L),pz-(w.z0+dz*t/L)),s:t}};
+const xwBlock=(x,z)=>{const f=flOf(FY);return XW.some(w=>{if((w.f||0)!==f||xwHD(w)<=.6)return false;const p=xwP(x,z,w);if(p.d>=(+w.t||.4)/2+.35)return false;return !(w.doors||[]).some(d=>Math.abs(p.s-d.o)<d.w/2-.35)})}; // samostatné stěny z editoru (dveřmi se projde, zamčené hlídá LOCKS)

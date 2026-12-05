@@ -74,6 +74,17 @@ for(const L of DM.links){const g=new THREE.Group();g.position.set(L.x,L.f*FH,L.z
   if(L.k==='stairs'){const w=+L.w||2.5,l=LDEF.stairs.l,n=20,ri=FH/n,ru=l/n;for(let i=0;i<n;i++)box(w,(i+1)*ri,ru,stone(.5,.5),0,(i+1)*ri/2,-l/2+ru*(i+.5),g)}
   else if(L.k==='ladder'){const H=FH+1;for(const sd of[-1,1])box(.08,H,.08,woodM,sd*.42,H/2,0,g);for(let y=.35;y<H;y+=.35)box(.84,.05,.06,woodM,0,y,0,g)}
   else{const w=+L.w||2,t=.15;box(w+2*t,.12,t,woodM,0,.06,-w/2-t/2,g);box(w+2*t,.12,t,woodM,0,.06,w/2+t/2,g);box(t,.12,w,woodM,-w/2-t/2,.06,0,g);box(t,.12,w,woodM,w/2+t/2,.06,0,g)}}
-// samostatné stěny z editoru (xwalls)
-for(const w of XW){const len=Math.max(Math.hypot(w.x1-w.x0,w.z1-w.z0),.05),H=xwHD(w),t=+w.t||.4,ang=Math.atan2(w.z1-w.z0,w.x1-w.x0),geo=new THREE.BoxGeometry(len,H,t);geo.rotateY(-ang);
-  const cx=(w.x0+w.x1)/2,cz=(w.z0+w.z1)/2,cy=(w.f||0)*FH+H/2;DTX.worldUV(geo,cx,cy,cz,4);const m=new THREE.Mesh(geo,DTX.mat(w.wt||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'cihly')));m.position.set(cx,cy,cz);scene.add(m)}
+// samostatné stěny z editoru (xwalls) – s otvory pro dveře, kamenným rámem a zamčenými křídly (zamčené jen u stěn v ose x/z)
+for(const w of XW){const L=Math.max(Math.hypot(w.x1-w.x0,w.z1-w.z0),.05),H=xwHD(w),t=+w.t||.4,ang=Math.atan2(w.z1-w.z0,w.x1-w.x0),ux=Math.cos(ang),uz=Math.sin(ang),y0=(w.f||0)*FH;
+  const mat=DTX.mat(w.wt||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'cihly')),gaps=(w.doors||[]).map(d=>({a:Math.max(0,d.o-d.w/2),b:Math.min(L,d.o+d.w/2),h:Math.min(d.h,H),d})).sort((a,b)=>a.a-b.a),segs=[];let cur=0;
+  for(const g of gaps){if(g.a>cur+1e-6)segs.push([cur,g.a,0,H]);if(g.h<H-1e-6)segs.push([g.a,g.b,g.h,H]);cur=Math.max(cur,g.b)}if(L>cur+1e-6)segs.push([cur,L,0,H]);
+  const piece=(a,b,h0,h1,m,th)=>{const geo=new THREE.BoxGeometry(b-a,h1-h0,th);geo.rotateY(-ang);const c=(a+b)/2,cx=w.x0+ux*c,cy=y0+h0+(h1-h0)/2,cz=w.z0+uz*c;if(m===mat)DTX.worldUV(geo,cx,cy,cz,4);const ms=new THREE.Mesh(geo,m);ms.position.set(cx,cy,cz);scene.add(ms)};
+  for(const [a,b,h0,h1] of segs)piece(a,b,h0,h1,mat,t);
+  for(const g of gaps){const fr=stone(.5,1);piece(g.a-.22,g.a+.02,0,g.h+.3,fr,t+.3);piece(g.b-.02,g.b+.22,0,g.h+.3,fr,t+.3);if(g.h<H-.3)piece(g.a-.22,g.b+.22,g.h,g.h+.4,fr,t+.32);
+    if(!g.d.lock)continue;const axX=Math.abs(uz)<1e-6,axZ=Math.abs(ux)<1e-6;if(!axX&&!axZ)continue; // šikmé zamčené dveře zatím jen otevřené
+    const c=(g.a+g.b)/2,mx=w.x0+ux*c,mz=w.z0+uz*c,ax=axX?'x':'z',m=axX?mx:mz,cc=axX?w.z0:w.x0,dw=g.b-g.a,Hd=g.h,piv=new THREE.Group(),r0=ax==='x'?0:-Math.PI/2;
+    piv.position.set(ax==='x'?m-dw/2+.05:cc,y0,ax==='x'?cc:m-dw/2+.05);piv.rotation.y=r0;scene.add(piv);
+    box(dw-.1,Hd-.05,.16,woodM,(dw-.1)/2,(Hd-.05)/2,0,piv);for(const yy of[.6,2,3.4])if(yy<Hd-.2)box(dw-.1,.12,.2,ironM,(dw-.1)/2,yy,0,piv);box(.34,.44,.24,goldM,dw-.5,1.6,0,piv);
+    const sC=(axX?START0.z:START0.x)-cc,sg=Math.sign(sC)||1,ri=DM.rooms.findIndex(r=>r.f===(w.f||0)&&mx>=r.x&&mx<=r.x+r.w&&mz>=r.z&&mz<=r.z+r.d);
+    LOCKS.push({room:ri,ax,m,c:cc,w:dw,f:w.f||0,gx:m,z:cc,piv,r0,locked:true,dropped:false,to:ri>=0?(DM.rooms[ri].n||'Místnost'):'',sx:ax==='x'?m:cc+sg*1.7,sz:ax==='x'?cc+sg*1.7:m})}
+}
