@@ -11,3 +11,7 @@ const groundAt=(x,z,y=FY)=>{let best=-60; // nejvyšší podlaha nebo schod pod 
   for(const L of DM.links){if(L.k!=='stairs'||!inBox(x,z,lfp(L)))continue;const yy=(L.f+stT(L,x,z))*FH;if(yy<=y+.5&&yy>best)best=yy}
   return best};
 const stairsBlock=(x,z)=>DM.links.some(L=>{if(L.k!=='stairs'||!inBox(x,z,lfp(L)))return false;const yy=(L.f+stT(L,x,z))*FH;return yy>FY+.6&&yy<FY+FH-.6}); // zboku do schodů nejde
+const XW=DM.xwalls||[];
+const xwHD=w=>{if(+w.h>0)return +w.h;const mx=(w.x0+w.x1)/2,mz=(w.z0+w.z1)/2,r=DM.rooms.find(q=>q.f===(w.f||0)&&mx>=q.x&&mx<=q.x+q.w&&mz>=q.z&&mz<=q.z+q.d);return r?r.h:5};
+const segD=(px,pz,w)=>{const dx=w.x1-w.x0,dz=w.z1-w.z0,l2=dx*dx+dz*dz||1e-9,t=Math.max(0,Math.min(1,((px-w.x0)*dx+(pz-w.z0)*dz)/l2));return Math.hypot(px-(w.x0+t*dx),pz-(w.z0+t*dz))};
+const xwBlock=(x,z)=>{const f=flOf(FY);return XW.some(w=>(w.f||0)===f&&xwHD(w)>.6&&segD(x,z,w)<(+w.t||.4)/2+.35)}; // samostatné stěny z editoru

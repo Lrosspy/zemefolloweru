@@ -30,7 +30,7 @@ L=re.sub(r'<script src="chat\.js"></script>\n<script>PlanetChat\(.*?</script>\n'
 R("const groundAt=(x,z)=>{let y=0;for(const g of GROUND)if(x>=g.x0&&x<=g.x1&&z>=g.z0&&z<=g.z1&&g.y>y)y=g.y;return y};",
   open('tools/dtest_ground.js',encoding='utf-8').read())
 R("  if(!AREAS.some(a=>x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;\n  if(!EDITING)for(const L of LOCKS)if(L.locked&&Math.abs(x-L.gx)<DW/2+.2&&Math.abs(z-L.z)<.8)return false;",
-  "  const fF=flOf(FY);if(!AREAS.some(a=>a.f===fF&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;\n  if(!EDITING)for(const L of LOCKS)if(L.locked&&L.f===fF&&(L.ax==='x'?(Math.abs(x-L.m)<L.w/2+.2&&Math.abs(z-L.c)<.8):(Math.abs(z-L.m)<L.w/2+.2&&Math.abs(x-L.c)<.8)))return false;\n  if(stairsBlock(x,z))return false;")
+  "  const fF=flOf(FY);if(!AREAS.some(a=>a.f===fF&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;\n  if(!EDITING)for(const L of LOCKS)if(L.locked&&L.f===fF&&(L.ax==='x'?(Math.abs(x-L.m)<L.w/2+.2&&Math.abs(z-L.c)<.8):(Math.abs(z-L.m)<L.w/2+.2&&Math.abs(x-L.c)<.8)))return false;\n  if(stairsBlock(x,z)||xwBlock(x,z))return false;")
 
 # ---------- pirátský svět → stavba z editoru ----------
 cut('/* ---------- 1. Pirátská zátoka','/* ---------- truhla v zátoce',open('tools/dtest_build.js',encoding='utf-8').read()+'\n')

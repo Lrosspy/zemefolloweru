@@ -74,3 +74,6 @@ for(const L of DM.links){const g=new THREE.Group();g.position.set(L.x,L.f*FH,L.z
   if(L.k==='stairs'){const w=+L.w||2.5,l=LDEF.stairs.l,n=20,ri=FH/n,ru=l/n;for(let i=0;i<n;i++)box(w,(i+1)*ri,ru,stone(.5,.5),0,(i+1)*ri/2,-l/2+ru*(i+.5),g)}
   else if(L.k==='ladder'){const H=FH+1;for(const sd of[-1,1])box(.08,H,.08,woodM,sd*.42,H/2,0,g);for(let y=.35;y<H;y+=.35)box(.84,.05,.06,woodM,0,y,0,g)}
   else{const w=+L.w||2,t=.15;box(w+2*t,.12,t,woodM,0,.06,-w/2-t/2,g);box(w+2*t,.12,t,woodM,0,.06,w/2+t/2,g);box(t,.12,w,woodM,-w/2-t/2,.06,0,g);box(t,.12,w,woodM,w/2+t/2,.06,0,g)}}
+// samostatné stěny z editoru (xwalls)
+for(const w of XW){const len=Math.max(Math.hypot(w.x1-w.x0,w.z1-w.z0),.05),H=xwHD(w),t=+w.t||.4,ang=Math.atan2(w.z1-w.z0,w.x1-w.x0),geo=new THREE.BoxGeometry(len,H,t);geo.rotateY(-ang);
+  const cx=(w.x0+w.x1)/2,cz=(w.z0+w.z1)/2,cy=(w.f||0)*FH+H/2;DTX.worldUV(geo,cx,cy,cz,4);const m=new THREE.Mesh(geo,DTX.mat(w.wt||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'cihly')));m.position.set(cx,cy,cz);scene.add(m)}
