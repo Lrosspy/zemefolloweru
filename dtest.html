@@ -82,9 +82,10 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="monsters.js"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
+<style>#edBtn{display:none!important}</style>
 </head>
 <body>
-<header class="hud"><b>Hrobka vládce pirátů</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
+<header class="hud"><b id="dtName">🧪 Test dungeonu</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
   <div class="hpw" role="meter" aria-label="Životy"><i id="hpBar"></i><em id="hpTxt"></em></div>
   <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
 <nav class="tools">
@@ -1630,7 +1631,7 @@ function startTest(){
   document.body.classList.remove('locked');st.demo=true;st.user=null;st.nick='test';st.isAdmin=false;
   st.items=Object.fromEntries(Object.keys(ITEMS).filter(k=>ITEMS[k].slot&&ITEMS[k].slot!=='bag').map(k=>[k,true]));
   st.equip={...LO.equip};st.counts={herbs:0,meds:3,grain:0,bread:5};st.money=0;st.dia=0;
-  applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='🧪 Test: '+(DM.name||'dungeon');
+  applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='test – nic se neukládá';if($('dtName'))$('dtName').textContent='🧪 '+(DM.name||'Test dungeonu');
   if($('demo'))$('demo').hidden=true;if($('edBtn'))$('edBtn').hidden=true;if($('flyBtn'))$('flyBtn').hidden=false;hud();loadoutOpen();
 }
 window.DTDBG={st,enemies,LOCKS,mapItems,AREAS,hero,free,groundAt,spots,setFY:y=>{FY=y}}; // ladění testu z konzole

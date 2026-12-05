@@ -47,7 +47,7 @@ function startTest(){
   document.body.classList.remove('locked');st.demo=true;st.user=null;st.nick='test';st.isAdmin=false;
   st.items=Object.fromEntries(Object.keys(ITEMS).filter(k=>ITEMS[k].slot&&ITEMS[k].slot!=='bag').map(k=>[k,true]));
   st.equip={...LO.equip};st.counts={herbs:0,meds:3,grain:0,bread:5};st.money=0;st.dia=0;
-  applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='🧪 Test: '+(DM.name||'dungeon');
+  applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='test – nic se neukládá';if($('dtName'))$('dtName').textContent='🧪 '+(DM.name||'Test dungeonu');
   if($('demo'))$('demo').hidden=true;if($('edBtn'))$('edBtn').hidden=true;if($('flyBtn'))$('flyBtn').hidden=false;hud();loadoutOpen();
 }
 window.DTDBG={st,enemies,LOCKS,mapItems,AREAS,hero,free,groundAt,spots,setFY:y=>{FY=y}}; // ladění testu z konzole
