@@ -1,6 +1,8 @@
 /* ---------- dungeon z editoru: stavba místo pirátského světa Hrobky (jen dtest.html) ---------- */
 const DTX=DTex(THREE),DPX=DProps(THREE);
 const THEME_WT={krypta:'cihly',pirati:'prkna',jeskyne:'skala',voda:'skala',poklad:'piskovec',chodba:'cihly'};
+const THEME_FT={krypta:'dlazba',pirati:'prkna_p',jeskyne:'hlina',voda:'pisek',poklad:'mramor',chodba:'desky'};
+const ftOf=r=>(r.ft&&DTX.FLIST[r.ft]?r.ft:'')||(DM.ft&&DTX.FLIST[DM.ft]?DM.ft:'')||THEME_FT[r.th]||'dlazba';
 const wtOf=r=>(r.wt&&DTX.LIST[r.wt]?r.wt:'')||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'')||THEME_WT[r.th]||'cihly';
 const WT=.4,portalMat={uniforms:{uT:{value:0}}};
 const BB={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,y0:1e9};
@@ -26,7 +28,7 @@ const ROOMS=DM.rooms.map(r=>({n:r.n||(r.k==='hall'?'Chodba':'Místnost'),x0:r.x,
 const roomOf=(x,z)=>ROOMS.findIndex(r=>r.f===flOf(FY)&&x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
 for(const r of DM.rooms){
   const y0=r.f*FH,wm=DTX.mat(wtOf(r));
-  slab(r,y0,DM.links.filter(L=>(L.k!=='trap'&&L.f===r.f-1)||(L.k==='trap'&&L.f===r.f)).map(lfp),floorM,.25);
+  {const fm=slab(r,y0,DM.links.filter(L=>(L.k!=='trap'&&L.f===r.f-1)||(L.k==='trap'&&L.f===r.f)).map(lfp),DTX.fmat(ftOf(r)),.25);DTX.worldUV(fm.geometry,r.x,y0,r.z,4)}
   slab(r,y0+r.h+.3,DM.links.filter(L=>L.k!=='trap'&&L.f===r.f).map(lfp),ceilM,.3);
   AREAS.push({x0:r.x+WT+.35,x1:r.x+r.w-WT-.35,z0:r.z+WT+.35,z1:r.z+r.d-WT-.35,h:r.h,f:r.f,y0});
   for(const s of ['n','s','w','e']){
