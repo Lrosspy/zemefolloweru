@@ -1,6 +1,6 @@
 {
- "updated": 1796418169381,
- "changedAt": 1796418169381,
+ "updated": 1796454170064,
+ "changedAt": 1796454170064,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2318,6 +2318,11 @@
    "id": "libaaal",
    "name": "@libaaal",
    "at": 1796418169381
+  },
+  {
+   "id": "darnix_official",
+   "name": "@darnix_official",
+   "at": 1796454170064
   }
  ]
 }
