@@ -119,8 +119,8 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
   <h2 id="gT"></h2><p id="gP"></p><div class="row" id="gRow"></div>
 </div></section>
 <div id="load">Načítám hrobku…</div>
-<script src="dtex.js?v=20261205c"></script>
-<script src="dprops.js?v=20261205c"></script>
+<script src="dtex.js?v=20261205d"></script>
+<script src="dprops.js?v=20261205d"></script>
 <script type="text/plain" id="engine">
 {
 const $=id=>document.getElementById(id);
@@ -384,6 +384,7 @@ const wtOf=r=>(r.wt&&DTX.LIST[r.wt]?r.wt:'')||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'')|
 const WT=.4,portalMat={uniforms:{uT:{value:0}}};
 const BB={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,y0:1e9};
 for(const r of DM.rooms){BB.x0=Math.min(BB.x0,r.x);BB.x1=Math.max(BB.x1,r.x+r.w);BB.z0=Math.min(BB.z0,r.z);BB.z1=Math.max(BB.z1,r.z+r.d);BB.y0=Math.min(BB.y0,r.f*FH)}
+const hangTopD=it=>{const f=it.f||0,r=DM.rooms.find(q=>q.f===f&&it.x>=q.x&&it.x<=q.x+q.w&&it.z>=q.z&&it.z<=q.z+q.d);return f*FH+(r?r.h:5)}; // závěsné věci ze stropu
 const roomById=id=>DM.rooms.find(r=>r.id===id);
 function wallLineD(r,s){
   if(s==='n')return {ax:'x',c:r.z,a:r.x,b:r.x+r.w};if(s==='s')return {ax:'x',c:r.z+r.d,a:r.x,b:r.x+r.w};
@@ -1223,7 +1224,7 @@ const PROPS={
   gold:{name:'Hromada zlaťáků',hb:[.7,.7],build(g){P_(g,new THREE.SphereGeometry(.9,14,8,0,Math.PI*2,0,Math.PI/2),coinM).scale.y=.45;for(let i=0;i<12;i++)P_(g,new THREE.CylinderGeometry(.09,.09,.025,10),coinM,rr(-1,1),rr(0,.35),rr(-1,1)).rotation.set(rr(-1,1),0,rr(-1,1))}},
   sack:{name:'Pytel',hb:[.4,.4],build(g){P_(g,new THREE.SphereGeometry(.38,10,8),M({color:0x9a8358,roughness:1}),0,.3).scale.set(1,.8,.85)}},
 };
-for(const k in DPX.PROPS)if(!PROPS[k]){const P=DPX.PROPS[k];PROPS[k]={name:P.name,hb:P.hb,fire:P.fire,build(g){const q=DPX.build(k,7);q.traverse(o=>{if(o.isSprite)o.visible=false});g.add(q)}}}
+for(const k in DPX.PROPS)if(!PROPS[k]){const P=DPX.PROPS[k];PROPS[k]={name:P.name,hb:P.hb,fire:P.fire,hang:P.hang,build(g){const q=DPX.build(k,7);q.traverse(o=>{if(o.isSprite)o.visible=false});g.add(q)}}}
 const mapItems=[];
 function propFire(it,P,g){ // oheň z rekvizity se přidá mezi pochodně (svítí přes společná světla)
   const [fx,fy,fz,fs]=P.fire;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xff9a40,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -1232,7 +1233,7 @@ function propFire(it,P,g){ // oheň z rekvizity se přidá mezi pochodně (svít
 }
 function placeItem(it){
   if(it.t.startsWith('m:')){const e=spawnEnemy(it.t.slice(2),it.x,it.z);if(!e)return null;e.g.position.y=e.y0=groundAt(it.x,it.z);e.g.rotation.y=it.r;e.g.traverse(o=>{o.userData.pid=it});it.enemy=e}
-  else{const P=PROPS[it.t];if(!P)return null;const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z)+(it.y||0),it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);P.build(g);mergeKids(g,true);
+  else{const P=PROPS[it.t];if(!P)return null;const g=add(new THREE.Group(),it.x,P.hang?hangTopD(it):groundAt(it.x,it.z)+(it.y||0),it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);P.build(g);mergeKids(g,true);
     if(P.fire)propFire(it,P,g);g.traverse(o=>{o.userData.pid=it});it.obj=g;if(P.hb)it.hb=[P.hb[0]*it.s,P.hb[1]*it.s]}
   mapItems.push(it);return it;
 }

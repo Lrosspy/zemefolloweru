@@ -7,6 +7,7 @@ const wtOf=r=>(r.wt&&DTX.LIST[r.wt]?r.wt:'')||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'')|
 const WT=.4,portalMat={uniforms:{uT:{value:0}}};
 const BB={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,y0:1e9};
 for(const r of DM.rooms){BB.x0=Math.min(BB.x0,r.x);BB.x1=Math.max(BB.x1,r.x+r.w);BB.z0=Math.min(BB.z0,r.z);BB.z1=Math.max(BB.z1,r.z+r.d);BB.y0=Math.min(BB.y0,r.f*FH)}
+const hangTopD=it=>{const f=it.f||0,r=DM.rooms.find(q=>q.f===f&&it.x>=q.x&&it.x<=q.x+q.w&&it.z>=q.z&&it.z<=q.z+q.d);return f*FH+(r?r.h:5)}; // závěsné věci ze stropu
 const roomById=id=>DM.rooms.find(r=>r.id===id);
 function wallLineD(r,s){
   if(s==='n')return {ax:'x',c:r.z,a:r.x,b:r.x+r.w};if(s==='s')return {ax:'x',c:r.z+r.d,a:r.x,b:r.x+r.w};

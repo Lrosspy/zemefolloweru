@@ -18,7 +18,7 @@ def cut(start,end,new):
 R('<title>Hrobka vládce pirátů</title>','<title>Test dungeonu</title>\n<meta name="robots" content="noindex">')
 # engine do <script type="text/plain"> – spustí ho až načítač, když má data dungeonu
 i=L.index('<script>\n',L.index('<script src="sekery.js"></script>'))
-L=L[:i]+'<script src="dtex.js?v=20261205c"></script>\n<script src="dprops.js?v=20261205c"></script>\n<script type="text/plain" id="engine">\n'+L[i+len('<script>\n'):]
+L=L[:i]+'<script src="dtex.js?v=20261205d"></script>\n<script src="dprops.js?v=20261205d"></script>\n<script type="text/plain" id="engine">\n'+L[i+len('<script>\n'):]
 i=L.index('</script>',L.index('id="engine"'))
 L=L[:i]+'</script>\n<script>\n'+open('tools/dtest_loader.js',encoding='utf-8').read()+'\n'+L[i:]
 R('<header class="hud"><b>Hrobka vládce pirátů</b>','<header class="hud"><b id="dtName">🧪 Test dungeonu</b>')
@@ -54,13 +54,13 @@ R("roomKey(e);","FY=(e.y0||0)+.4;roomKey(e);")
 R("if(e.dead)return false;","if(e.dead||Math.abs((e.y0||0)-p.y)>3.5)return false;")
 R("  const stp=speed*dt;","  FY=p.y+.01;const stp=speed*dt;")
 R("e.g.position.y=groundAt(it.x,it.z);","e.g.position.y=e.y0=groundAt(it.x,it.z);")
-R("const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z),it.z);g.rotation.y=it.r;","const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z)+(it.y||0),it.z);g.rotation.y=it.r;")
+R("const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z),it.z);g.rotation.y=it.r;","const g=add(new THREE.Group(),it.x,P.hang?hangTopD(it):groundAt(it.x,it.z)+(it.y||0),it.z);g.rotation.y=it.r;")
 R("    placeItem({t,x:clamp(x,-40,40),z:clamp(z,-200,30),r:+r.r||0,s:clamp(+r.s||1,.3,4)})}",
   "    FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0})}")
 R("loadMap(DEFAULT_MAP);","loadMap({items:DM.items.filter(i=>i.t!=='start'&&!String(i.t).startsWith('glb:')&&!String(i.t).startsWith('tpl:'))});")
 R("for(const it of mapItems){if(!it.hb)continue;","for(const it of mapItems){if(!it.hb||(it.f||0)!==flOf(FY))continue;")
 # rekvizity, které Hrobka nemá (nové v dprops.js)
-R("const mapItems=[];","for(const k in DPX.PROPS)if(!PROPS[k]){const P=DPX.PROPS[k];PROPS[k]={name:P.name,hb:P.hb,fire:P.fire,build(g){const q=DPX.build(k,7);q.traverse(o=>{if(o.isSprite)o.visible=false});g.add(q)}}}\nconst mapItems=[];")
+R("const mapItems=[];","for(const k in DPX.PROPS)if(!PROPS[k]){const P=DPX.PROPS[k];PROPS[k]={name:P.name,hb:P.hb,fire:P.fire,hang:P.hang,build(g){const q=DPX.build(k,7);q.traverse(o=>{if(o.isSprite)o.visible=false});g.add(q)}}}\nconst mapItems=[];")
 
 # ---------- interakce: dveře na obou osách, patra, žebříky ----------
 cut("const spots=[\n  {x:PX,z:PZ+1.45","];\n","const spots=[\n")

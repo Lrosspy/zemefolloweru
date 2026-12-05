@@ -101,9 +101,9 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/exporters/GLTFExporter.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/BufferGeometryUtils.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
-<script src="dprops.js?v=20261205c"></script>
-<script src="dtex.js?v=20261205c"></script>
-<script src="monsters.js?v=20261205c"></script>
+<script src="dprops.js?v=20261205d"></script>
+<script src="dtex.js?v=20261205d"></script>
+<script src="monsters.js?v=20261205d"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -502,7 +502,7 @@ function rebuild(){
   const selIds=sel&&sel.t==='items'?sel.ids:[];
   for(const it of D.items){
     if(it.f!==curFloor&&!allV)continue;
-    const g=buildType(it.t,hashId(it.id));g.position.set(it.x,it.f*FLOOR_H+it.y,it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);
+    const g=buildType(it.t,hashId(it.id));const PH=DP.PROPS[it.t];g.position.set(it.x,PH&&PH.hang?hangTop(it.x,it.z,it.f):it.f*FLOOR_H+it.y,it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);
     g.traverse(o=>{if(o.isMesh){o.userData.t='item';o.userData.id=it.id;if(it.f===curFloor)pickables.push(o)}});world.add(g);
     if(selIds.includes(it.id))world.add(new THREE.BoxHelper(g,0xffc300));
     if(selIds.length===1&&selIds[0]===it.id&&it.t.startsWith('m:')){const r=+mobVal(it,'aggro')||0,pts=[];for(let i=0;i<64;i++){const a=i/64*Math.PI*2;pts.push(new THREE.Vector3(it.x+Math.cos(a)*r,it.f*FLOOR_H+.08,it.z+Math.sin(a)*r))}
@@ -518,6 +518,7 @@ function rebuild(){
 }
 
 /* ---------- předměty: knihovna, modely, šablony ---------- */
+const hangTop=(x,z,f)=>{const r=D&&D.rooms.find(q=>q.f===f&&x>=q.x&&x<=q.x+q.w&&z>=q.z&&z<=q.z+q.d);return f*FLOOR_H+(r?r.h:ROOM_H)}; // závěsné věci visí ze stropu místnosti
 const hashId=s=>{let h=7;for(const c of String(s))h=(h*31+c.charCodeAt(0))|0;return h};
 const itemName=t=>t==='start'?'Start hráče':t.startsWith('m:')?((MON[t.slice(2)]||{}).name||'Příšera'):t.startsWith('tpl:')?((LIB.sablony[t.slice(4)]||{}).n||'Šablona'):t.startsWith('glb:')?((LIB.modely[t.slice(4)]||{}).n||'Model'):((DP.PROPS[t]||{}).name||t);
 /* ---------- příšery z monsters.js: pokládání, náhled, statistiky (přepis u každé položené příšery v it.st) ---------- */
@@ -956,7 +957,7 @@ function onMove(e){
   if(tool==='link'&&ghostL&&g){const L={id:'_',k:linkK,x:snap(g.x,.5),z:snap(g.z,.5),r:linkR,f:curFloor,w:LINK[linkK].w},er=linkErr(L);
     ghostL.position.set(L.x,curFloor*FLOOR_H,L.z);ghostL.rotation.y=linkR*Math.PI/2;ghostL.visible=true;ghostL.traverse(o=>{if(o.material)o.material.color.set(er?0xff5a5a:0x7dff9a)});$('hint').textContent=er||(LINK[linkK].n+' – klikni pro položení. '+linkWarn(L))}
   if(drag&&drag.k==='lmove'&&g){const L=drag.L,nx=drag.ox+snap(g.x-drag.gx,.5),nz=drag.oz+snap(g.z-drag.gz,.5);if(nx!==L.x||nz!==L.z){L.x=nx;L.z=nz;drag.moved=true;drag.bad=linkErr(L);rebuild();$('hint').textContent=drag.bad||'Posouvám…'}return}
-  if(tool==='place'&&ghostG&&g){const st=e.shiftKey?.1:.5;ghostG.position.set(snap(g.x,st),curFloor*FLOOR_H,snap(g.z,st));ghostG.rotation.y=placeR;ghostG.visible=true}
+  if(tool==='place'&&ghostG&&g){const st=e.shiftKey?.1:.5;{const gx=snap(g.x,st),gz=snap(g.z,st),PH=DP.PROPS[placeT];ghostG.position.set(gx,PH&&PH.hang?hangTop(gx,gz,curFloor):curFloor*FLOOR_H,gz)}ghostG.rotation.y=placeR;ghostG.visible=true}
   if(drag&&drag.k==='imove'&&g){const st=e.shiftKey?.1:.5,dx=snap(g.x-drag.gx,st),dz=snap(g.z-drag.gz,st);
     if(dx!==drag.dx||dz!==drag.dz){drag.dx=dx;drag.dz=dz;drag.moved=!!(dx||dz);for(const [q,x,z] of drag.orig){q.x=r2(x+dx);q.z=r2(z+dz)}rebuild()}return}
   if(drag&&drag.k==='move'&&g){const r=drag.r,nx=drag.ox+snap(g.x-drag.gx,r.k==='hall'?0.5:1),nz=drag.oz+snap(g.z-drag.gz,r.k==='hall'?0.5:1);
