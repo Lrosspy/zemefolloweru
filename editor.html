@@ -67,6 +67,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <button id="bFlAll" title="Ukázat všechna patra najednou">👁 Jen toto patro</button>
   <div class="sep"></div>
   <button id="bPlay" title="Projít dungeon postavou (P)">▶ Vyzkoušet</button>
+  <button id="bGame" title="Otevřít dungeon ve skutečné hře – boj, příšery, výbava (jen pro tebe, nic se neukládá)">🎮 Ve hře</button>
   <div class="grow"></div>
   <span id="dirty"></span>
   <button id="bVer" title="Starší uložené verze">🕘 Verze</button>
@@ -1018,6 +1019,9 @@ function bindUi(){
   });
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
   $('bPlay').onclick=playStart;
+  $('bGame').onclick=()=>{if(!D||!D.rooms.length){toast('Nejdřív nakresli aspoň jednu místnost');return}
+    try{localStorage.setItem('dtest-map',JSON.stringify(D))}catch(e){toast('Dungeon je moc velký na předání do testu');return}
+    window.open('dtest.html?d='+encodeURIComponent(curId||'test')+'&t='+Date.now(),'_blank');toast('🎮 Test se otevřel v nové záložce (aktuální stav, i neuložený)')};
   addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
 }
 

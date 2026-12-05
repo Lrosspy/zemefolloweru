@@ -1,0 +1,1656 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Test dungeonu</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: temný, tajemný fantasy dungeon, hratelný prototyp
+   IDEA: Hrobka vládce pirátů (dungeon č. 2, stavěno z Krypty) – zátoka, skladiště, zatopená síň, pokladnice a hrobka kapitána s vrakem lodi – chodíš za postavou s lucernou
+   PICTURE: celá obrazovka je 3D scéna (three.js), HUD jen minimální
+   COLOUR and TYPE: noční mlha #0b1216, oheň pochodní, tyrkysový portál; Cinzel + Nunito Sans
+   LAYOUT: plátno přes celou plochu, titul vlevo nahoře, nápověda dole, akce uprostřed dole */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#05080a;color:#ece4d2;overflow:hidden;font:15px/1.4 'Nunito Sans',system-ui,sans-serif}
+canvas{display:block;touch-action:none;outline:none}
+.hud{position:fixed;top:14px;left:16px;pointer-events:none;text-shadow:0 2px 8px #000}
+.hud b{display:block;font:700 clamp(20px,3vw,30px)/1.1 Cinzel,serif;color:#e9c46a}
+.hud span{font-size:13px;opacity:.75}
+#help{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;font-size:13px;padding:6px 12px;border-radius:10px;background:rgba(5,8,10,.55);color:#cfc6b2;pointer-events:none}
+#prompt{position:fixed;bottom:64px;left:50%;transform:translateX(-50%);min-height:44px;padding:10px 20px;border-radius:24px;border:2px solid #e9c46a;background:rgba(12,10,6,.8);color:#f4e3b5;font:700 16px 'Nunito Sans',sans-serif;cursor:pointer}
+#prompt:focus-visible{outline:3px solid #7ff2dc}
+#toast{position:fixed;top:70px;left:50%;transform:translate(-50%,-10px);max-width:90vw;padding:10px 18px;border-radius:12px;background:rgba(10,20,22,.85);border:1px solid #3fd8c0;color:#dffcf6;opacity:0;transition:.35s;pointer-events:none;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#fade{position:fixed;inset:0;background:radial-gradient(circle,#7ff2dc,#0a3a36);opacity:0;transition:opacity .8s;pointer-events:none}
+#joy{position:fixed;left:22px;bottom:56px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.07);border:2px solid rgba(233,196,106,.45);touch-action:none}
+#joy i{position:absolute;left:37px;top:37px;width:56px;height:56px;border-radius:50%;background:rgba(233,196,106,.55)}
+#load{position:fixed;inset:0;display:grid;place-items:center;font:700 22px Cinzel,serif;color:#e9c46a;background:#05080a;transition:opacity .6s}
+@media (max-width:600px){#help{font-size:12px}.hud span{display:none}}
+@media (prefers-reduced-motion:reduce){#toast,#fade,#load{transition:none}}
+.hud .hpw{margin-top:8px;width:min(260px,52vw);height:16px;border-radius:9px;background:rgba(0,0,0,.6);border:1px solid #6b1d1d;overflow:hidden;position:relative}
+.hud .hpw i{position:absolute;inset:0 auto 0 0;background:linear-gradient(#e2483d,#9c1f1a);transition:width .25s}
+.hud .hpw em{position:relative;display:block;text-align:center;font:700 11px/16px 'Nunito Sans',sans-serif;font-style:normal;color:#fff}
+.hud .kills{display:block;margin-top:4px;font-size:13px;opacity:.85}
+#boss{position:fixed;top:64px;left:50%;transform:translateX(-50%);width:min(520px,80vw);text-align:center;z-index:3;pointer-events:none}#boss b{font:700 18px Cinzel,serif;color:#ffb070;text-shadow:0 2px 6px #000}
+#boss .bb{height:14px;margin-top:4px;border-radius:8px;background:rgba(0,0,0,.7);border:1px solid #8a3a10;overflow:hidden}#boss .bb i{display:block;height:100%;background:linear-gradient(#ff8a2a,#b8360a);transition:width .2s}
+#demo{position:fixed;top:12px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:8px;background:#3a2a06;border:1px solid #e9c46a;color:#f4e3b5;font-size:13px}
+.tools{position:fixed;top:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
+.tools button,.btn{min-height:44px;padding:8px 14px;border-radius:12px;border:2px solid #e9c46a;background:rgba(12,10,6,.8);color:#f4e3b5;font:700 14px 'Nunito Sans',sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.vol{display:inline-flex;align-items:center;gap:4px;min-height:44px;padding:0 12px 0 2px;border-radius:12px;border:2px solid #e9c46a;background:rgba(12,10,6,.8)}
+.tools .vol button{border:0;min-height:40px;padding:4px 8px;background:none;font-size:18px}
+.vol input{width:96px;accent-color:#e9c46a;cursor:pointer}
+.tools button:focus-visible,.btn:focus-visible,.cell:focus-visible{outline:3px solid #7ff2dc}
+body.ml canvas{cursor:none}
+body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibility:hidden}body.locked .over{background:#05080a}
+#cross{position:fixed;left:50%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#f4e3b5;box-shadow:0 0 0 2px rgba(0,0,0,.6);pointer-events:none}
+#hurt{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 45%,rgba(200,0,0,.55));opacity:0}
+.pop{position:fixed;pointer-events:none;font:800 20px 'Nunito Sans',sans-serif;text-shadow:0 2px 4px #000;transform:translate(-50%,-50%);white-space:nowrap}
+#touchBtns{position:fixed;right:18px;bottom:56px;display:flex;gap:12px;align-items:flex-end}
+#touchBtns button{width:64px;height:64px;border-radius:50%;border:2px solid #e9c46a;background:rgba(12,10,6,.7);color:#fff;font-size:26px}
+#touchBtns #atkBtn{width:86px;height:86px;font-size:34px}
+.over{position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,5,7,.72);z-index:5;padding:16px}
+.over[hidden]{display:none}
+.card{width:min(760px,100%);max-height:92vh;overflow:auto;background:#14100b;border:2px solid #e9c46a;border-radius:16px;padding:18px;box-shadow:0 20px 60px #000}
+.card h2{margin:0 0 6px;font:700 24px/1.1 Cinzel,serif;color:#e9c46a}
+.card .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.invhead{display:flex;align-items:center;gap:10px}.invhead span{flex:1;opacity:.75;font-size:14px}
+.invhead button{width:44px;height:44px;border-radius:50%;border:1px solid #6d5a2c;background:#221a10;color:#f4e3b5;font-size:18px;cursor:pointer}
+.invg{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr);gap:18px;margin-top:10px}
+.doll{display:grid;grid-template-columns:repeat(3,58px);gap:8px}
+.bag{display:grid;grid-template-columns:repeat(auto-fill,58px);gap:8px;align-content:start}
+.cell{position:relative;width:58px;height:58px;border-radius:12px;border:2px solid #3d3122;background:#0d0a07;color:#fff;font-size:26px;display:grid;place-items:center;cursor:pointer;padding:0}
+.cell img{width:46px;height:46px;object-fit:contain}
+.cell.empty{opacity:.35;font-size:22px}
+.cell small{position:absolute;right:4px;bottom:2px;font:800 12px 'Nunito Sans',sans-serif;text-shadow:0 1px 2px #000}
+.stats,.money{font-size:14px;margin:10px 0 0;color:#d9cfb8}
+.det{min-height:44px;margin:14px 0 0;padding:10px 12px;border-radius:10px;background:#0d0a07;font-size:15px}
+.edp{position:fixed;left:12px;top:150px;bottom:60px;width:min(300px,46vw);display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:14px;background:rgba(14,11,7,.88);border:2px solid #e9c46a;z-index:4}
+.edp[hidden]{display:none}.edp h3{margin:0;font:700 18px Cinzel,serif;color:#e9c46a}
+.edcat{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;overflow:auto;flex:1;align-content:start}
+.edb{min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid #6d5a2c;background:#1d160d;color:#f4e3b5;font:700 13px 'Nunito Sans',sans-serif;text-align:left;cursor:pointer}
+.edb.on{background:#e9c46a;color:#1d160d}.edb:focus-visible{outline:3px solid #7ff2dc}
+.edinfo{margin:0;font-size:13px;color:#d9cfb8;min-height:54px}.edrow{display:flex;gap:6px;flex-wrap:wrap}.edrow .btn{min-height:40px;padding:6px 10px;font-size:13px}
+#edBtn.on{background:#e9c46a;color:#1d160d}
+@media (max-width:600px){.invg{grid-template-columns:minmax(0,1fr)}.tools{max-width:70vw}.tools button{padding:6px 10px;font-size:13px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="dtex.js"></script>
+<script src="monsters.js"></script>
+<script src="prizrak.js"></script>
+<script src="sekery.js"></script>
+</head>
+<body>
+<header class="hud"><b>Hrobka vládce pirátů</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
+  <div class="hpw" role="meter" aria-label="Životy"><i id="hpBar"></i><em id="hpTxt"></em></div>
+  <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
+<nav class="tools">
+  <button id="flyBtn" type="button" hidden>✈️ Létání (V)</button>
+  <button id="edBtn" type="button" hidden>🔨 Stavění (B)</button>
+  <button id="invBtn" type="button">🎒 Inventář (I)</button>
+  <button id="modeBtn" type="button"></button>
+  <span class="vol" id="volBox"><button id="volBtn" type="button" aria-label="Ztlumit zvuk (M)">🔊</button><input id="vol" type="range" min="0" max="100" step="5" aria-label="Hlasitost zvuku"></span>
+  <button id="homeBtn" type="button">⬅ Na planetu</button>
+</nav>
+<div id="boss" hidden><b id="bossN"></b><div class="bb"><i id="bossBar"></i></div></div>
+<div id="demo" hidden>Zkušební režim · nic se neukládá</div>
+<div id="help">WASD chůze · Shift běh · Mezerník skok · táhni myší = rozhlížení · Q = zamknout myš (otáčíš bez klikání, postava se točí s kamerou) · levé tlačítko = útok (3 údery za sebou) · pravé tlačítko = štít (drž) · I inventář · F akce · M ztlumit zvuk · B stavění (admin)</div>
+<button id="prompt" hidden></button>
+<div id="toast"></div>
+<div id="fade"></div>
+<div id="hurt"></div>
+<div id="cross" hidden></div>
+<div id="pops"></div>
+<div id="joy" hidden><i></i></div>
+<div id="touchBtns" hidden><button id="shieldBtn" type="button" aria-label="Štít (drž)">🛡️</button><button id="jumpBtn" type="button" aria-label="Skok">⤒</button><button id="atkBtn" type="button" aria-label="Útok">⚔️</button></div>
+<section class="edp" id="ed" hidden aria-label="Stavění hrobky"><h3>🔨 Stavění hrobky</h3><div class="edcat" id="edCat"></div>
+  <p class="edinfo" id="edInfo"></p><div class="edrow"><button id="edSave" type="button" class="btn">💾 Uložit</button><button id="edUndo" type="button" class="btn">↶ Zpět</button><button id="edCopy" type="button" class="btn">📋 Záloha</button><button id="edDoors" type="button" class="btn">🚪 Otevřít všechny dveře</button></div></section>
+<section class="over" id="inv" hidden role="dialog" aria-modal="true" aria-labelledby="invT"><div class="card">
+  <div class="invhead"><h2 id="invT">Inventář</h2><span id="invWho"></span><button id="invX" type="button" aria-label="Zavřít">✕</button></div>
+  <div class="invg"><div><div class="doll" id="doll"></div><p class="stats" id="invStats"></p></div>
+  <div><div class="bag" id="bag"></div><p class="money" id="money"></p></div></div>
+  <p class="det" id="invDet">Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.</p>
+</div></section>
+<section class="over" id="gate" hidden role="dialog" aria-modal="true" aria-labelledby="gT"><div class="card">
+  <h2 id="gT"></h2><p id="gP"></p><div class="row" id="gRow"></div>
+</div></section>
+<div id="load">Načítám hrobku…</div>
+<script src="dtex.js"></script>
+<script src="dprops.js"></script>
+<script type="text/plain" id="engine">
+{
+const $=id=>document.getElementById(id);
+if(!window.THREE){$('load').textContent='3D knihovna se nenačetla. Zkus obnovit stránku.';throw new Error('THREE missing')}
+const touch=('ontouchstart' in window)||navigator.maxTouchPoints>0;
+let seed=7;
+const R=()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const rr=(a,b)=>a+R()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+/* ---------- renderer a scéna ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+renderer.setSize(innerWidth,innerHeight);
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.2;
+document.body.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x070b0e);
+scene.fog=new THREE.FogExp2(0x0b1216,.03);
+const cam=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,120);
+scene.add(new THREE.HemisphereLight(0x4a6078,0x140f0a,.6));
+const moon=new THREE.DirectionalLight(0x9cbcff,.45);moon.position.set(10,20,-8);scene.add(moon);
+
+/* ---------- procedurální textury ---------- */
+const canv=(w,h,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);return c};
+const T=(c,rx=1,ry=1)=>{const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t};
+const cobC=canv(512,512,(x,w,h)=>{
+  x.fillStyle='#17140f';x.fillRect(0,0,w,h);
+  for(let i=0;i<170;i++){
+    const cx=R()*w,cy=R()*h,rx=rr(16,30),ry=rr(13,24),a=R()*3,l=rr(18,34);
+    for(const dx of[-w,0,w])for(const dy of[-h,0,h]){
+      x.save();x.translate(cx+dx,cy+dy);x.rotate(a);
+      const g=x.createRadialGradient(-rx*.3,-ry*.3,2,0,0,rx);
+      g.addColorStop(0,`hsl(32,9%,${l+10}%)`);g.addColorStop(1,`hsl(30,10%,${l-8}%)`);
+      x.fillStyle=g;x.beginPath();x.ellipse(0,0,rx,ry,0,0,7);x.fill();x.restore();
+    }
+  }
+  x.fillStyle='rgba(80,120,55,.2)';for(let i=0;i<600;i++)x.fillRect(R()*w,R()*h,2,2);
+});
+const brickC=canv(512,512,(x,w,h)=>{
+  x.fillStyle='#120f0c';x.fillRect(0,0,w,h);
+  for(let r=0;r<16;r++){let bx=r%2?-48:0;
+    while(bx<w){const bw=rr(72,108)|0,l=rr(16,30);
+      x.fillStyle=`hsl(${rr(25,40)},8%,${l}%)`;x.fillRect(bx+3,r*32+3,bw-6,26);
+      x.fillStyle='rgba(255,255,255,.05)';x.fillRect(bx+3,r*32+3,bw-6,4);
+      bx+=bw;}
+  }
+  for(let i=0;i<45;i++){x.fillStyle=`rgba(70,110,50,${rr(.1,.3)})`;x.fillRect(R()*w,R()*h,rr(3,8),rr(20,90))}
+});
+const woodC=canv(256,256,(x,w,h)=>{
+  for(let i=0;i<4;i++){
+    x.fillStyle=`hsl(28,${rr(28,40)}%,${rr(15,24)}%)`;x.fillRect(i*64,0,64,h);
+    x.strokeStyle='rgba(0,0,0,.35)';
+    for(let k=0;k<14;k++){const sx=i*64+R()*64;x.beginPath();x.moveTo(sx,0);x.bezierCurveTo(sx+rr(-6,6),h*.3,sx+rr(-6,6),h*.7,sx,h);x.stroke()}
+    x.fillStyle='#0a0603';x.fillRect(i*64,0,3,h);
+  }
+});
+const webC=canv(256,256,(x,w,h)=>{
+  x.strokeStyle='rgba(225,230,235,.6)';x.lineWidth=1.2;const n=10;
+  for(let i=0;i<n;i++){const a=i/(n-1)*Math.PI/2;x.beginPath();x.moveTo(0,0);x.lineTo(Math.cos(a)*w*1.4,Math.sin(a)*h*1.4);x.stroke()}
+  for(let r=18;r<w*1.3;r+=rr(14,26)){x.beginPath();
+    for(let i=0;i<n;i++){const a=i/(n-1)*Math.PI/2,q=r*rr(.93,1.05);i?x.lineTo(Math.cos(a)*q,Math.sin(a)*q):x.moveTo(Math.cos(a)*q,Math.sin(a)*q)}
+    x.stroke();}
+});
+const softC=canv(64,64,(x)=>{const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
+const flameC=canv(64,64,(x)=>{const g=x.createRadialGradient(32,36,0,32,32,32);g.addColorStop(0,'rgba(255,250,215,1)');g.addColorStop(.25,'rgba(255,180,60,.9)');g.addColorStop(.6,'rgba(200,70,10,.35)');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,64,64)});
+const bannerC=canv(128,256,(x,w,h)=>{
+  x.fillStyle='#5c1515';x.beginPath();x.moveTo(0,0);x.lineTo(w,0);x.lineTo(w,h*.72);
+  for(let i=w;i>=0;i-=10)x.lineTo(i,h*.72+rr(0,h*.27));x.closePath();x.fill();
+  x.strokeStyle='#a8872e';x.lineWidth=5;x.beginPath();x.arc(w/2,h*.33,30,0,7);x.stroke();
+  x.beginPath();x.moveTo(w/2,h*.2);x.lineTo(w/2,h*.47);x.moveTo(w/2-16,h*.29);x.lineTo(w/2+16,h*.29);x.stroke();
+  for(let i=0;i<9;i++)x.clearRect(rr(8,w-16),rr(20,h*.7),rr(3,9),rr(3,12));
+});
+
+/* ---------- materiály a pomocníci ---------- */
+const M=o=>new THREE.MeshStandardMaterial(o);
+const cache={};
+const DT=DTex(THREE),WALL_TEX='cedic'; // stěny Hrobky: čedič s mořskou solí (dtex.js)
+const stone=(rx,ry)=>cache['s'+rx+ry]||(cache['s'+rx+ry]=(()=>{const t=T(DT.canvas(WALL_TEX),rx,ry),m=M({map:t,bumpMap:t,bumpScale:.05,roughness:.8,color:0xffffff});m.userData.kind='stone';return m})());
+const floor=(rx,ry)=>{const t=T(cobC,rx,ry),m=M({map:t,bumpMap:t,bumpScale:.07,roughness:.9});m.userData.kind='floor';return m};
+// kvádry z kamene a dlažby: textura podle skutečné velikosti a polohy (1 opakování = 4 m), takže cihly na sebe navazují a nejsou natažené
+const WORLDM={stone:DT.mat(WALL_TEX),floor:(()=>{const t=T(cobC);return M({map:t,bumpMap:t,bumpScale:.07,roughness:.9})})()};
+function worldUV(geo,ox,oy,oz,S){const p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;
+  for(let i=0;i<p.count;i++){const x=p.getX(i)+ox,y=p.getY(i)+oy,z=p.getZ(i)+oz,ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i));
+    if(ax>.5)uv.setXY(i,z/S,y/S);else if(ay>.5)uv.setXY(i,x/S,z/S);else uv.setXY(i,x/S,y/S)}
+  uv.needsUpdate=true}
+const woodM=M({map:T(woodC),roughness:.85});
+const ironM=M({color:0x2d2b29,metalness:.8,roughness:.5});
+const darkM=M({color:0x030303,roughness:1});
+const statueM=M({color:0x8d918c,roughness:.95});
+const boneM=M({color:0xd8cfb6,roughness:.8});
+const shroomM=M({color:0x2ad6c0,emissive:0x1fcab0,emissiveIntensity:1.6});
+const stemM=M({color:0xcfe8df,roughness:.7});
+const add=(o,x=0,y=0,z=0,p=scene)=>{o.position.set(x,y,z);p.add(o);return o};
+const box=(w,h,d,m,x,y,z,p)=>{const geo=new THREE.BoxGeometry(w,h,d),k=m&&m.userData&&m.userData.kind;if(k){worldUV(geo,p?0:x,p?0:y,p?0:z,4);m=WORLDM[k]}return add(new THREE.Mesh(geo,m),x,y,z,p)};
+const cyl=(rt,rb,h,m,x,y,z,seg=12,p)=>add(new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,h,seg),m),x,y,z,p);
+const spr=(map,color,s,x,y,z,op=1)=>{const m=new THREE.Sprite(new THREE.SpriteMaterial({map,color,transparent:true,opacity:op,blending:THREE.AdditiveBlending,depthWrite:false}));m.scale.set(s,s,1);return add(m,x,y,z)};
+const flameT=T(flameC),softT=T(softC),webT=T(webC);
+
+/* ---------- kolize ---------- */
+const circles=[],rects=[];
+const AREAS=[]; // podlahy, kde se dá chodit (místnosti, chodby, dveře)
+const GROUND=[]; // vyvýšená místa (stupně), kam se dá vyjít
+const LOCKS=[];let EDITING=false; // zamčené dveře (při stavění jdou projít)
+// ---------- dungeon z editoru: data, patra, výška země (jen dtest.html) ----------
+const DM=window.DMAP,FH=6;let FY=0;
+const flOf=y=>Math.floor((y+1)/FH);
+const LDEF={stairs:{w:2.5,l:9},ladder:{w:1,l:.6},trap:{w:2,l:2}};
+function lfp(L){let w=L.k==='ladder'?1:(+L.w||LDEF[L.k].w),l=L.k==='trap'?w:LDEF[L.k].l;if(L.r%2){const t=w;w=l;l=t}return {x0:L.x-w/2,x1:L.x+w/2,z0:L.z-l/2,z1:L.z+l/2}}
+const inBox=(x,z,a,m=0)=>x>=a.x0+m&&x<=a.x1-m&&z>=a.z0+m&&z<=a.z1-m;
+const holeAt=(x,z,f)=>DM.links.some(L=>((L.k!=='trap'&&L.f===f-1)||(L.k==='trap'&&L.f===f))&&inBox(x,z,lfp(L),.08));
+const stT=(L,x,z)=>{const th=L.r*Math.PI/2;return Math.max(0,Math.min(1,((x-L.x)*Math.sin(th)+(z-L.z)*Math.cos(th))/LDEF.stairs.l+.5))};
+const groundAt=(x,z,y=FY)=>{let best=-60; // nejvyšší podlaha nebo schod pod danou výškou (díry v podlaze = pád o patro níž)
+  for(const r of DM.rooms){const y0=r.f*FH;if(y0>y+.5||y0<=best)continue;if(x<r.x||x>r.x+r.w||z<r.z||z>r.z+r.d)continue;if(holeAt(x,z,r.f))continue;best=y0}
+  for(const L of DM.links){if(L.k!=='stairs'||!inBox(x,z,lfp(L)))continue;const yy=(L.f+stT(L,x,z))*FH;if(yy<=y+.5&&yy>best)best=yy}
+  return best};
+const stairsBlock=(x,z)=>DM.links.some(L=>{if(L.k!=='stairs'||!inBox(x,z,lfp(L)))return false;const yy=(L.f+stT(L,x,z))*FH;return yy>FY+.6&&yy<FY+FH-.6}); // zboku do schodů nejde
+
+function free(x,z){
+  const fF=flOf(FY);if(!AREAS.some(a=>a.f===fF&&x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;
+  if(!EDITING)for(const L of LOCKS)if(L.locked&&L.f===fF&&(L.ax==='x'?(Math.abs(x-L.m)<L.w/2+.2&&Math.abs(z-L.c)<.8):(Math.abs(z-L.m)<L.w/2+.2&&Math.abs(x-L.c)<.8)))return false;
+  if(stairsBlock(x,z))return false;
+  if(typeof solidHit==='function'&&solidHit(x,z))return false;
+  for(const c of circles)if((x-c.x)**2+(z-c.z)**2<c.r*c.r)return false;
+  for(const b of rects)if(Math.abs(x-b.x)<b.w&&Math.abs(z-b.z)<b.d)return false;
+  return true;
+}
+
+/* pochodně */
+const torches=[];
+function torch(x,y,z,ry){
+  const g=add(new THREE.Group(),x,y,z);g.rotation.y=ry;g.updateMatrixWorld();
+  box(.16,.3,.08,ironM,0,0,0,g);
+  const st=cyl(.04,.03,.6,woodM,0,.2,.16,8,g);st.rotation.x=.45;
+  cyl(.11,.05,.14,ironM,0,.47,.29,8,g);
+  const wp=new THREE.Vector3(0,.68,.31);g.localToWorld(wp);
+  const s=spr(flameT,0xffaa55,.6,wp.x,wp.y,wp.z);
+  torches.push({s,p:wp.clone().setY(wp.y+.1),ph:R()*9,k:1});
+}
+const LPOOL=Array.from({length:8},()=>add(new THREE.PointLight(0xff8a3c,0,12,2),0,-50,0));let poolT=-1;
+
+/* ---------- stavebnice místností (stejná jako v Kryptě) ---------- */
+const DW=2.6,DH=4,sr=v=>Math.max(.5,Math.round(v*2)/2);
+function wallX(z,xa,xb,gaps,h){ // zeď podél osy x, v místech gaps jsou dveře
+  let x=xa;
+  for(const gx of[...gaps].sort((a,b)=>a-b)){
+    const g0=gx-DW/2,g1=gx+DW/2;
+    if(g0>x)box(g0-x,h,1,stone(sr((g0-x)/4),sr(h/4)),(x+g0)/2,h/2,z);
+    box(DW,h-DH,1,stone(sr(DW/4),sr((h-DH)/4)),gx,DH+(h-DH)/2,z);
+    box(.5,DH+.4,1.3,stone(.5,1),g0-.2,(DH+.4)/2,z);box(.5,DH+.4,1.3,stone(.5,1),g1+.2,(DH+.4)/2,z);box(DW+1.1,.5,1.32,stone(1,.5),gx,DH+.18,z);
+    AREAS.push({x0:g0+.4,x1:g1-.4,z0:z-1.2,z1:z+1.2,h:DH});x=g1;
+  }
+  if(xb>x)box(xb-x,h,1,stone(sr((xb-x)/4),sr(h/4)),(x+xb)/2,h/2,z);
+}
+const wallZ=(x,za,zb,h)=>box(1,h-.02,zb-za-.1,stone(sr((zb-za)/4),sr(h/4)),x,h/2-.01,(za+zb)/2);
+function room(x0,x1,z0,z1,h,doorsN,doorsS){
+  const w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2;
+  box(w+2,1,doorsN?d:d+2,floor(sr(w/4),sr(d/4)),cx,-.5,cz);box(w+2,1,d+2,stone(sr(w/4),sr(d/4)),cx,h+.5,cz);
+  if(doorsN)wallX(z1+.5,x0-1,x1+1,doorsN,h);if(doorsS)wallX(z0-.5,x0-1,x1+1,doorsS,h);
+  wallZ(x0-.5,z0-1,z1+1,h);wallZ(x1+.5,z0-1,z1+1,h);
+  AREAS.push({x0:x0+.5,x1:x1-.5,z0:z0+.5,z1:z1-.5,h});
+}
+const pillarAt=(x,z,h,r)=>{box(r*2.6,.6,r*2.6,stone(.5,.5),x,.3,z);cyl(r,r*1.1,h-1,stone(1,2),x,(h-1)/2+.6,z,14);box(r*2.6,.5,r*2.6,stone(.5,.5),x,h-.25,z);circles.push({x,z,r:r+.45})};
+function candles(x,z,n){for(let i=0;i<n;i++){const h=rr(.12,.35),cx=x+rr(-.35,.35),cz=z+rr(-.35,.35);cyl(.035,.04,h,M({color:0xefe6cf,roughness:.6}),cx,h/2,cz,8);spr(flameT,0xffc070,.16,cx,h+.06,cz)}}
+function brazier(x,z,col){cyl(.55,.35,.35,ironM,x,1.05,z,14);for(let i=0;i<3;i++){const a=i/3*Math.PI*2,l=cyl(.04,.04,1.1,ironM,x+Math.cos(a)*.3,.5,z+Math.sin(a)*.3,6);l.rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25)}
+  const s=spr(flameT,col||0xff9a40,1.4,x,1.6,z);torches.push({s,p:new THREE.Vector3(x,2,z),ph:R()*9,big:1,col});circles.push({x,z,r:.9})}
+
+/* ---------- pirátské materiály a rekvizity ---------- */
+const goldM=M({color:0xffc84a,emissive:0xd08a10,emissiveIntensity:1.3,metalness:.8,roughness:.25});
+const darkWoodM=M({map:T(woodC),color:0x7a5a40,roughness:.9,side:THREE.DoubleSide});
+const coinM=M({color:0xf2b632,emissive:0x8a5a00,emissiveIntensity:.7,metalness:.85,roughness:.3});
+const sailM=M({color:0xcbbd9a,roughness:1,side:THREE.DoubleSide});
+const ropeM=M({color:0x8a7350,roughness:1});
+const weedM=M({color:0x2f6b3a,roughness:.8,side:THREE.DoubleSide});
+const GHOST=0x50ffb0; // přízračný zelený oheň kapitánovy hrobky
+const vs='varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}';
+// mořská voda: vlnky podle polohy ve světě, takže jezírko i zatopená síň na sebe navazují
+const waterMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uT:{value:0}},
+  vertexShader:'varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.0);vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:`
+varying vec3 vW;uniform float uT;
+void main(){
+  vec2 p=vW.xz*.6;
+  float a=sin(p.x*1.7+uT*.9)+sin(p.y*2.3-uT*1.1)+sin((p.x+p.y)*3.1+uT*1.7)*.5;
+  float c=pow(abs(sin(p.x*4.0+a+uT)*sin(p.y*4.3-a*.7)),6.0);
+  vec3 col=mix(vec3(.02,.11,.13),vec3(.07,.33,.35),a*.18+.5)+vec3(.55,.95,.9)*c*.35;
+  gl_FragColor=vec4(col,.8);
+}`});
+const water=(x0,x1,z0,z1,y)=>{const m=add(new THREE.Mesh(new THREE.PlaneGeometry(x1-x0,z1-z0),waterMat),(x0+x1)/2,y,(z0+z1)/2);m.rotation.x=-Math.PI/2;return m};
+// pirátská vlajka (lebka a zkřížené kosti) – i pro rekvizitu „Prapor“ ve stavění
+const jollyC=canv(128,256,(x,w,h)=>{
+  x.fillStyle='#0d0d10';x.beginPath();x.moveTo(0,0);x.lineTo(w,0);x.lineTo(w,h*.82);
+  for(let i=6;i>=0;i--)x.lineTo(i*w/6,h*(.82+(i%2?.1:0)+R()*.06));x.closePath();x.fill();
+  x.save();x.translate(64,118);x.fillStyle='#e9e2cf';
+  for(const r of[.7,-.7]){x.save();x.rotate(r);x.fillRect(-46,-6,92,12);for(const s of[-1,1]){x.beginPath();x.arc(s*48,-6,8,0,7);x.arc(s*48,6,8,0,7);x.fill()}x.restore()}
+  x.beginPath();x.arc(0,-34,27,0,7);x.fill();x.fillRect(-15,-14,30,16);
+  x.fillStyle='#0d0d10';for(const s of[-1,1]){x.beginPath();x.arc(s*10,-36,7,0,7);x.fill()}
+  x.beginPath();x.moveTo(0,-26);x.lineTo(-4,-19);x.lineTo(4,-19);x.fill();for(let i=-2;i<=2;i++)x.fillRect(i*6-1,-8,2,9);
+  x.restore();
+});
+const banM=new THREE.MeshStandardMaterial({map:T(jollyC),transparent:true,alphaTest:.4,side:THREE.DoubleSide,roughness:.9});
+const banners=[];
+function flag(x,y,z,ry){const p=add(new THREE.Group(),x,y,z);p.rotation.y=ry;add(new THREE.Mesh(new THREE.PlaneGeometry(1.3,2.6),banM),0,-1.3,.08,p);box(1.6,.08,.08,woodM,0,0,.08,p);banners.push({p,ph:banners.length*1.7})}
+function crate(x,z,s=.9,top){const c=box(s,s,s,woodM,x,top?1.35+s/2-.45:s/2,z);c.rotation.y=rr(-.3,.3);if(!top)rects.push({x,z,w:s/2+.3,d:s/2+.3})}
+function barrel(x,z){cyl(.4,.36,1,woodM,x,.5,z,14);for(const y of[.2,.8])cyl(.41,.41,.06,ironM,x,y,z,14);circles.push({x,z,r:.7})}
+function sack(x,z){const m=add(new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),M({color:0x9a8358,roughness:1})),x,.3,z);m.scale.set(1,.8,.85);m.rotation.y=R()*3;circles.push({x,z,r:.55})}
+function cannon(x,z,ry){const g=add(new THREE.Group(),x,0,z);g.rotation.y=ry;
+  box(1.1,.35,1.5,darkWoodM,0,.35,0,g);
+  for(const s of[-1,1])for(const zz of[-.5,.5]){const w=cyl(.22,.22,.1,darkWoodM,s*.6,.22,zz,12,g);w.rotation.z=Math.PI/2}
+  const b=cyl(.17,.25,1.9,ironM,0,.78,.25,14,g);b.rotation.x=Math.PI/2-.12;
+  for(let i=0;i<3;i++)add(new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),ironM),.95+(i%2)*.22,i>1?.34:.13,-.55+i*.12,g);
+  circles.push({x,z,r:1.05})}
+function anchor(x,z,ry){const g=add(new THREE.Group(),x,0,z);g.rotation.set(0,ry,.32);
+  cyl(.09,.09,2.4,ironM,0,1.3,0,8,g);add(new THREE.Mesh(new THREE.TorusGeometry(.22,.05,6,14),ironM),0,2.65,0,g);box(1,.12,.12,ironM,0,2.2,0,g);
+  const arc=add(new THREE.Mesh(new THREE.TorusGeometry(.75,.09,6,18,Math.PI),ironM),0,.85,0,g);arc.rotation.z=Math.PI;
+  for(const s of[-1,1]){const t=cyl(0,.15,.35,ironM,s*.75,.95,0,6,g);t.rotation.z=-s*.5}
+  circles.push({x,z,r:.85})}
+function goldPile(x,z,s=1,glow){const g=add(new THREE.Group(),x,0,z);g.scale.setScalar(s);
+  add(new THREE.Mesh(new THREE.SphereGeometry(.9,14,8,0,Math.PI*2,0,Math.PI/2),coinM),0,0,0,g).scale.y=.45;
+  for(let i=0;i<14;i++){const c=cyl(.09,.09,.025,coinM,rr(-1,1),rr(0,.35),rr(-1,1),10,g);c.rotation.set(rr(-1,1),0,rr(-1,1))}
+  for(const c of[0xff3050,0x30a0ff,0x40ff80])add(new THREE.Mesh(new THREE.OctahedronGeometry(.08),M({color:c,emissive:c,emissiveIntensity:.8})),rr(-.5,.5),.36,rr(-.5,.5),g);
+  if(glow)spr(softT,0xffc040,2.6*s,x,.5,z,.22);
+  circles.push({x,z,r:.85*s})}
+function treasureChest(x,z,ry){const g=add(new THREE.Group(),x,0,z);g.rotation.y=ry;
+  box(.95,.55,.6,woodM,0,.275,0,g);for(const xx of[-.35,.35])box(.06,.57,.62,goldM,xx,.28,0,g);
+  const l=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM),0,.62,-.42,g);l.rotation.set(-1.2,0,Math.PI/2);
+  box(.8,.14,.45,coinM,0,.58,0,g);spr(softT,0xffc040,1.4,x,.8,z,.25);
+  const c=Math.cos(ry),s=Math.sin(ry);rects.push({x,z,w:Math.abs(c)*.5+Math.abs(s)*.35+.05,d:Math.abs(s)*.5+Math.abs(c)*.35+.05})}
+function rowboat(x,y,z,ry,tilt){const g=add(new THREE.Group(),x,y,z);g.rotation.set(0,ry,tilt);
+  const hull=add(new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,3.6,14,1,true,-Math.PI/2,Math.PI),darkWoodM),0,.6,0,g);hull.rotation.x=Math.PI/2;
+  for(const zz of[-.8,.5])box(1.4,.08,.3,darkWoodM,0,.45,zz,g);
+  const oar=cyl(.03,.03,2.4,woodM,.75,.7,0,6,g);oar.rotation.set(Math.PI/2,0,.35);return g}
+function seaweed(x,z,n=5){for(let i=0;i<n;i++){const h=rr(.6,1.6),w=add(new THREE.Mesh(new THREE.PlaneGeometry(.18,h),weedM),x+rr(-.5,.5),h/2,z+rr(-.5,.5));w.rotation.set(0,R()*3,rr(-.25,.25))}}
+function hangingNet(x,y,z,ry){const g=add(new THREE.Group(),x,y,z);g.rotation.y=ry;
+  for(let i=0;i<7;i++){const v=cyl(.012,.012,2.2,ropeM,-1.2+i*.4,-1.1,.05,4,g);v.rotation.z=rr(-.1,.1)}
+  for(let j=0;j<6;j++){const hh=box(2.5,.025,.025,ropeM,0,-.1-j*.4,.05,g);hh.rotation.z=rr(-.05,.05)}}
+function ship(gx,gz){ // vrak kapitánovy lodi, leží napříč sálem a napůl v zemi
+  const g=add(new THREE.Group(),gx,1.2,gz);g.rotation.y=Math.PI/2;
+  const hull=add(new THREE.Mesh(new THREE.CylinderGeometry(3.2,3.2,18,22,1,true,-Math.PI/2,Math.PI),darkWoodM),0,0,0,g);hull.rotation.x=Math.PI/2;
+  box(6.2,.25,18,darkWoodM,0,0,0,g);
+  for(const s of[-1,1])box(.15,.7,18,darkWoodM,s*3.05,.45,0,g);
+  box(5.4,2.6,4.2,darkWoodM,0,1.4,-6.6,g);box(5.8,.3,4.6,darkWoodM,0,2.8,-6.6,g);
+  for(const s of[-1,1])for(const zz of[-7.6,-5.6])box(.05,.5,.7,M({color:0xffb347,emissive:0xff8a1a,emissiveIntensity:1.4}),s*2.73,1.6,zz,g);
+  const mast=cyl(.22,.3,12,woodM,0,6,1,10,g);mast.rotation.x=.16;
+  box(7.5,.2,.2,woodM,0,9.3,1.55,g);
+  const sail=add(new THREE.Mesh(new THREE.PlaneGeometry(7,4.6,8,4),sailM),0,7,1.45,g);sail.rotation.set(.16,0,0);
+  const sp=sail.geometry.attributes.position;for(let i=0;i<sp.count;i++)sp.setZ(i,Math.sin(sp.getX(i)*.9)*.25+rr(-.08,.08));sp.needsUpdate=true;sail.geometry.computeVertexNormals();
+  const fp=add(new THREE.Group(),0,11.9,1.96,g);add(new THREE.Mesh(new THREE.PlaneGeometry(1,2),banM),.6,-.6,0,fp).rotation.z=Math.PI/2;banners.push({p:fp,ph:3});
+  const bow=cyl(.1,.16,5,woodM,0,1.4,10.4,8,g);bow.rotation.x=Math.PI/2-.35;
+  for(const zz of[-3,3]){const r=cyl(.02,.02,9,ropeM,0,5.5,zz,4,g);r.rotation.x=zz>0?-.45:.55}
+  rects.push({x:gx,z:gz,w:9.4,d:3.5});
+}
+
+/* ---------- dungeon z editoru: stavba místo pirátského světa Hrobky (jen dtest.html) ---------- */
+const DTX=DTex(THREE),DPX=DProps(THREE);
+const THEME_WT={krypta:'cihly',pirati:'prkna',jeskyne:'skala',voda:'skala',poklad:'piskovec',chodba:'cihly'};
+const wtOf=r=>(r.wt&&DTX.LIST[r.wt]?r.wt:'')||(DM.wt&&DTX.LIST[DM.wt]?DM.wt:'')||THEME_WT[r.th]||'cihly';
+const WT=.4,portalMat={uniforms:{uT:{value:0}}};
+const BB={x0:1e9,x1:-1e9,z0:1e9,z1:-1e9,y0:1e9};
+for(const r of DM.rooms){BB.x0=Math.min(BB.x0,r.x);BB.x1=Math.max(BB.x1,r.x+r.w);BB.z0=Math.min(BB.z0,r.z);BB.z1=Math.max(BB.z1,r.z+r.d);BB.y0=Math.min(BB.y0,r.f*FH)}
+const roomById=id=>DM.rooms.find(r=>r.id===id);
+function wallLineD(r,s){
+  if(s==='n')return {ax:'x',c:r.z,a:r.x,b:r.x+r.w};if(s==='s')return {ax:'x',c:r.z+r.d,a:r.x,b:r.x+r.w};
+  if(s==='w')return {ax:'z',c:r.x,a:r.z,b:r.z+r.d};return {ax:'z',c:r.x+r.w,a:r.z,b:r.z+r.d};
+}
+function doorPosD(dr){const r=roomById(dr.r);if(!r)return null;const L=wallLineD(r,dr.s);return {ax:L.ax,c:L.c,m:L.a+(+dr.o||0),f:r.f}}
+function gapsD(r,s){const L=wallLineD(r,s),g=[];
+  for(const dr of DM.doors){const p=doorPosD(dr);if(!p||p.f!==r.f||p.ax!==L.ax||Math.abs(p.c-L.c)>.01)continue;const w=+dr.w||2.6,a=p.m-w/2,b=p.m+w/2;if(b<=L.a+1e-6||a>=L.b-1e-6)continue;g.push({a:Math.max(a,L.a),b:Math.min(b,L.b),h:+dr.h||4})}
+  return g.sort((x,y)=>x.a-y.a)}
+function slab(r,y,holes,mat,th){ // deska podlahy nebo stropu s dírami pro schody, žebříky a propadla
+  const sh=new THREE.Shape();sh.moveTo(0,0);sh.lineTo(r.w,0);sh.lineTo(r.w,r.d);sh.lineTo(0,r.d);sh.lineTo(0,0);
+  for(const p of holes){const x0=Math.max(p.x0,r.x),x1=Math.min(p.x1,r.x+r.w),z0=Math.max(p.z0,r.z),z1=Math.min(p.z1,r.z+r.d);if(x1-x0<.05||z1-z0<.05)continue;
+    const a=clamp(x0-r.x,.02,r.w-.02),b=clamp(x1-r.x,.02,r.w-.02),c=clamp(z0-r.z,.02,r.d-.02),d=clamp(z1-r.z,.02,r.d-.02),q=new THREE.Path();
+    q.moveTo(a,c);q.lineTo(a,d);q.lineTo(b,d);q.lineTo(b,c);q.lineTo(a,c);sh.holes.push(q)}
+  const geo=new THREE.ExtrudeGeometry(sh,{depth:th,bevelEnabled:false});geo.rotateX(Math.PI/2);
+  const m=new THREE.Mesh(geo,mat);m.position.set(r.x,y,r.z);scene.add(m);return m}
+const floorM=floor(.25,.25),ceilM=stone(.25,.25);
+const ROOMS=DM.rooms.map(r=>({n:r.n||(r.k==='hall'?'Chodba':'Místnost'),x0:r.x,x1:r.x+r.w,z0:r.z,z1:r.z+r.d,f:r.f}));
+const roomOf=(x,z)=>ROOMS.findIndex(r=>r.f===flOf(FY)&&x>=r.x0&&x<=r.x1&&z>=r.z0&&z<=r.z1);
+for(const r of DM.rooms){
+  const y0=r.f*FH,wm=DTX.mat(wtOf(r));
+  slab(r,y0,DM.links.filter(L=>(L.k!=='trap'&&L.f===r.f-1)||(L.k==='trap'&&L.f===r.f)).map(lfp),floorM,.25);
+  slab(r,y0+r.h+.3,DM.links.filter(L=>L.k!=='trap'&&L.f===r.f).map(lfp),ceilM,.3);
+  AREAS.push({x0:r.x+WT+.35,x1:r.x+r.w-WT-.35,z0:r.z+WT+.35,z1:r.z+r.d-WT-.35,h:r.h,f:r.f,y0});
+  for(const s of ['n','s','w','e']){
+    const Lw=wallLineD(r,s),gaps=gapsD(r,s),segs=[];let cur=Lw.a;
+    for(const g of gaps){if(g.a>cur+1e-6)segs.push([cur,g.a,0,r.h]);if(g.h<r.h-1e-6)segs.push([g.a,g.b,g.h,r.h]);cur=Math.max(cur,g.b)}
+    if(Lw.b>cur+1e-6)segs.push([cur,Lw.b,0,r.h]);
+    const inw=(s==='n'||s==='w')?WT/2:-WT/2;
+    for(const [a,b,h0,h1] of segs){const len=b-a,mid=(a+b)/2,hh=h1-h0,yc=y0+h0+hh/2,px=Lw.ax==='x'?mid:Lw.c+inw,pz=Lw.ax==='x'?Lw.c+inw:mid;
+      const geo=Lw.ax==='x'?new THREE.BoxGeometry(len,hh,WT):new THREE.BoxGeometry(WT,hh,len);DTX.worldUV(geo,px,yc,pz,4);
+      const m=new THREE.Mesh(geo,wm);m.position.set(px,yc,pz);scene.add(m)}
+    if(r.k!=='hall'&&(s==='w'||s==='e')&&r.d>=4&&r.h>=4){const mz=(Lw.a+Lw.b)/2;if(!gaps.some(g=>mz>g.a-1.2&&mz<g.b+1.2))torch(s==='w'?r.x+WT+.05:r.x+r.w-WT-.05,y0+3.2,mz,s==='w'?Math.PI/2:-Math.PI/2)}
+  }
+}
+// start hráče (předmět 'start' z editoru, jinak střed první místnosti v přízemí)
+const startIt=DM.items.find(i=>i.t==='start');
+const START0=startIt?{x:+startIt.x,y:startIt.f*FH,z:+startIt.z,r:+startIt.r||0}:(()=>{const r=DM.rooms.find(q=>q.f===0&&q.k!=='hall')||DM.rooms[0];return {x:r.x+r.w/2,y:r.f*FH,z:r.z+r.d/2,r:0}})();
+// vzdálenost místností od startu (kvůli tomu, ze které strany zamčených dveří padá klíč)
+function doorRooms(dr){const p=doorPosD(dr);if(!p)return [];return DM.rooms.filter(r=>r.f===p.f&&['n','s','w','e'].some(s=>{const L=wallLineD(r,s);return L.ax===p.ax&&Math.abs(L.c-p.c)<.01&&p.m>L.a&&p.m<L.b}))}
+const RDIST={};{
+  const at=(x,z,f)=>DM.rooms.find(r=>r.f===f&&x>=r.x&&x<=r.x+r.w&&z>=r.z&&z<=r.z+r.d);
+  const edges=[];for(const dr of DM.doors){const rs=doorRooms(dr);for(const a of rs)for(const b of rs)if(a!==b)edges.push([a.id,b.id])}
+  for(const L of DM.links){const a=at(L.x,L.z,L.f),b=at(L.x,L.z,L.k==='trap'?L.f-1:L.f+1);if(a&&b)edges.push([a.id,b.id],[b.id,a.id])}
+  const s0=at(START0.x,START0.z,flOf(START0.y+.4));if(s0){RDIST[s0.id]=0;const q=[s0.id];while(q.length){const id=q.shift();for(const [a,b] of edges)if(a===id&&RDIST[b]===undefined){RDIST[b]=RDIST[a]+1;q.push(b)}}}
+}
+// dveře: kamenný rám, průchod; zamčené dveře = křídlo, které se otevře klíčem z poslední příšery v místnosti
+for(const dr of DM.doors){
+  const p=doorPosD(dr);if(!p)continue;const y0=p.f*FH,w0=+dr.w||2.6,H=Math.min(+dr.h||4,(roomById(dr.r)||{h:5}).h),ax=p.ax;
+  AREAS.push(ax==='x'?{x0:p.m-w0/2+.35,x1:p.m+w0/2-.35,z0:p.c-WT-.9,z1:p.c+WT+.9,h:H,f:p.f,y0}:{x0:p.c-WT-.9,x1:p.c+WT+.9,z0:p.m-w0/2+.35,z1:p.m+w0/2-.35,h:H,f:p.f,y0});
+  if(dr.k==='open')continue;
+  const put=(w,h,d,m,a,y)=>{const g=ax==='x'?new THREE.BoxGeometry(w,h,d):new THREE.BoxGeometry(d,h,w);const mm=new THREE.Mesh(g,m);mm.position.set(ax==='x'?a:p.c,y,ax==='x'?p.c:a);scene.add(mm)};
+  put(.45,H+.3,WT*2+.3,stone(.5,1),p.m-w0/2-.1,y0+(H+.3)/2);put(.45,H+.3,WT*2+.3,stone(.5,1),p.m+w0/2+.1,y0+(H+.3)/2);put(w0+.9,.45,WT*2+.32,stone(1,.5),p.m,y0+H+.1);
+  if(!dr.lock)continue;
+  const rs=doorRooms(dr).sort((a,b)=>(RDIST[a.id]??99)-(RDIST[b.id]??99)),from=rs[0],to=rs[1]||rs[0];
+  const sg=from?(Math.sign((ax==='x'?from.z+from.d/2:from.x+from.w/2)-p.c)||1):1,w=w0-.1,piv=new THREE.Group(),r0=ax==='x'?0:-Math.PI/2;
+  piv.position.set(ax==='x'?p.m-w0/2+.05:p.c,y0,ax==='x'?p.c:p.m-w0/2+.05);piv.rotation.y=r0;scene.add(piv);
+  box(w,H-.05,.16,woodM,w/2,(H-.05)/2,0,piv);for(const yy of[.6,2,3.4])if(yy<H-.2)box(w,.12,.2,ironM,w/2,yy,0,piv);box(.34,.44,.24,goldM,w-.4,1.6,0,piv);
+  LOCKS.push({room:from?DM.rooms.indexOf(from):-1,ax,m:p.m,c:p.c,w:w0,f:p.f,gx:p.m,z:p.c,piv,r0,locked:true,dropped:false,to:to?(to.n||'Chodba'):'',
+    sx:ax==='x'?p.m:p.c+sg*1.7,sz:ax==='x'?p.c+sg*1.7:p.m});
+}
+// schody, žebříky, propadla
+for(const L of DM.links){const g=new THREE.Group();g.position.set(L.x,L.f*FH,L.z);g.rotation.y=L.r*Math.PI/2;scene.add(g);
+  if(L.k==='stairs'){const w=+L.w||2.5,l=LDEF.stairs.l,n=20,ri=FH/n,ru=l/n;for(let i=0;i<n;i++)box(w,(i+1)*ri,ru,stone(.5,.5),0,(i+1)*ri/2,-l/2+ru*(i+.5),g)}
+  else if(L.k==='ladder'){const H=FH+1;for(const sd of[-1,1])box(.08,H,.08,woodM,sd*.42,H/2,0,g);for(let y=.35;y<H;y+=.35)box(.84,.05,.06,woodM,0,y,0,g)}
+  else{const w=+L.w||2,t=.15;box(w+2*t,.12,t,woodM,0,.06,-w/2-t/2,g);box(w+2*t,.12,t,woodM,0,.06,w/2+t/2,g);box(t,.12,w,woodM,-w/2-t/2,.06,0,g);box(t,.12,w,woodM,w/2+t/2,.06,0,g)}}
+
+let chestOpen=false,lidA=0;const lidP={rotation:{x:0}};
+
+/* pavučiny */
+const webM=new THREE.MeshBasicMaterial({map:webT,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.75});
+
+/* prach a mořská mlha ve vzduchu (po celé hrobce) */
+const DN=700,dpos=new Float32Array(DN*3);
+for(let i=0;i<DN;i++){dpos[i*3]=rr(BB.x0,BB.x1);dpos[i*3+1]=rr(BB.y0,BB.y0+11);dpos[i*3+2]=rr(BB.z0,BB.z1)}
+const dGeo=new THREE.BufferGeometry();dGeo.setAttribute('position',new THREE.BufferAttribute(dpos,3));
+scene.add(new THREE.Points(dGeo,new THREE.PointsMaterial({size:.06,map:softT,color:0xbfe8e0,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false})));
+
+
+/* ---------- postava (s místy pro výbavu) ---------- */
+function makeHero(mat,look){
+  look=look||{};
+  const S=c=>mat||M({color:c,roughness:.75});
+  const m={skin:S(look.skin||0xd9a27a),tunic:S(look.shirt||0x6e2f24),cowl:S(0x263852),pants:S(0x3a3128),shin:S(0x3a3128),boot:S(0x3b2a1c),
+    leather:S(0x7d522e),hair:S(0x3a2312),eye:S(0x15110e),hand:S(look.skin||0xd9a27a),bracer:S(0x7d522e)};
+  const g=new THREE.Group(),body=new THREE.Group();g.rotation.order='YXZ';body.position.y=.95;g.add(body);
+  const a=(p,geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,p);
+  const piv=(p,x=0,y=0,z=0)=>add(new THREE.Group(),x,y,z,p);
+  a(body,new THREE.CylinderGeometry(.17,.15,.2,14),m.pants,0,.02);
+  const torso=piv(body,0,.1);
+  a(torso,new THREE.CylinderGeometry(.205,.165,.48,14),m.tunic,0,.24);
+  a(torso,new THREE.TorusGeometry(.17,.028,6,18),m.leather,0,.03).rotation.x=Math.PI/2;
+  a(torso,new THREE.SphereGeometry(.205,14,8,0,Math.PI*2,0,Math.PI/2),m.tunic,0,.47).scale.y=.45;
+  a(torso,new THREE.TorusGeometry(.13,.06,8,16),m.cowl,0,.53).rotation.x=Math.PI/2;
+  a(torso,new THREE.CylinderGeometry(.05,.06,.1,10),m.skin,0,.59);
+  const head=piv(torso,0,.7);
+  a(head,new THREE.SphereGeometry(.125,18,14),m.skin).scale.set(1,1.12,1.04);
+  a(head,new THREE.SphereGeometry(.135,18,12,0,Math.PI*2,0,Math.PI*.52),m.hair,0,.025,-.012);
+  a(head,new THREE.SphereGeometry(.13,14,10),m.hair,0,-.02,-.035).scale.set(1,1.02,.9);
+  for(const s of[-1,1]){
+    a(head,new THREE.SphereGeometry(.018,8,6),m.eye,s*.045,.015,.118);
+    a(head,new THREE.SphereGeometry(.03,8,6),m.skin,s*.125,0,0);
+    a(head,new THREE.BoxGeometry(.045,.012,.012),m.hair,s*.045,.05,.122);
+  }
+  a(head,new THREE.ConeGeometry(.022,.05,8),m.skin,0,-.02,.135).rotation.x=Math.PI/2;
+  a(head,new THREE.BoxGeometry(.04,.008,.01),m.eye,0,-.065,.122);
+  const legs=[];
+  for(const s of[-1,1]){
+    const hip=piv(body,s*.09,-.04);
+    a(hip,new THREE.CapsuleGeometry(.078,.26,4,10),m.pants,0,-.2);
+    const knee=piv(hip,0,-.42);
+    a(knee,new THREE.CapsuleGeometry(.066,.24,4,10),m.shin,0,-.16);
+    a(knee,new THREE.CylinderGeometry(.085,.08,.2,12),m.boot,0,-.33);
+    a(knee,new THREE.BoxGeometry(.12,.08,.24),m.boot,0,-.46,.05);
+    legs.push({hip,knee});
+  }
+  const arms=[],bracers=[];
+  for(const s of[-1,1]){
+    const sp=piv(torso,s*.255,.42);sp.rotation.z=s*.1;
+    a(sp,new THREE.SphereGeometry(.078,10,8),m.tunic);
+    a(sp,new THREE.CapsuleGeometry(.058,.2,4,10),m.tunic,0,-.15);
+    const el=piv(sp,0,-.31);
+    a(el,new THREE.CapsuleGeometry(.05,.17,4,10),m.skin,0,-.12);
+    const br=a(el,new THREE.CylinderGeometry(.064,.06,.13,10),m.bracer,0,-.18);br.visible=false;br.userData.keep=1;bracers.push(br);
+    a(el,new THREE.SphereGeometry(.057,10,8),m.hand,0,-.29);
+    arms.push({sp,el});
+  }
+  // místa, kam se věší výbava (každé se při převlékání vyprázdní)
+  const at={head:piv(head),neck:piv(torso),chest:piv(torso),back:piv(torso,0,.27,-.2),cape:piv(torso,0,.5,-.21),
+    handR:piv(arms[1].el,0,-.3,0),front:piv(torso,-.12,.3,.54),armL:piv(arms[0].el,-.085,-.16,0),wristR:piv(arms[1].el,0,-.2,0),
+    thighL:piv(legs[0].hip),thighR:piv(legs[1].hip),kneeL:piv(legs[0].knee),kneeR:piv(legs[1].knee),bootL:piv(legs[0].knee),bootR:piv(legs[1].knee)};
+  let lantern=null;
+  if(!mat){ // lucerna visí u pasu, ruce zůstanou volné pro zbraň a štít
+    lantern=piv(body,-.25,.02,.05);
+    a(lantern,new THREE.TorusGeometry(.035,.007,6,12,Math.PI),m.eye,0,.0);
+    a(lantern,new THREE.ConeGeometry(.065,.05,4),m.eye,0,-.03).rotation.y=Math.PI/4;
+    a(lantern,new THREE.BoxGeometry(.08,.11,.08),M({color:0xffd08a,emissive:0xffa640,emissiveIntensity:2.4}),0,-.11);
+    a(lantern,new THREE.BoxGeometry(.1,.02,.1),m.eye,0,-.175);
+    lantern.add(add(new THREE.PointLight(0xffc070,1.5,9,2),0,-.1,.1));
+  }
+  return {g,body,torso,head,legs,arms,bracers,lantern,at,m,phase:0,cape:null,shield:false};
+}
+function animHero(h,sp,dt,t,air){
+  const a=Math.min(1,sp/2.6),run=clamp((sp-2.6)/2.6,0,1);
+  h.phase+=dt*sp*2.6;const ph=h.phase,amp=.55+.25*run;
+  h.legs.forEach((L,i)=>{const o=ph+i*Math.PI;
+    L.hip.rotation.x=air?(i?-.6:.2):Math.sin(o)*amp*a;
+    L.knee.rotation.x=air?(i?1:.4):.05+(.1+Math.max(0,-Math.cos(o))*(.9+run*.5))*a;});
+  h.arms.forEach((A,i)=>{const s=Math.sin(ph+i*Math.PI);
+    if(i===0&&h.shield){A.sp.rotation.x=-.5+s*.1*a;A.sp.rotation.z=-.32;A.el.rotation.x=-1.05}
+    else{A.sp.rotation.x=-s*amp*.9*a+Math.sin(t*1.6+i)*.02;A.sp.rotation.z=(i?1:-1)*.1;A.el.rotation.x=-.15-.5*a-.3*run}});
+  if(h.twoHand){const R=h.arms[1],Lf=h.arms[0],b=Math.sin(t*1.6)*.025,w=h.at.handR.children[0]; // Železný hněv v pravé ruce u boku, ostří šikmo nahoru a ven (podle sošky od uživatele)
+    if(!h.attacking){R.sp.rotation.set(-.3+b,0,.25);R.el.rotation.x=-1.0;
+      if(w&&w.userData.axe){w.userData.axe.rotation.y=-Math.PI/2;h.g.updateMatrixWorld(true);const qh=h.g.getWorldQuaternion(_q1).invert().multiply(h.at.handR.getWorldQuaternion(_q2));w.quaternion.copy(qh.invert().multiply(AXE_LOW)).multiply(_qa.copy(w.userData.axe.quaternion).invert())}}
+    else if(w&&w.userData.axe)w.rotation.set(w.userData.rx,0,0)}
+  {const w=h.at&&h.at.handR.children[0];if(!h.twoHand&&!h.attacking&&w&&w.userData.axe&&w.userData.axe.rotation.y!==-Math.PI/2){w.rotation.set(w.userData.rx,0,0);w.userData.axe.rotation.y=-Math.PI/2}} // po seku zpět do klidu
+  if(h.lantern)h.lantern.rotation.x=Math.sin(ph*2)*.25*a;
+  if(h.cape)h.cape.rotation.x=.08+.45*a+.25*run+Math.sin(t*2.3)*.03;
+  h.body.position.y=.95+Math.abs(Math.sin(ph))*.045*a-.03*run+Math.sin(t*2)*.004;
+  h.torso.rotation.set(.06*a+.12*run,Math.sin(ph)*.1*a,0);h.head.rotation.x=-.05*a-.08*run;
+}
+// 3 navazující seky: 1. zprava doleva, 2. zleva doprava, 3. shora dolů s výpadem
+// Železný hněv v klidu: topůrko z rukou šikmo dolů, dopředu a přes tělo, ostří k zemi
+const AXE_LOW=(()=>{const Y=new THREE.Vector3(.5,.8,.3).normalize(),X=new THREE.Vector3(0,0,1).addScaledVector(Y,-Y.z).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_q1=new THREE.Quaternion(),_q2=new THREE.Quaternion(),_qa=new THREE.Quaternion();
+const COMBO=[{dur:.36,imp:.42,mul:1,reach:2.2,kb:.35},{dur:.36,imp:.42,mul:1.2,reach:2.2,kb:.45},{dur:.56,imp:.5,mul:1.8,reach:2.6,kb:1}];
+function atkPose(h,i,k){
+  const A=h.arms[1],T=h.torso,sm=x=>x*x*(3-2*x),p=sm(clamp((k-.18)/.34,0,1)),w=k<.75?1:1-sm((k-.75)/.25),L=(x,y)=>x+(y-x)*p,mix=(o,v)=>o+(v-o)*w;
+  let sx,sz,ex,ty=0,tx=T.rotation.x;
+  if(i===0){sx=-1.45;sz=L(1.1,-.7);ex=-.25;ty=L(.6,-.7)}
+  else if(i===1){sx=-1.35;sz=L(-.7,1.1);ex=-.35;ty=L(-.6,.7)}
+  else{sx=L(-3,-.7);sz=.15;ex=L(-.6,-.1);tx=L(-.15,.35)}
+  A.sp.rotation.x=mix(A.sp.rotation.x,sx);A.sp.rotation.z=mix(.1,sz);A.el.rotation.x=mix(A.el.rotation.x,ex);
+  T.rotation.y=mix(T.rotation.y,ty);T.rotation.x=mix(T.rotation.x,tx);
+  const wp=h.at&&h.at.handR.children[0]; // sekery: při 1. a 2. seku míří sekera v prodloužení paže, ostřím po směru seku (ne kolmo nahoru)
+  if(wp&&wp.userData.axe){if(i<2){wp.rotation.set(Math.PI,0,0);wp.userData.axe.rotation.y=i===0?Math.PI:0}else{wp.rotation.set(wp.userData.rx,0,0);wp.userData.axe.rotation.y=-Math.PI/2}}
+}
+
+/* ---------- předměty: stejná id jako na planetě ---------- */
+const RAR={common:['Základní','#9aa1ad'],uncommon:['Obyčejný','#3fbf5f'],rare:['Vzácný','#3a8dff'],epic:['Epický','#a24bff'],legend:['Legendární','#ffc300'],divine:['Božský','#ffffff']};
+const ITEMS={
+  boss_sword:{name:'Zubatý meč ze záhrobí',slot:'weapon',icon:'🗡️',rarity:'rare',dmg:2.5},
+  repair_hat:{name:'Klobouk opraváře',slot:'helmet',icon:'🧢',img:'img/klobouk-opravare.png',rarity:'rare'},
+  basic_sword:{name:'Obyčejný meč',slot:'weapon',icon:'⚔️',rarity:'common',dmg:1.2},
+  basic_sword_g:{name:'Obyčejný meč',slot:'weapon',icon:'⚔️',rarity:'uncommon',dmg:1.3},
+  herb:{name:'Léčivá bylina',slot:'bag',icon:'🌿',stack:'herbs',rarity:'common'},
+  meds:{name:'Antibiotika',slot:'bag',icon:'💊',stack:'meds',rarity:'uncommon',use:'heal'},
+  grain:{name:'Obilí',slot:'bag',icon:'🌾',stack:'grain',rarity:'common'},
+  bread:{name:'Chleba',slot:'bag',icon:'🍞',stack:'bread',rarity:'common',use:'eat'},
+  earth_heart_1:{name:'Srdce země',slot:'talisman',icon:'💚',img:'img/srdce-zeme-1.png',rarity:'epic',dmgAdd:1.5},
+  earth_heart_2:{name:'Srdce země',slot:'talisman',icon:'💙',img:'img/srdce-zeme-2.png',rarity:'rare',dmgAdd:1.2},
+  earth_heart_3:{name:'Srdce země',slot:'talisman',icon:'💚',img:'img/srdce-zeme-3.png',rarity:'uncommon',dmgAdd:1},
+  founder_cape:{name:'Plášť zakladatele',slot:'banner',icon:'🧥',img:'img/plast-zakladatele.png',rarity:'legend',hp:50},
+  arena_shield:{name:'Štít podsvětí',slot:'shield',icon:'🛡️',img:'img/stit-areny.png',rarity:'epic',block:.25},
+  arena_boots:{name:'Boty podsvětí',slot:'boots',icon:'🥾',img:'img/boty-areny.png',rarity:'legend',hp:30},
+  golem_vest:{name:'Lávová golemová vesta',slot:'armor',icon:'🦺',img:'img/lavova-vesta.png',rarity:'legend',hp:100,crit:.2,dodge:.1}};
+const TIERED={ // šedá / zelená (_u) / modrá (_r)
+  wood_sword_1:['Dřevěný cvičák','weapon','🗡️','drevo-mec-1',[{dmg:1.3},{dmg:1.4},{dmg:1.6}]],
+  wood_sword_2:['Dřevěný meč s provazem','weapon','🗡️','drevo-mec-2',[{dmg:1.3,hit:.05},{dmg:1.4,hit:.08},{dmg:1.6,hit:.12}]],
+  wood_sword_3:['Zubatá dřevěná šavle','weapon','🗡️','drevo-mec-3',[{dmg:1.4,hit:-.05},{dmg:1.5,hit:-.03},{dmg:1.8}]],
+  cloth_pants_1:['Roztřepené kraťasy','pants','👖','platno-kalhoty-1',[{hp:5},{hp:8},{hp:12}]],
+  cloth_pants_2:['Záplatované kalhoty','pants','👖','platno-kalhoty-2',[{hp:7},{hp:10},{hp:15}]],
+  cloth_pants_3:['Vybledlé kalhoty s kapsou','pants','👖','platno-kalhoty-3',[{hp:5,sta:10},{hp:8,sta:15},{hp:12,sta:25}]],
+  cloth_gloves_1:['Bezprsté rukavice','gloves','🧤','platno-rukavice-1',[{hp:5},{hp:8},{hp:12}]],
+  cloth_gloves_2:['Rukavice s koženou dlaní','gloves','🧤','platno-rukavice-2',[{hp:3,atk:1},{hp:5,atk:2},{hp:8,atk:3}]],
+  cloth_gloves_3:['Pletené rukavice s přezkou','gloves','🧤','platno-rukavice-3',[{hp:5,def:.05},{hp:8,def:.08},{hp:12,def:.12}]],
+  wood_shield_1:['Štít s bílým křížem','shield','🛡️','drevo-stit-1',[{block:.10},{block:.13},{block:.17}]],
+  wood_shield_2:['Štít s bílým pruhem','shield','🛡️','drevo-stit-2',[{block:.10,hp:3},{block:.13,hp:5},{block:.17,hp:8}]],
+  wood_shield_3:['Světlý štít s kovanou puklicí','shield','🛡️','drevo-stit-3',[{block:.12,sta:-5},{block:.16,sta:-5},{block:.21,sta:-5}]],
+  wood_shield_4:['Runový štít','shield','🛡️','drevo-stit-4',[{block:.10,def:.03},{block:.13,def:.05},{block:.17,def:.08}]],
+  cloth_pack_1:['Pytel na provaze','backpack','🎒','platno-batoh-1',[{slots:2},{slots:4},{slots:7}]],
+  cloth_pack_2:['Kožený batoh s přezkami','backpack','🎒','platno-batoh-2',[{slots:3},{slots:6},{slots:10}]],
+  cloth_pack_3:['Pletený batoh','backpack','🎒','platno-batoh-3',[{slots:2,hp:5},{slots:5,hp:8},{slots:8,hp:12}]]};
+for(const [k,[name,slot,icon,img,t]] of Object.entries(TIERED))t.forEach((u,n)=>{ITEMS[k+['','_u','_r'][n]]={name,slot,icon,img:'img/'+img+'.png',rarity:['common','uncommon','rare'][n],...u}});
+const tierOf=id=>/_r$/.test(id||'')?2:/_u$/.test(id||'')?1:0,baseOf=id=>String(id||'').replace(/_[ur]$/,'');
+const statTxt=it=>it.axeTxt||[it.slot==='weapon'?`Útok ${Math.round(it.dmg*10)}`:'',it.dmgAdd?`+${String(it.dmgAdd).replace('.',',')} útok`:'',it.hit?`${it.hit>0?'+':'−'}${Math.round(Math.abs(it.hit)*100)} % zásah`:'',
+  it.block?`${Math.round(it.block*100)} % blok`:'',it.crit?`+${Math.round(it.crit*100)} % kritický zásah`:'',it.dodge?`+${Math.round(it.dodge*100)} % úhyb`:'',it.slots?`+${it.slots} políček`:'',it.hp?`+${it.hp} HP`:'',it.atk?`+${it.atk} útok`:'',it.def?`nepřítel trefí o ${Math.round(it.def*100)} % méně`:'',
+  it.use==='eat'?'+20 HP':'',it.use==='heal'?'vyléčí všechny životy':''].filter(Boolean).join(' · ')||'bez bonusu';
+const SLOTS=[['talisman','Talisman','🧿'],['helmet','Helma','⛑️'],['necklace','Náhrdelník','📿'],['weapon','Zbraň','🗡️'],['armor','Brnění / vesta','🦺'],['shield','Štít','🛡️'],
+  ['gloves','Rukavice','🧤'],['pants','Kalhoty','👖'],['bracelet','Náramek','⌚'],['backpack','Batoh','🎒'],['boots','Boty','🥾'],['banner','Banner','🚩']];
+for(const [k,a] of Object.entries(AXE_ITEMS))ITEMS[k]={name:a.name,slot:'weapon',icon:'🪓',img:a.img,rarity:a.rarity,dmg:a.atk/10,crit:a.crit||0,twoHand:!!a.twoHand,axeTxt:axeStats(k)}; // sekery (sekery.js)
+const BAG=Array.from({length:20},(_,i)=>'bag'+(i+1));
+
+/* ---------- výbava vidět na postavě ---------- */
+const rcol=id=>RAR[(ITEMS[id]||{}).rarity||'common'][1];
+function makeWeapon(id){
+  if(AXE_ITEMS[id]){const w=new THREE.Group(),ax=makeAxeItem(id),a=AXE_ITEMS[id];ax.rotation.y=-Math.PI/2;if(a.twoHand)ax.scale.setScalar(.85);w.add(ax);w.rotation.x=Math.PI/2;w.userData.rx=Math.PI/2;w.userData.axe=ax;return w} // sekera: ostří dolů
+  const g=new THREE.Group(),b=baseOf(id),t=tierOf(id),rc=rcol(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
+  const steel=M({color:0xc9ced6,metalness:.85,roughness:.25}),wood=M({color:0x8b5a2b,roughness:.8}),grip=M({color:0x3b2414,roughness:.9});
+  A(new THREE.CylinderGeometry(.022,.022,.16,8),grip);
+  if(b==='boss_sword'){
+    const bl=M({color:0x2a2233,metalness:.6,roughness:.4,emissive:0x5a0f1f,emissiveIntensity:.9});
+    A(new THREE.BoxGeometry(.15,.025,.035),M({color:0x1a1a1a,metalness:.7}),0,.09);A(new THREE.BoxGeometry(.075,.9,.018),bl,0,.55);
+    for(let i=0;i<6;i++)A(new THREE.ConeGeometry(.025,.08,4),bl,.05,.2+i*.13).rotation.z=-1.2;
+    A(new THREE.ConeGeometry(.038,.13,4),bl,0,1.06);
+  }else if(b==='basic_sword'){
+    A(new THREE.BoxGeometry(.16,.025,.04),steel,0,.09);A(new THREE.BoxGeometry(.055,.75,.014),steel,0,.48);A(new THREE.ConeGeometry(.028,.09,4),steel,0,.9);
+    A(new THREE.SphereGeometry(.03,8,6),steel,0,-.09);
+    if(id==='basic_sword_g'){A(new THREE.SphereGeometry(.026,10,8),M({color:0x3fbf5f,emissive:0x2a9a45,emissiveIntensity:1.5}),0,.09,.02);grip.color.set(0x1f5a2c)}
+  }else if(b==='wood_sword_3'){
+    const dw=M({color:0x6a4122,roughness:.85});grip.color.set(0x5a3418);
+    A(new THREE.BoxGeometry(.12,.03,.04),dw,0,.09);
+    for(let i=0;i<4;i++){const s=A(new THREE.BoxGeometry(.075,.2,.025),dw,.012*i*i,.2+i*.18);s.rotation.z=-.08*i;}
+  }else{ // dřevěné meče 1 a 2
+    A(new THREE.BoxGeometry(.11,.03,.04),wood,0,.09);A(new THREE.BoxGeometry(.07,.62,.03),wood,0,.41).rotation.z=.02;A(new THREE.ConeGeometry(.035,.08,4),wood,0,.76);
+    if(b==='wood_sword_2')for(let i=0;i<4;i++)A(new THREE.TorusGeometry(.026,.007,5,10),M({color:0xc9b48a}),0,-.06+i*.04).rotation.x=Math.PI/2;
+  }
+  if(t||b==='boss_sword')A(new THREE.BoxGeometry(.014,.42,.03),M({color:rc,emissive:rc,emissiveIntensity:1.4}),0,.45); // runa podle rarity
+  g.rotation.x=Math.PI/2;return g;
+}
+function makeShield(id){
+  const g=new THREE.Group(),f=add(new THREE.Group(),0,0,0,g),b=baseOf(id),t=tierOf(id),rc=rcol(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,f);
+  f.rotation.z=Math.PI/2; // čelo štítu míří ven z ruky
+  if(id==='arena_shield'){
+    A(new THREE.CylinderGeometry(.34,.34,.05,20),M({color:0x2a0d10,metalness:.6,roughness:.45}));
+    A(new THREE.TorusGeometry(.34,.025,6,24),M({color:rc,metalness:.7,roughness:.3}),0,.01).rotation.x=Math.PI/2;
+    A(new THREE.SphereGeometry(.08,12,8),M({color:0xff3030,emissive:0xd01010,emissiveIntensity:1.6}),0,.04);
+    for(let i=0;i<6;i++){const a=i/6*Math.PI*2;A(new THREE.ConeGeometry(.03,.1,5),M({color:0x111111,metalness:.8}),Math.cos(a)*.25,.06,Math.sin(a)*.25)}
+  }else{
+    A(new THREE.CylinderGeometry(.29,.29,.045,18),M({color:b==='wood_shield_3'?0xb08a5a:0x6b4422,roughness:.85}));
+    A(new THREE.TorusGeometry(.29,.02,6,24),t?M({color:rc,metalness:.5,roughness:.35}):ironM,0,.01).rotation.x=Math.PI/2;
+    const wh=M({color:0xeeeae0,roughness:.8});
+    if(b==='wood_shield_1'){A(new THREE.BoxGeometry(.46,.012,.08),wh,0,.03);A(new THREE.BoxGeometry(.08,.012,.46),wh,0,.03)}
+    if(b==='wood_shield_2')A(new THREE.BoxGeometry(.1,.012,.54),wh,0,.03);
+    if(b==='wood_shield_3')A(new THREE.SphereGeometry(.08,12,8,0,Math.PI*2,0,Math.PI/2),M({color:0x9aa0a8,metalness:.85,roughness:.3}),0,.02);
+    if(b==='wood_shield_4')for(let i=0;i<4;i++){const a=i/4*Math.PI*2+.4;A(new THREE.BoxGeometry(.05,.012,.09),M({color:0x7ff2dc,emissive:0x3fd8c0,emissiveIntensity:1.5}),Math.cos(a)*.17,.03,Math.sin(a)*.17).rotation.y=a}
+  }
+  return g;
+}
+function makePack(id){
+  const g=new THREE.Group(),b=baseOf(id),t=tierOf(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
+  if(b==='cloth_pack_1'){A(new THREE.SphereGeometry(.2,12,10),M({color:0xa08c62,roughness:.95}),0,-.02,-.04).scale.set(.95,1.15,.7);A(new THREE.TorusGeometry(.06,.014,6,12),M({color:0xc9b48a}),0,.2,-.04).rotation.x=Math.PI/2}
+  else if(b==='cloth_pack_3'){const w=M({color:0x9c7b48,roughness:.95});A(new THREE.BoxGeometry(.3,.34,.17),w);for(const y of[-.1,0,.1])A(new THREE.BoxGeometry(.31,.015,.175),M({color:0x5e4526}),0,y)}
+  else{A(new THREE.BoxGeometry(.32,.36,.17),M({color:0x6e4526,roughness:.8}));for(const x of[-.08,.08])A(new THREE.BoxGeometry(.04,.05,.02),M({color:0xb9bec6,metalness:.8,roughness:.3}),x,.02,-.09);
+    A(new THREE.CylinderGeometry(.085,.085,.4,12),M({color:0x8f7d5a}),0,.23,0).rotation.z=Math.PI/2}
+  if(t)A(new THREE.BoxGeometry(.32,.05,.02),M({color:rcol(id),emissive:rcol(id),emissiveIntensity:.5}),0,.12,-.095);
+  return g;
+}
+function dressHero(h,gear){
+  for(const a of Object.values(h.at))a.clear();
+  h.cape=null;h.shield=!!gear.shield;h.armShield=null;h.blockShield=null;h.twoHand=!!(AXE_ITEMS[gear.weapon]||{}).twoHand;
+  const A=(p,geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,p);
+  const tint=id=>M({color:rcol(id),emissive:rcol(id),emissiveIntensity:.35,roughness:.5});
+  // kalhoty
+  const pb=baseOf(gear.pants);
+  h.m.pants.color.set({cloth_pants_1:0x8a7b62,cloth_pants_2:0x56677a,cloth_pants_3:0x9b9585}[pb]||0x3a3128);
+  h.m.shin.color.copy(pb==='cloth_pants_1'?h.m.skin.color:h.m.pants.color);
+  if(gear.pants){
+    for(const th of[h.at.thighL,h.at.thighR])A(th,new THREE.TorusGeometry(.082,.012,5,14),tint(gear.pants),0,-.06).rotation.x=Math.PI/2;
+    if(pb==='cloth_pants_2')A(h.at.kneeL,new THREE.BoxGeometry(.1,.1,.02),M({color:0x8a5a3a}),0,-.02,.07);
+    if(pb==='cloth_pants_3')A(h.at.thighR,new THREE.BoxGeometry(.02,.11,.1),M({color:0x7b7566}),.08,-.2,0);
+  }
+  // rukavice
+  const gb=baseOf(gear.gloves);
+  h.m.hand.color.set({cloth_gloves_2:0x6a4528,cloth_gloves_3:0x7d6a8c}[gb]||h.m.skin.color.getHex());
+  h.m.bracer.color.set({cloth_gloves_1:0x8a7b62,cloth_gloves_2:0x6a4528,cloth_gloves_3:0x7d6a8c}[gb]||0x7d522e);
+  h.bracers.forEach(b=>b.visible=!!gear.gloves);
+  if(gb==='cloth_gloves_3')A(h.at.wristR,new THREE.BoxGeometry(.03,.03,.02),M({color:0xb9bec6,metalness:.8}),0,.02,.065);
+  // boty
+  h.m.boot.color.set(gear.boots==='arena_boots'?0x1b1424:gear.boots?0x5a3b22:0x3b2a1c);
+  if(gear.boots==='arena_boots')for(const b of[h.at.bootL,h.at.bootR]){A(b,new THREE.TorusGeometry(.088,.014,5,14),M({color:0xffc300,emissive:0xc77d00,emissiveIntensity:1.2}),0,-.24).rotation.x=Math.PI/2;
+    A(b,new THREE.ConeGeometry(.02,.07,5),M({color:0x111111,metalness:.8}),0,-.3,-.09).rotation.x=-Math.PI/2}
+  // hlava
+  if(gear.helmet==='repair_hat'){const o=M({color:0xe08a1e,roughness:.7});A(h.at.head,new THREE.SphereGeometry(.148,16,8,0,Math.PI*2,0,Math.PI/2),o,0,.04);A(h.at.head,new THREE.BoxGeometry(.2,.018,.13),o,0,.045,.13);
+    A(h.at.head,new THREE.BoxGeometry(.06,.035,.01),M({color:0xffffff}),0,.1,.14)}
+  else if(gear.helmet){A(h.at.head,new THREE.SphereGeometry(.152,16,10,0,Math.PI*2,0,Math.PI*.55),M({color:0x9aa0a8,metalness:.85,roughness:.3}),0,.03);A(h.at.head,new THREE.TorusGeometry(.15,.012,5,18),tint(gear.helmet),0,.03).rotation.x=Math.PI/2}
+  // krk a hruď
+  if(gear.talisman){A(h.at.neck,new THREE.TorusGeometry(.13,.006,5,18),M({color:0x3b2a1c}),0,.5,.03).rotation.x=Math.PI/2+.5;
+    const hm=M({color:rcol(gear.talisman),emissive:rcol(gear.talisman),emissiveIntensity:1.1});
+    for(const s of[-1,1])A(h.at.neck,new THREE.SphereGeometry(.024,10,8),hm,s*.018,.4,.2);A(h.at.neck,new THREE.ConeGeometry(.034,.05,10),hm,0,.37,.2).rotation.z=Math.PI}
+  if(gear.necklace)A(h.at.neck,new THREE.TorusGeometry(.12,.016,6,18),tint(gear.necklace),0,.52,.02).rotation.x=Math.PI/2+.35;
+  if(gear.armor==='golem_vest'){const ch=h.at.chest,lv=M({color:0xff7a1a,emissive:0xff5a00,emissiveIntensity:2.2}),rk=M({color:0x3a3330,roughness:.95,flatShading:true});
+    A(ch,new THREE.CylinderGeometry(.214,.176,.42,14),lv,0,.26);
+    for(const [x,y,z,r] of[[-.08,.36,.17,.09],[.08,.36,.17,.09],[0,.2,.18,.085],[-.11,.12,.15,.08],[.11,.12,.15,.08],[-.17,.3,.08,.08],[.17,.3,.08,.08],[-.08,.32,-.17,.09],[.08,.32,-.17,.09],[0,.14,-.17,.09]]){const m=A(ch,new THREE.DodecahedronGeometry(r,0),rk,x,y,z);m.scale.set(1,1,.5);m.lookAt(m.position.clone().multiplyScalar(3))}
+    for(const s_ of[-1,1]){A(ch,new THREE.DodecahedronGeometry(.1,0),rk,s_*.26,.5,0).scale.set(1.3,.6,1.3);const sp=A(ch,new THREE.ConeGeometry(.03,.13,5),lv,s_*.31,.58,0);sp.rotation.z=-s_*.7}}
+  else if(gear.armor)A(h.at.chest,new THREE.CylinderGeometry(.215,.18,.4,14),M({color:0x9aa0a8,metalness:.75,roughness:.35,emissive:rcol(gear.armor),emissiveIntensity:.15}),0,.28);
+  if(gear.bracelet)A(h.at.wristR,new THREE.TorusGeometry(.065,.014,6,14),tint(gear.bracelet),0,.04).rotation.x=Math.PI/2;
+  // zbraň, štít, batoh, plášť
+  if(gear.weapon)h.at.handR.add(makeWeapon(gear.weapon));
+  if(gear.shield){h.armShield=makeShield(gear.shield);h.at.armL.add(h.armShield);h.blockShield=makeShield(gear.shield);h.blockShield.rotation.y=Math.PI/2;h.blockShield.visible=false;h.at.front.add(h.blockShield)}
+  if(gear.backpack)h.at.back.add(makePack(gear.backpack));
+  if(gear.banner){const c=add(new THREE.Group(),0,0,gear.backpack?-.13:0,h.at.cape);
+    const gm=M({color:0xd4a12a,metalness:.55,roughness:.35,emissive:0x5a3c00,emissiveIntensity:.4,side:THREE.DoubleSide});
+    A(c,new THREE.BoxGeometry(.5,.95,.02),gm,0,-.47);A(c,new THREE.BoxGeometry(.5,.04,.03),M({color:0xfff1b8,emissive:0xffd25a,emissiveIntensity:.6}),0,-.93);h.cape=c}
+  mergeKids(h.g,true);
+}
+
+/* ---------- stav hráče a databáze (stejná jako hra na planetě) ---------- */
+const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
+const FB_API_KEY='AIzaSyALYbgJBfpRJSw2UHdCbFxwz5hHkiIiS_E';
+const SESSION_MS=60*60*1000,LOGIN_AT='planeta-login-at',H_MS=3600000,REVIVE_MS=2*H_MS;
+const liveKey=id=>id.replace(/\./g,'-');
+const DUNGEON_FROM=8.64e15,ADMIN='lubikosuch'; // Hrobka: datum otevření zatím není, do té doby jen admin (datum sem: Date.UTC(r,měsíc-1,den,hodina UTC))
+const qs=new URLSearchParams(location.search);
+const ONSITE=/zemefolloweru\.cz$/.test(location.hostname);
+const st={ddrop:{},keys:new Set(),user:null,nick:'',demo:true,items:{},equip:null,buys:{},gifts:{},sold:{},fightF:1,heart:null,money:0,dia:0,
+  counts:{herbs:0,meds:0,grain:0,bread:0},health:null,hp:100,hpMax:100,gear:{},dead:false,deadT:0,kills:0};
+let skew=0;const now=()=>Date.now()+skew;
+function hlEff(h,t){ // stejný výpočet jako ve hře
+  if(!h)return {hp:st.hpMax,sick:false,dead:false,dAt:0,imm:0,tk:t};
+  const imm=+h.imm||0;
+  if(h.dead){if(t-(+h.dAt||0)>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:t};return {hp:0,sick:false,dead:true,dAt:+h.dAt||t,imm,tk:t}}
+  if(h.sick){const tk=+h.tk||t,n=Math.max(0,Math.floor((t-tk)/H_MS)),v=(+h.hp||0)-10*n;
+    if(v<=0){const dAt=tk+Math.ceil((+h.hp||0)/10)*H_MS;if(t-dAt>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:t};return {hp:0,sick:false,dead:true,dAt,imm,tk:t}}
+    return {hp:v,sick:true,dead:false,dAt:0,imm,tk:tk+n*H_MS}}
+  return {hp:Math.max(0,Math.min(250,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
+}
+async function api(method,path,body){
+  if(!st.user)return null;
+  try{const tok=await st.user.getIdToken();
+    const r=await fetch(`${LIVE_DB}/${path}.json?auth=${encodeURIComponent(tok)}`,{method,cache:'no-store',keepalive:method!=='GET',body:body===undefined?undefined:JSON.stringify(body)});
+    const d=r.headers.get('Date');if(d){const s=Date.parse(d)-Date.now();if(Math.abs(s)>5000)skew=s}
+    return r.ok?(method==='GET'?await r.json():true):null}catch(_){return null}
+}
+let hpTimer=0,hpSaved=null,hpSaving=Promise.resolve();
+function saveHp(force){ // skutečné HP ve hře (sdílené s planetou)
+  if(st.demo||!st.user||!st.health)return Promise.resolve();
+  clearTimeout(hpTimer);
+  const go=()=>{const dead=st.dead,v=dead?0:Math.round(st.hp);if(v===hpSaved&&!dead&&!force)return hpSaving;hpSaved=v;const h=st.health;
+    const body={hp:v,sick:dead?false:!!h.sick,tk:dead?{'.sv':'timestamp'}:(h.tk||now()),dead:!!dead,dAt:dead?{'.sv':'timestamp'}:0,imm:+h.imm||0,t:{'.sv':'timestamp'}};
+    return hpSaving=hpSaving.then(()=>api('PUT','health/'+liveKey(st.nick),body))};
+  if(force)return go();hpTimer=setTimeout(go,1500);return hpSaving;
+}
+function owned(){
+  const o=new Set(Object.keys(st.items||{}).filter(k=>ITEMS[k]));
+  for(const b of Object.keys(st.buys||{}))if(ITEMS[b])o.add(b);
+  if(st.gifts.launch)o.add('basic_sword_g');if(st.gifts.hat)o.add('repair_hat');
+  if(st.nick==='___1kelly1___')o.add('boss_sword');if(st.heart)o.add(st.heart);
+  if(st.dwin)o.add('golem_vest');
+  for(const d of Object.keys(st.ddrop||{}))if(ITEMS[d])o.add(d); // kořist z příšer v kryptě (/dungeondrop)
+  if(st.fightF>10)o.add('arena_shield');if(st.fightF>50)o.add('arena_boots');
+  for(const [k,c] of [['herb','herbs'],['meds','meds'],['grain','grain'],['bread','bread']])if(st.counts[c]>0)o.add(k);
+  const dropNewer=k=>st.ddrop[k]&&+st.ddrop[k].t>+((st.sold[k]||{}).t||0); // kořist získaná znovu po prodeji
+  return [...o].filter(k=>!(st.sold[k]&&ITEMS[k].slot!=='bag'&&!dropNewer(k)));
+}
+const packOf=()=>{const own=owned(),sv=st.equip;if(sv)return sv.backpack&&own.includes(sv.backpack)?sv.backpack:null;return own.find(k=>ITEMS[k].slot==='backpack')||null};
+const bagN=()=>10+((ITEMS[packOf()]||{}).slots||0);
+function invState(){ // stejné rozložení jako inventář na planetě
+  const own=owned(),sv=st.equip,s={},used=new Set();
+  if(sv)for(const [sl,it] of Object.entries(sv))if(own.includes(it)&&!used.has(it)&&(BAG.includes(sl)||ITEMS[it].slot===sl)){s[sl]=it;used.add(it)}
+  for(const it of own){if(used.has(it))continue;const sl=ITEMS[it].slot;
+    const fr=!sv&&sl!=='bag'&&!s[sl]?sl:BAG.slice(0,bagN()).find(b=>!s[b]);if(fr){s[fr]=it;used.add(it)}}
+  if(s.shield&&(ITEMS[s.weapon]||{}).twoHand){const sh=s.shield,b=BAG.slice(0,bagN()).find(x=>!s[x]);delete s.shield;if(b)s[b]=sh} // Železný hněv: obouruční, bez štítu
+  return s;
+}
+const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k];return g};
+const hpMaxOf=g=>clamp(100+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250);
+let dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0));
+function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
+
+
+/* ---------- výkon: sloučení pevných kusů levelu ---------- */
+// všechny nehybné kamenné/dřevěné/železné kusy přímo ve scéně se po místnostech (pásy po 24 m) slijí do 1 meshe na materiál
+// → z ~1000 draw calls zbyde pár desítek; dveře, truhly, lucerny ani věci z editoru se neslučují (jsou ve skupinách)
+
+// sloučí přímé „listové“ meshe každého uzlu (stejný materiál) do jednoho – části se dál hýbou se svým kloubem
+// dedupe: stejně nastavené materiály (barva, drsnost…) se berou jako jeden
+const MATK=new Map();
+function matKey(m){if(!m.isMeshStandardMaterial||m.transparent)return null;
+  return [m.color.getHex(),m.emissive.getHex(),m.emissiveIntensity,m.roughness,m.metalness,m.map&&m.map.uuid,m.bumpMap&&m.bumpMap.uuid,m.side,m.flatShading].join('|')}
+function sharedMat(m){const k=matKey(m);if(!k)return m;if(!MATK.has(k))MATK.set(k,m);return MATK.get(k)}
+function mergeList(list,useWorld,mat){
+  let nv=0,ni=0;for(const o of list){const g=o.geometry;nv+=g.attributes.position.count;ni+=g.index?g.index.count:g.attributes.position.count}
+  const P=new Float32Array(nv*3),N=new Float32Array(nv*3),U=new Float32Array(nv*2),I=new Uint32Array(ni),v=new THREE.Vector3(),nm=new THREE.Matrix3();let vo=0,io=0;
+  for(const o of list){const g=o.geometry,p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv,mx=useWorld?o.matrixWorld:o.matrix;nm.getNormalMatrix(mx);
+    for(let i=0;i<p.count;i++){const j=(vo+i)*3;v.fromBufferAttribute(p,i).applyMatrix4(mx);P[j]=v.x;P[j+1]=v.y;P[j+2]=v.z;
+      v.fromBufferAttribute(n,i).applyMatrix3(nm).normalize();N[j]=v.x;N[j+1]=v.y;N[j+2]=v.z;if(uv){U[(vo+i)*2]=uv.getX(i);U[(vo+i)*2+1]=uv.getY(i)}}
+    if(g.index)for(let i=0;i<g.index.count;i++)I[io++]=g.index.getX(i)+vo;else for(let i=0;i<p.count;i++)I[io++]=vo+i;vo+=p.count}
+  const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(P,3));geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(U,2));geo.setIndex(new THREE.BufferAttribute(I,1));geo.computeBoundingSphere();geo.computeBoundingBox();
+  const mm=new THREE.Mesh(geo,mat);mm.userData.merged=1;return mm}
+const leafOk=o=>o.isMesh&&o.visible&&!o.children.length&&o.material&&!Array.isArray(o.material)&&!o.material.transparent&&!o.material.isShaderMaterial&&o.geometry.attributes.normal&&(o.geometry.attributes.uv||!o.material.map)&&!o.userData.keep;
+function mergeKids(root,dedupe){
+  const nodes=[];root.traverse(o=>{if(!o.isMesh)nodes.push(o)});
+  for(const n of nodes){const by=new Map();
+    for(const c of n.children){if(!leafOk(c))continue;const m=dedupe?sharedMat(c.material):c.material;if(!by.has(m))by.set(m,[]);by.get(m).push(c)}
+    for(const [m,list] of by){if(list.length<2)continue;for(const c of list)c.updateMatrix();const mm=mergeList(list,false,m);
+      for(const c of list){n.remove(c);c.geometry.dispose()}n.add(mm);mm.updateMatrix()}}
+  return root}
+function mergeStatic(){
+  const bins=new Map(),drop=[];scene.updateMatrixWorld(true);
+  for(const o of scene.children){
+    if(!leafOk(o)||!o.material.isMeshStandardMaterial)continue;
+    const m=sharedMat(o.material),k=m.uuid+'|'+Math.floor(o.position.z/24);
+    if(!bins.has(k))bins.set(k,{m,list:[]});bins.get(k).list.push(o);
+  }
+  for(const {m,list} of bins.values()){if(list.length<2)continue;const mm=mergeList(list,true,m);mm.matrixAutoUpdate=false;scene.add(mm);drop.push(...list)}
+  for(const o of drop){scene.remove(o);o.geometry.dispose()}
+  // statické skupiny (pochodně, sochy, dveře, truhla…): spojit části uvnitř každého uzlu
+  for(const o of [...scene.children])if(!o.isMesh&&!o.isLight&&!o.isSprite&&!o.isPoints&&true)mergeKids(o,true);
+  for(const o of scene.children)if(o.isMesh&&o.material&&o.material.isMeshStandardMaterial){o.updateMatrix();o.matrixAutoUpdate=false}
+}
+mergeStatic();
+
+/* ---------- hráč ---------- */
+const hero=makeHero(null,{shirt:qs.get('s')||null,skin:qs.get('k')||null});scene.add(hero.g);
+const START=new THREE.Vector3(START0.x,START0.y,START0.z);hero.g.position.copy(START);hero.g.rotation.y=START0.r;FY=START0.y+.4;
+const blob=add(new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshBasicMaterial({map:softT,color:0,transparent:true,opacity:.55,depthWrite:false})),0,.02,0);
+blob.rotation.x=-Math.PI/2;
+
+/* ---------- HUD ---------- */
+const toastEl=$('toast');let toastT;
+function toast(s){toastEl.textContent=s;toastEl.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>toastEl.classList.remove('on'),2800)}
+function hud(){const v=Math.max(0,Math.round(st.hp));$('hpBar').style.width=clamp(v/st.hpMax*100,0,100)+'%';$('hpTxt').textContent=`${v} / ${st.hpMax} HP`+(st.health&&st.health.sick?' · 🤒':'');
+  $('kills').textContent='Poražení kostlivci: '+st.kills+` · výpravy dnes ${st.runs||0}/5`+(st.keys.size?` · 🗝️ klíč ×${st.keys.size}`:'')}
+const pops=[];
+function pop(pos,text,color){const el=document.createElement('div');el.className='pop';el.textContent=text;el.style.color=color;$('pops').append(el);pops.push({el,p:pos.clone(),t:0})}
+let hurtT=0,shake=0;
+
+/* ---------- inventář ---------- */
+const invEl=$('inv'),gateEl=$('gate');
+const paused=()=>!invEl.hidden||!gateEl.hidden;
+function cell(k,label,emptyIcon,item){
+  const b=document.createElement('button');b.className='cell';b.type='button';
+  if(item){const it=ITEMS[item];b.style.borderColor=RAR[it.rarity][1];b.title=it.name;b.setAttribute('aria-label',it.name);
+    if(it.img){const im=new Image();im.alt='';im.onerror=()=>im.replaceWith(it.icon);im.src=it.img;b.append(im)}else b.append(it.icon);
+    if(it.stack){const n=document.createElement('small');n.textContent=st.counts[it.stack];b.append(n)}}
+  else{b.classList.add('empty');b.textContent=emptyIcon;b.title=label;b.setAttribute('aria-label',label+': prázdné')}
+  b.onclick=()=>invClick(k);return b;
+}
+function renderInv(){
+  const s=invState();
+  $('doll').replaceChildren(...SLOTS.map(([k,l,i])=>cell(k,l,i,s[k])));
+  $('bag').replaceChildren(...BAG.filter((k,n)=>n<bagN()||s[k]).map((k,n)=>cell(k,'Políčko '+(n+1),'',s[k])));
+  const g=st.gear,bl=(ITEMS[g.shield]||{}).block||0;
+  $('invStats').textContent=`❤️ ${Math.round(st.hp)}/${st.hpMax} HP · ⚔️ útok ${dmgOf(g)}`+(bl?` · 🛡️ blok ${Math.round(bl*100)} %`:'');
+  $('money').textContent=`🪙 ${Math.floor(st.money/100)} zlatých · ${st.money%100} stříbrných · 💎 ${st.dia}`;
+  $('invWho').textContent=st.demo?'zkušební postava':'@'+st.nick;
+}
+async function useItem(id){
+  const d=$('invDet'),k=liveKey(st.nick||'x');
+  if(id==='bread'){
+    if(st.hp>=st.hpMax){d.textContent='🍞 Máš plné životy, chleba teď nepotřebuješ.';return}
+    const c=st.counts.bread;if(c<1)return;
+    if(!st.demo&&!await api('PUT','bread/'+k,{c:c-1,t:{'.sv':'timestamp'}})){d.textContent='Nepodařilo se sníst chleba. Zkus to znovu.';return}
+    st.counts.bread=c-1;const add_=Math.min(20,st.hpMax-st.hp);st.hp+=add_;saveHp(true);d.textContent=`🍞 Mňam! +${Math.round(add_)} HP.`;
+  }else if(id==='meds'){
+    const sick=!!(st.health&&st.health.sick);
+    if(st.hp>=st.hpMax&&!sick){d.textContent='💊 Jsi zdravý, antibiotika teď nepotřebuješ.';return}
+    const c=st.counts.meds;if(c<1)return;
+    if(!st.demo&&!await api('PUT','meds/'+k,{c:c-1,t:{'.sv':'timestamp'}})){d.textContent='Nepodařilo se použít lék. Zkus to znovu.';return}
+    st.counts.meds=c-1;const healed=st.hpMax-st.hp;st.hp=st.hpMax;
+    if(st.health){st.health.sick=false;st.health.imm=now()+H_MS;st.health.tk=now()}
+    saveHp(true);d.textContent=(sick?'💊 Nemoc je pryč! ':'💊 ')+`Vyléčeno +${Math.round(healed)} HP.`;
+  }
+  refreshGear();renderInv();
+}
+async function invClick(key){
+  const s=invState(),item=s[key],d=$('invDet');
+  if(!item){d.textContent=BAG.includes(key)?'Volné políčko v batohu.':`${(SLOTS.find(x=>x[0]===key)||[0,'Slot'])[1]}: prázdné. Věc sem dáš klepnutím na ni v batohu.`;return}
+  const it=ITEMS[item],next={...s};
+  if(it.slot==='bag'){if(it.use){useItem(item);return}d.textContent=`${it.name} ×${st.counts[it.stack]} · surovina, zpracuješ ji na planetě.`;return}
+  const nAfter=p=>10+((ITEMS[p]||{}).slots||0);
+  if(BAG.includes(key)){const was=next[it.slot];next[it.slot]=item;if(was)next[key]=was;else delete next[key]}
+  else{const lim=it.slot==='backpack'?10:bagN(),fr=BAG.slice(0,lim).find(b=>!next[b]);if(!fr){d.textContent='Batoh je plný.';return}next[fr]=item;delete next[key]}
+  if(BAG.slice(nAfter(next.backpack)).some(b=>next[b])){d.textContent='🎒 Nejdřív vyndej věci z políček navíc, jinak by se do menšího batohu nevešly.';return}
+  const prev=st.equip;st.equip=next;refreshGear();renderInv();
+  d.textContent=`${it.name} · ${RAR[it.rarity][0]} · ${statTxt(it)}`+(st.gear[it.slot]===item?' · máš na sobě':' · v batohu');
+  if(it.twoHand){const w=document.createElement('span');w.style.cssText='color:#ff4d4d;font-weight:800';w.textContent=' · '+AXE_WARN;d.append(w)}
+  if(!st.demo&&!await api('PUT','equip/'+liveKey(st.nick),next)){st.equip=prev;refreshGear();renderInv();d.textContent='Nepodařilo se uložit. Zkus to znovu.'}
+}
+function openInv(){if(!gateEl.hidden)return;relock=locked();unlockMouse();for(const k in keys)keys[k]=false;renderInv();invEl.hidden=false;$('invX').focus()}
+function closeInv(byKey){invEl.hidden=true;cv.focus();if(byKey&&relock)lockMouse();relock=false}
+$('invBtn').onclick=()=>invEl.hidden?openInv():closeInv();$('invX').onclick=()=>closeInv();
+invEl.addEventListener('click',e=>{if(e.target===invEl)closeInv()});
+
+/* ---------- brána: přihlášení, smrt ---------- */
+function gate(title,text,btns){
+  $('gT').textContent=title;$('gP').innerHTML=text;
+  $('gRow').replaceChildren(...btns.map(([label,fn])=>{const b=document.createElement('button');b.type='button';b.className='btn';b.textContent=label;b.onclick=fn;return b}));
+  unlockMouse();gateEl.hidden=false;
+}
+async function goPlanet(){
+  if(!ONSITE){toast('Ve hře tě tohle vrátí na planetu.');return}
+  $('fade').style.opacity=1;await saveHp(true);location.href='./';
+}
+$('homeBtn').onclick=goPlanet;
+addEventListener('pagehide',()=>{saveHp(true)});
+function startDemo(){
+  if(preRelease())return;document.body.classList.remove('locked');
+  st.demo=true;st.user=null;st.nick='zkouška';
+  const g=(qs.get('g')||'wood_sword_2_u,wood_shield_1,cloth_pants_2,cloth_gloves_3,cloth_pack_2,repair_hat,earth_heart_1,founder_cape,arena_boots,basic_sword_g,boss_sword,wood_sword_3_r,arena_shield,wood_shield_4_r,cloth_pants_1_u,cloth_pack_1').split(',');
+  st.items=Object.fromEntries(g.filter(k=>ITEMS[k]).map(k=>[k,true]));st.equip=null;st.counts={herbs:3,meds:1,grain:5,bread:2};st.money=245;st.dia=0;
+  st.hp=999;refreshGear();st.hp=st.hpMax;st.dead=false;$('demo').hidden=false;$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();$('who').textContent='zkušební postava';gateEl.hidden=true;hud();
+}
+const loadJs=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.append(s)});
+const preRelease=()=>ONSITE&&now()<DUNGEON_FROM; // do pátku 4. 12. 12:00 na webu jen admin, žádná zkušební hra
+const demoBtn=()=>preRelease()?[]:[['Hrát na zkoušku',startDemo]];
+async function boot(){
+  if(window.DTEST){startTest();return}
+  refreshGear();
+  if(!ONSITE||(qs.has('demo')&&!preRelease())){startDemo();mapBoot();return}
+  document.body.classList.add('locked');
+  // přihlášení přímo v kryptě (Google) – admin si tak zapne stavění a létání i po vypršení přihlášení na planetě
+  const signIn=()=>{try{firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>{try{localStorage.setItem(LOGIN_AT,String(Date.now()))}catch(_){}location.reload()},e=>toast('Přihlášení se nepovedlo: '+(e&&e.code||'zkus to znovu')))}catch(_){toast('Přihlášení tady nejde, přihlas se na planetě.')}};
+  const need=()=>gate(preRelease()?'Hrobka je zatím zavřená':'Nejdřív se přihlas',(preRelease()?'Na otevření se teprve chystá. 🏴‍☠️':'Do hrobky můžou jen přihlášení hráči, protože se tu ukládají životy a inventář.')+' Jsi admin? Přihlas se svým Google účtem.',[['🔑 Přihlásit se přes Google',signIn],['Na planetu',()=>location.href='./'],...demoBtn()]);
+  gate('Načítám tvou postavu…','Chvilku strpení.',[]);
+  let u=null;
+  try{
+    const B='https://www.gstatic.com/firebasejs/10.12.2/';
+    await loadJs(B+'firebase-app-compat.js');await loadJs(B+'firebase-auth-compat.js');
+    if(!firebase.apps.length)firebase.initializeApp({apiKey:FB_API_KEY,authDomain:'planetafolloweru.firebaseapp.com',databaseURL:LIVE_DB,projectId:'planetafolloweru'});
+    u=await new Promise(ok=>{const off=firebase.auth().onAuthStateChanged(x=>{off();ok(x)})});
+  }catch(e){console.warn(e);gate('Něco se pokazilo','Nepodařilo se načíst přihlášení. Zkus to znovu z planety.',[['Na planetu',()=>location.href='./']]);return}
+  const adminMail=x=>!!x&&x.emailVerified&&x.email==='sepijakzubiks@gmail.com';
+  let at=0;try{at=+localStorage.getItem(LOGIN_AT)||0}catch(_){}
+  if(!u||(!adminMail(u)&&(!at||Date.now()-at>SESSION_MS))){need();return} // hráči: 1 h jako na planetě; admin zůstává přihlášený
+  try{
+    st.user=u;const a=await api('GET','accounts/'+u.uid);
+    if(!a||!a.nick){st.user=null;gate('Vyber si postavu','Na planetě si nejdřív vyber svou postavu (nick). Pak můžeš do hrobky.',[['Na planetu',()=>location.href='./']]);return}
+    st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
+    if(now()<DUNGEON_FROM&&!st.isAdmin){st.user=null;gate('Hrobka je zatím zavřená','Na otevření se teprve chystá. 🏴‍☠️',[['Na planetu',()=>location.href='./']]);return}
+    st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
+    const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
+    const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
+    st.runs=dday&&+dday.d===runDay()?Math.max(0,+dday.n||0):0;
+    st.items=items||{};st.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
+    st.buys={...(buys||{})};delete st.buys.last;st.gifts=gifts||{};st.sold={...(sold||{})};delete st.sold.last;
+    st.money=Math.max(0,Math.floor(+money||0));st.dia=Math.max(0,Math.floor(+dia||0));
+    st.counts={herbs:+(herbs&&herbs.c)||0,meds:+(meds&&meds.c)||0,grain:+(grain&&grain.c)||0,bread:+(bread&&bread.c)||0};
+    if(dig&&now()>1795388399000){const top=Object.entries(dig).filter(([,v])=>v&&+v.c>0).sort((x,y)=>(+y[1].c-+x[1].c)||((+x[1].t||0)-(+y[1].t||0))).slice(0,3).map(([n])=>n),i=top.indexOf(k);if(i>=0)st.heart='earth_heart_'+(i+1)}
+    st.hp=999;refreshGear();st.health=hlEff(health,now());
+    if(st.health.dead){const left=Math.max(1,Math.ceil((st.health.dAt+REVIVE_MS-now())/60000));
+      gate('Jsi mrtvý 💀',`Tvoje postava leží u hrobu. Oživí tě jiný hráč, nebo se sám probudíš asi za <b>${left>=60?Math.floor(left/60)+' h '+left%60+' min':left+' min'}</b>.`,[['Na planetu',()=>location.href='./']]);return}
+    st.hp=Math.min(st.hpMax,Math.max(1,st.health.hp));hpSaved=Math.round(st.hp);gateEl.hidden=true;if(st.isAdmin){$('who').textContent='@'+st.nick+' · 👑 admin';setTimeout(()=>toast('👑 Admin: B = stavění, V = létání'),600)}document.body.classList.remove('locked');hud();$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();mapBoot();
+    if(st.health.sick)toast('🤒 Jsi nemocný. Antibiotika najdeš v inventáři (I).');
+  }catch(e){console.warn(e);gate('Něco se pokazilo','Nepodařilo se načíst tvou postavu. Zkus to znovu z planety.',[['Na planetu',()=>location.href='./'],...demoBtn()])}
+}
+
+/* ---------- boj ---------- */
+const atk={i:-1,t:0,queued:false,hit:false,last:-1,lastEnd:-9};
+const trail=add(new THREE.Group());
+const trailMesh=add(new THREE.Mesh(new THREE.RingGeometry(.9,1.45,28,1,0,2.2),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})),0,0,0,trail);
+let trailT=1;
+let clockT=0;
+function attack(){
+  if(st.dead||paused()||st.block||ed.on)return;
+  if(atk.i>=0){if(atk.t/COMBO[atk.i].dur>.3)atk.queued=true;return}
+  startHit(atk.last>=0&&atk.last<2&&clockT-atk.lastEnd<.3?atk.last+1:0);
+}
+function startHit(i){
+  atk.i=i;atk.t=0;atk.queued=false;atk.hit=false;
+  // namíř na nejbližšího nepřítele před sebou
+  const p=hero.g.position;let best=null,bd=9;
+  for(const e of enemies){if(e.dead)continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=dx*dx+dz*dz;if(d<bd){bd=d;best=e}}
+  if(best)hero.g.rotation.y=Math.atan2(best.g.position.x-p.x,best.g.position.z-p.z);
+  trail.position.set(p.x,p.y+(i===2?1.2:1.15),p.z);trail.rotation.y=hero.g.rotation.y;
+  trailMesh.rotation.set(i===2?0:-Math.PI/2,i===2?Math.PI/2:0,i===2?1.26:(i===0?-Math.PI/2-1.1:-Math.PI/2-1.1));
+  trailMesh.scale.set(i===1?-1:1,1,1);
+  trailMesh.material.color.set(st.gear.weapon?rcol(st.gear.weapon):'#ffffff');trailT=0;
+}
+function doHits(c){
+  const p=hero.g.position,fx=Math.sin(hero.g.rotation.y),fz=Math.cos(hero.g.rotation.y),base=dmgOf(st.gear);let any=false;
+  for(const e of enemies){
+    if(e.dead||Math.abs((e.y0||0)-p.y)>3.5)continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=Math.hypot(dx,dz);
+    if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
+    const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
+    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0),b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
+    e.hp-=n;e.flash=.18;any=true;
+    if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;FY=(e.y0||0)+.4;if(free(kx,kz))e.g.position.set(kx,e.g.position.y,kz)}
+    pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
+    if(e.hp<=0){e.dead=.001;if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen!')}st.kills++;hud();toast('💀 '+e.d.name+' padl!');FY=(e.y0||0)+.4;roomKey(e);if(e.snd)e.snd.pause();/* odměny z Hrobky přidáme později */}
+  }
+  if(any)shake=Math.max(shake,atk.i===2?.35:.15);
+}
+let blockAmt=0;
+function hurtPlayer(n,e){
+  if(st.dead||paused()||ed.on||st.fly)return;
+  const g=st.gear,bl=(ITEMS[g.shield]||{}).block||0,def=(ITEMS[g.gloves]||{}).def||0,ps=hero.g.position.clone().setY(2);
+  if(blockAmt>.5&&e){ // pravé tlačítko: krytí funguje proti úderům zepředu
+    const dx=e.g.position.x-hero.g.position.x,dz=e.g.position.z-hero.g.position.z,l=Math.hypot(dx,dz)||1;
+    if((dx*Math.sin(hero.g.rotation.y)+dz*Math.cos(hero.g.rotation.y))/l>.34){
+      if(g.shield){pop(ps,'🛡️ Zablokováno!','#7fc8ff');shake=Math.max(shake,.12);e.cd+=.5;return}
+      n=Math.ceil(n/2);pop(ps.clone().setY(2.4),'Kryješ se zbraní','#cfd6e0');
+    }
+  }
+  if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)){pop(ps,'Úhyb!','#ffb070');return}
+  if(Math.random()<def){pop(ps,'Vedle!','#9fd8ff');return}
+  if(blockAmt<=.5&&Math.random()<bl){pop(ps,'🛡️ Blok!','#7fc8ff');shake=Math.max(shake,.1);return}
+  if(!LO.god)st.hp=Math.max(0,st.hp-n);hurtT=.6;shake=Math.max(shake,.25);pop(ps,'-'+n,'#ff5a4a');hud();
+  if(st.hp<=0)die();else saveHp();
+}
+function die(){
+  st.dead=true;st.deadT=0;atk.i=-1;saveHp(true);
+  setTimeout(()=>{
+    if(st.demo)gate('Padl jsi 💀','Ve hře by tvoje postava teď ležela u hrobu na planetě. Oživí ji jiný hráč, nebo se sama probudí za 2 hodiny.',[['Zkusit znovu',()=>{st.dead=false;st.hp=st.hpMax;hero.g.position.copy(START);hero.g.rotation.x=0;gateEl.hidden=true;hud()}]]);
+    else gate('Padl jsi 💀','Tvoje postava leží u hrobu na planetě. Oživí tě jiný hráč, nebo se sám probudíš za 2 hodiny.',[['Na planetu',()=>location.href='./']]);
+  },1400);
+}
+
+/* ---------- příšery (data v monsters.js) ---------- */
+const MON=window.MONSTERS||{};
+const enemies=[];
+function drawBar(e){if(e.d.boss){e.bar.visible=false;return}const c=e.barC.getContext('2d');c.clearRect(0,0,64,10);c.fillStyle='rgba(0,0,0,.7)';c.fillRect(0,0,64,10);c.fillStyle='#e2483d';c.fillRect(1,1,62*Math.max(0,e.hp)/e.max,8);e.barT.needsUpdate=true;e.bar.visible=e.hp<e.max&&!e.dead}
+function makeGolem(L){ // kostra jako u postavy (chůze a útok sdílí animace), tělo z balvanů a lávy
+  const rock=M({color:L.color||0x2e2826,roughness:.95,flatShading:true,emissive:0xff2020,emissiveIntensity:0});
+  const lava=M({color:L.lava||0xff6a10,emissive:L.lava||0xff5a00,emissiveIntensity:2.4});
+  const g=new THREE.Group();g.rotation.order='YXZ';const body=add(new THREE.Group(),0,.95,0,g);
+  const B=(p,r,x,y,z,sx=1,sy=1,sz=1)=>{const m=add(new THREE.Mesh(new THREE.DodecahedronGeometry(r,0),rock),x,y,z,p);m.scale.set(sx,sy,sz);m.rotation.set(R()*3,R()*3,R()*3);return m};
+  const Lv=(p,r,x,y,z)=>add(new THREE.Mesh(new THREE.IcosahedronGeometry(r,0),lava),x,y,z,p);
+  const torso=add(new THREE.Group(),0,.1,0,body);
+  Lv(torso,.27,0,.32,0);B(torso,.22,0,.1,.02,1.4,.8,1.1);
+  B(torso,.19,-.14,.4,.1);B(torso,.19,.15,.43,.09);B(torso,.22,0,.4,-.13,1.4,1.1,.9);B(torso,.15,0,.22,.17,1.2,.8,.8);
+  B(torso,.18,-.28,.56,0,1.3,.9,1.1);B(torso,.18,.28,.56,0,1.3,.9,1.1);
+  const head=add(new THREE.Group(),0,.74,.06,torso);B(head,.12,0,0,0,1.4,1,1.2);
+  for(const s_ of[-1,1])Lv(head,.028,s_*.045,.01,.11);
+  const legs=[],arms=[];
+  for(const s_ of[-1,1]){
+    const hip=add(new THREE.Group(),s_*.13,-.04,0,body);B(hip,.13,0,-.2,0,1,1.6,1);Lv(hip,.055,0,-.42,0);
+    const knee=add(new THREE.Group(),0,-.42,0,hip);B(knee,.12,0,-.2,0,1,1.7,1);B(knee,.13,0,-.45,.04,1.4,.6,1.6);
+    legs.push({hip,knee});
+    const sp=add(new THREE.Group(),s_*.32,.52,0,torso);sp.rotation.z=s_*.15;Lv(sp,.055,0,0,0);B(sp,.12,0,-.16,0,1,1.6,1);
+    const el=add(new THREE.Group(),0,-.33,0,sp);Lv(el,.05,0,0,0);B(el,.12,0,-.17,0,1.1,1.6,1.1);B(el,.16,0,-.37,0,1.3,1.1,1.3);
+    arms.push({sp,el});
+  }
+  const at={handR:add(new THREE.Group(),0,-.37,0,arms[1].el),armL:add(new THREE.Group(),0,-.2,0,arms[0].el)};
+  return {g,body,torso,head,legs,arms,bracers:[],lantern:null,at,m:{},phase:0,cape:null,shield:false,mat:rock,lavaCol:L.lava||0xff6a10};
+}
+function makeSlime(L){ // poloprůhledná kostka (deformovaný osmistěn), uvnitř kosti a starý meč
+  const g=new THREE.Group();g.rotation.order='YXZ';const body=add(new THREE.Group(),0,0,0,g);
+  const geo=new THREE.OctahedronGeometry(.7,1),q=geo.attributes.position;
+  for(let i=0;i<q.count;i++){const x=q.getX(i),y=q.getY(i),z=q.getZ(i),k=1+Math.sin(x*7+z*5)*.08+Math.cos(y*6)*.05;q.setXYZ(i,x*k*1.1,y*k*.85,z*k)}
+  geo.computeVertexNormals();
+  const mat=M({color:L.color||0x7be04a,emissive:L.glow||0x2f8a18,emissiveIntensity:.5,transparent:true,opacity:.5,roughness:.1,metalness:.1,flatShading:true,depthWrite:false});
+  const shell=add(new THREE.Mesh(geo,mat),0,.6,0,body);shell.renderOrder=2;
+  const inner=add(new THREE.Group(),0,.6,0,body);
+  const sk=add(new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),boneM),.12,-.05,.08,inner);for(const s_ of[-1,1])add(new THREE.Mesh(new THREE.SphereGeometry(.03,6,4),darkM),s_*.05,.03,.12,sk);sk.rotation.set(.4,.6,0);
+  for(let i=0;i<3;i++)add(new THREE.Mesh(new THREE.CylinderGeometry(.025,.025,.42,6),boneM),rr(-.25,.15),rr(-.25,.15),rr(-.2,.2),inner).rotation.set(R()*3,R()*3,R()*3);
+  const w=makeWeapon('basic_sword');w.traverse(o=>{if(o.material)o.material=M({color:0x6b4a32,metalness:.5,roughness:.8})});w.scale.setScalar(.75);w.position.set(-.15,-.25,-.2);w.rotation.set(.9,.4,.3);inner.add(w);
+  return {g,body,shell,inner,mat,slime:true,phase:0};
+}
+function slimeAnim(e,dt,t){ // poskakování, při útoku se přikrčí a vymrští dopředu
+  const h=e.h,d=e.d;h.phase+=dt*(2.5+e.spd*3);const mv=e.spd>.1?1:.25;
+  let sy=1+Math.sin(h.phase)*.08*mv,sx=1/Math.sqrt(sy),sz=sx,py=Math.max(0,Math.sin(h.phase))*.28*mv,pz=0;
+  if(e.state==='wind'){const k=e.t/d.atkDur,w=d.windup/d.atkDur;if(k<w){const a=k/w;sy=1-.3*a;sx=sz=1+.2*a}else{const a=Math.sin(Math.min(1,(k-w)/(1-w))*Math.PI);sy=1+.1*a;sx=1-.1*a;sz=1+.35*a;pz=.6*a}}
+  if(e.flash>0){sx*=1.08;sz*=1.08}
+  h.shell.scale.set(sx,sy,sz);h.inner.scale.set(sx,sy,sz);h.body.position.set(0,py,pz);h.inner.rotation.y+=dt*.3;
+}
+function spawnEnemy(type,x,z){
+  const d=MON[type];if(!d)return null;const L=d.look||{},kind=L.body||'humanoid',sc=d.scale||1;
+  let mat=M({color:L.color||0xd8cfb6,roughness:.8,emissive:0xff2020,emissiveIntensity:0});
+  const h=kind==='golem'?makeGolem(L):kind==='slime'?makeSlime(L):kind==='wraith'?makeWraith(mat):makeHero(mat);if(h.mat)mat=h.mat;h.g.scale.setScalar(sc);
+  if(kind==='humanoid'){
+  for(const s of[-1,1])add(new THREE.Mesh(new THREE.SphereGeometry(.026,8,6),new THREE.MeshBasicMaterial({color:L.eyes||0xff3030})),s*.045,.015,.122,h.head);
+  if(L.ribs)for(let i=0;i<3;i++)add(new THREE.Mesh(new THREE.TorusGeometry(.19-i*.012,.012,4,16,Math.PI),new THREE.MeshBasicMaterial({color:0x2a2218})),0,.36-i*.08,0,h.torso).rotation.y=-Math.PI/2;
+  if(L.weapon&&ITEMS[L.weapon]){const w=makeWeapon(L.weapon);if(L.weaponColor)w.traverse(o=>{if(o.material)o.material=M({color:L.weaponColor,metalness:.5,roughness:.8})});h.at.handR.add(w)}
+  if(L.shield&&ITEMS[L.shield]){h.at.armL.add(makeShield(L.shield));h.shield=true}
+  }
+  if(kind==='humanoid')mergeKids(h.g,false);
+  const barC=canv(64,10,()=>{}),barT=new THREE.CanvasTexture(barC),bar=new THREE.Sprite(new THREE.SpriteMaterial({map:barT,depthTest:false}));
+  bar.scale.set(.9/sc,.14/sc,1);bar.position.y=L.barY||(kind==='humanoid'?2.05:2.1);h.g.add(bar);
+  h.g.position.set(x,0,z);scene.add(h.g);
+  const e={d,type,h,g:h.g,mat,base:mat.emissiveIntensity,rad:(d.radius||.4)*sc,home:{x,z},hp:d.hp,max:d.hp,state:'idle',t:0,cd:0,stag:0,flash:0,dead:0,wx:x,wz:z,wt:0,spd:0,barC,barT,bar};
+  if(L.light){const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softT,color:h.lavaCol,transparent:true,opacity:.5,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(.9,.9,1);glow.position.y=1.35;h.g.add(glow);
+    e.lt={s:glow,p:new THREE.Vector3(x,4,z),ph:0,k:1,nof:1,col:h.lavaCol,big:1};torches.push(e.lt)}
+  if(d.boss)bar.visible=false;
+  e.room=roomOf(x,z);drawBar(e);if(d.boss)bar.visible=false;enemies.push(e);return e;
+}
+
+/* ---------- Runový přízrak (tvar z prizrak.js = Blender skript prizrak_blender.py) ---------- */
+// Díly visí v kloubech jako v Blenderu; kontejner otočí osy Blenderu (Z nahoru, předek −Y) na three.js (Y nahoru, předek +Z).
+function makeWraith(mat){
+  const W=window.WRAITH,g=new THREE.Group(),root=new THREE.Group();root.rotation.x=-Math.PI/2;g.add(root);
+  const sk=W.mats.bleda_kuze,col=d=>new THREE.Color().setRGB(...d.l); // barvy z Blenderu (lineární RGB)
+  mat.color.copy(col(sk)).multiplyScalar(.62);mat.roughness=sk.r; // ve světle lucerny by byla bledá kůže skoro bílá
+  const mats={bleda_kuze:mat};
+  for(const [k,d] of Object.entries(W.mats))if(!mats[k])mats[k]=new THREE.MeshStandardMaterial({color:col(d),roughness:d.r,metalness:d.m*.8,emissive:d.e?col(d):new THREE.Color(0),emissiveIntensity:d.e?.85:0});if(mats.runa)mats.runa.color.multiplyScalar(.4);
+  const J={};
+  for(const pt of W.parts){const o=new THREE.Group();o.rotation.order='ZYX';o.position.fromArray(pt.j);(pt.p?J[pt.p]:root).add(o);J[pt.n]=o;
+    for(const [k,gd] of Object.entries(pt.g)){const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(gd.v,3));geo.setIndex(gd.i);geo.computeVertexNormals();o.add(new THREE.Mesh(geo,mats[k]))}}
+  return {g,wraith:true,J,root,ph:0,mat,pz:J.Panev.position.z};
+}
+const D2R=Math.PI/180;
+function wraithRun(n,ph){ // stejné jako run_pose() v Blender skriptu (stupně X, Y, Z)
+  let a=2*Math.PI*ph;const side=n.endsWith('_P')?1:-1;if(n.endsWith('_L'))a+=Math.PI;
+  const s=Math.sin(a),c=Math.cos(a),b=Math.cos(2*a),tw=Math.sin(2*Math.PI*ph);
+  switch(n){case'Panev':return[0,0,9*tw];case'Trup':return[30+4*b,0,-12*tw];case'Krk':return[-12,0,0];case'Hlava':return[-16+3*b,0,6*tw]}
+  if(n.startsWith('Stehno'))return[-48*s-12,0,0];
+  if(n.startsWith('Holen'))return[12+95*Math.pow(Math.max(0,c),1.4),0,0];
+  if(n.startsWith('Rameno'))return[42*s+18,-14*side,0];
+  if(n.startsWith('Predlokti'))return[-(30+45*Math.max(0,-s)),0,0];
+  if(n.startsWith('Ruka'))return[-20-15*Math.max(0,-s),0,8*side];
+  return[0,0,0];
+}
+function wraithIdle(n,t){ // shrbený, pomalu dýchá, drápy visí
+  const side=n.endsWith('_P')?1:-1,br=Math.sin(t*1.6);
+  switch(n){case'Trup':return[18+2*br,0,0];case'Krk':return[-8,0,0];case'Hlava':return[-10-2*br,0,4*Math.sin(t*.7)]}
+  if(n.startsWith('Rameno'))return[8+2*br,-10*side,0];if(n.startsWith('Predlokti'))return[-25,0,0];if(n.startsWith('Ruka'))return[-15,0,8*side];
+  if(n.startsWith('Stehno'))return[-8,0,0];if(n.startsWith('Holen'))return[14,0,0];return[0,0,0];
+}
+function wraithAnim(e,dt,t){
+  const h=e.h,W=window.WRAITH,d=e.d,k=Math.min(1,e.spd/Math.max(1,d.speed*.4));
+  h.ph=(h.ph+e.spd*dt/W.stride)%1;
+  let up=0,hit=0;if(e.state==='wind'){if(e.t<d.windup)up=e.t/d.windup;else{up=1;hit=Math.min(1,(e.t-d.windup)/Math.max(.01,d.atkDur-d.windup))}}
+  const ease=x=>1-Math.pow(1-x,3);
+  for(const n in h.J){
+    const r=wraithRun(n,h.ph),i=wraithIdle(n,t),v=[0,1,2].map(q=>i[q]+(r[q]-i[q])*k);
+    if(up){const side=n.endsWith('_P')?1:-1,u=ease(up),sl=ease(hit); // zvedne obě ruce nad hlavu a sekne drápy dolů
+      if(n.startsWith('Rameno')){v[0]+=(-150-v[0])*u+190*sl;v[1]+=(-28*side-v[1])*u}
+      else if(n.startsWith('Predlokti')){v[0]+=(-70-v[0])*u+60*sl}
+      else if(n==='Trup'){v[0]+=(2-v[0])*u+40*sl}
+      else if(n==='Hlava'){v[0]+=(8-v[0])*u-22*sl}}
+    h.J[n].rotation.set(v[0]*D2R,v[1]*D2R,v[2]*D2R);
+  }
+  const f=h.ph*16,i0=Math.floor(f)%16,i1=(i0+1)%16,dz=W.dz[i0]+(W.dz[i1]-W.dz[i0])*(f-Math.floor(f));
+  h.J.Panev.position.z=h.pz+(dz+.04*Math.max(0,Math.cos(4*Math.PI*h.ph)))*k;
+}
+// zvuk příšery: hraje dokola, dokud hráče honí nebo útočí; tišší s větší vzdáleností
+function monsterSound(e,dist){
+  const want=(e.state==='chase'||e.state==='wind')&&!st.dead&&!document.hidden;
+  if(!e.snd){if(!want)return;e.snd=new Audio(e.d.sound);e.snd.loop=true}
+  if(want){e.snd._v=Math.max(0,Math.min(1,1.15-dist/26))*.85;e.snd.volume=e.snd._v*masterVol();if(e.snd.paused)e.snd.play().catch(()=>{})}
+  else if(!e.snd.paused)e.snd.pause();
+}
+// kořist: d.drop = {chance, rarity} → náhodná věc dané rarity (jen obchodní výbava s koncovkou _r/_u), uloží se do /dungeondrop
+async function monsterDrop(e){
+  const dr=e.d.drop;if(!dr||Math.random()>=(dr.chance||0))return;
+  const suf={rare:'_r',uncommon:'_u'}[dr.rarity||'rare']||'_r',have=new Set(owned());
+  let pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rarity===(dr.rarity||'rare')&&k.endsWith(suf));
+  const fresh=pool.filter(k=>!have.has(k));if(fresh.length)pool=fresh;if(!pool.length)return;
+  const id=pool[Math.floor(Math.random()*pool.length)],it=ITEMS[id];
+  if(!st.demo&&st.user){
+    const k=liveKey(st.nick),ok=await api('PATCH','',{['dungeondrop/'+k+'/'+id]:{t:{'.sv':'timestamp'}},['dungeondrop/'+k+'/_t']:{'.sv':'timestamp'}});
+    if(!ok){toast('Kořist se nepodařilo uložit (zkus to za minutu znovu).');return}
+  }
+  st.ddrop[id]={t:now()+5000};refreshGear();
+  const msg=`✨ Právě jsi sebral ${it.name} (${RARITY_N[it.rarity]||'Vzácný'}) z ${e.d.dropFrom||'příšery'}!`;
+  setTimeout(()=>{toast(msg);pop(e.g.position.clone().setY(2.6),'✨ '+it.name,'#3a8dff')},900);
+}
+const RARITY_N={common:'Základní',uncommon:'Obyčejný',rare:'Vzácný',epic:'Epický',legend:'Legendární'};
+
+function enemyStep(e,dt,t){
+  FY=(e.y0||0)+.4;if(!e.dead&&Math.abs((e.y0||0)-hero.g.position.y)>3.5)return;
+  const g=e.g,d=e.d,p=hero.g.position;
+  e.flash=Math.max(0,e.flash-dt);e.mat.emissiveIntensity=e.flash>0?1.2:e.base;
+  if(e.lt)e.lt.p.set(g.position.x,g.position.y+1.4*(d.scale||1),g.position.z);
+  if(e.dead){e.dead+=dt;if(e.h.slime)g.scale.setScalar((d.scale||1)*Math.max(.05,1-e.dead*1.5));else g.rotation.x=-Math.min(1.45,e.dead*(d.boss?1.5:4));g.position.y=(e.y0||0)+(e.dead>2?-(e.dead-2)*.6:0);
+    if(e.snd&&!e.snd.paused)e.snd.pause();
+    if(e.dead>3)g.visible=false;
+    if(e.dead>(d.respawn||30)&&roomCleared(e.room)&&Math.hypot(p.x-e.home.x,p.z-e.home.z)>8){e.dead=0;e.hp=e.max;g.visible=true;g.rotation.x=0;g.scale.setScalar(d.scale||1);g.position.set(e.home.x,0,e.home.z);e.state='idle';drawBar(e)}
+    return}
+  const dx=p.x-g.position.x,dz=p.z-g.position.z,dist_=Math.hypot(dx,dz),fromHome=Math.hypot(g.position.x-e.home.x,g.position.z-e.home.z);
+  e.cd-=dt;let want=0,tx=null,tz=null;
+  if(e.state==='wind'){ // rozběhnutý útok se vždy dokončí, zásah hráče ho nepřeruší
+    e.t+=dt;if(e.t<d.windup)g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
+    if(e.t>=d.windup&&!e.struck){e.struck=true;if(d.boss)shake=Math.max(shake,.5);if(dist_<(d.reach||1.9)*(d.scale||1))hurtPlayer(d.dmg,e)}
+    if(e.t>=d.atkDur){e.state='chase';e.cd=d.cooldown}
+  }else if(e.stag>0){e.stag-=dt}
+  else if(!st.dead&&dist_<d.aggro&&fromHome<d.leash){
+    e.state='chase';
+    if(dist_>(d.range||1.45)*(d.scale||1)){want=d.speed;tx=p.x;tz=p.z}
+    else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false}
+    else g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
+  }else{
+    e.state='idle';e.wt-=dt;
+    if(fromHome>10||e.wt<=0){e.wx=e.home.x+rr(-2.5,2.5);e.wz=e.home.z+rr(-2.5,2.5);e.wt=rr(3,6)}
+    if(Math.hypot(e.wx-g.position.x,e.wz-g.position.z)>.4){want=fromHome>10?d.speed*.8:d.walk;tx=e.wx;tz=e.wz}
+  }
+  e.spd+=(want-e.spd)*Math.min(1,dt*8);
+  if(tx!==null&&e.spd>.05){const vx=tx-g.position.x,vz=tz-g.position.z,l=Math.hypot(vx,vz)||1,s=e.spd*dt;
+    g.rotation.y=lerpA(g.rotation.y,Math.atan2(vx,vz),dt*8);
+    const nx=g.position.x+vx/l*s,nz=g.position.z+vz/l*s;
+    const okE=(x,z)=>free(x,z)&&Math.hypot(x-p.x,z-p.z)>=Math.min((e.rad||.4)+.3,Math.hypot(g.position.x-p.x,g.position.z-p.z));
+    if(okE(nx,nz)){g.position.x=nx;g.position.z=nz}else if(okE(nx,g.position.z))g.position.x=nx;else if(okE(g.position.x,nz))g.position.z=nz;else e.wt=0;}
+  g.position.y=groundAt(g.position.x,g.position.z);
+  if(e.d.sound)monsterSound(e,dist_);
+  if(e.h.slime){slimeAnim(e,dt,t);return}
+  if(e.h.wraith){wraithAnim(e,dt,t);return}
+  animHero(e.h,e.spd,dt,t,false);
+  if(e.state==='wind')atkPose(e.h,2,e.t<d.windup?.45*e.t/d.windup:.45+.55*(e.t-d.windup)/Math.max(.01,d.atkDur-d.windup));
+}
+
+/* ---------- mapa krypty: věci a příšery, které se dají pokládat ve stavění ---------- */
+// t = typ (PROPS) nebo 'm:<id příšery z monsters.js>', x/z pozice, r otočení, s velikost.
+// Uloženo ve Firebase /dungeon/map (zapisuje jen admin, čte každý); v náhledu v prohlížeči.
+const P_=(g,geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
+const PROPS={
+  crate:{name:'Bedna',hb:[.5,.5],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,0,.45);for(const y of[.05,.85])P_(g,new THREE.BoxGeometry(.94,.08,.94),ironM,0,y)}},
+  crates:{name:'Hromada beden',hb:[1,.6],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,-.5,.45);P_(g,new THREE.BoxGeometry(.8,.8,.8),woodM,.45,.4,.05).rotation.y=.3;P_(g,new THREE.BoxGeometry(.7,.7,.7),woodM,-.35,1.25).rotation.y=-.2}},
+  barrel:{name:'Sud',hb:[.42,.42],build(g){P_(g,new THREE.CylinderGeometry(.4,.36,1,14),woodM,0,.5);for(const y of[.2,.8])P_(g,new THREE.CylinderGeometry(.41,.41,.06,14),ironM,0,y)}},
+  chest:{name:'Truhla',hb:[.5,.35],build(g){P_(g,new THREE.BoxGeometry(.95,.55,.6),woodM,0,.275);P_(g,new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM,0,.55).rotation.z=Math.PI/2;for(const x of[-.35,.35])P_(g,new THREE.BoxGeometry(.06,.57,.62),ironM,x,.28)}},
+  table:{name:'Stůl',hb:[.8,.5],build(g){P_(g,new THREE.BoxGeometry(1.6,.1,1),woodM,0,.85);for(const x of[-.7,.7])for(const z of[-.4,.4])P_(g,new THREE.BoxGeometry(.1,.8,.1),woodM,x,.4,z)}},
+  sarcophagus:{name:'Sarkofág',hb:[.6,1.2],build(g){P_(g,new THREE.BoxGeometry(1.1,.8,2.3),M({color:0x6f6a62,roughness:.95}),0,.4);P_(g,new THREE.BoxGeometry(1.25,.18,2.45),stone(.5,.5),0,.89)}},
+  pillar:{name:'Sloup',hb:[.7,.7],build(g){P_(g,new THREE.BoxGeometry(1.4,.5,1.4),stone(.5,.5),0,.25);P_(g,new THREE.CylinderGeometry(.5,.55,6,14),stone(1,2),0,3.5);P_(g,new THREE.BoxGeometry(1.4,.4,1.4),stone(.5,.5),0,6.7)}},
+  wall:{name:'Kamenná zeď',hb:[1.5,.3],build(g){P_(g,new THREE.BoxGeometry(3,3,.6),stone(1,1),0,1.5)}},
+  rubble:{name:'Kamení',hb:[.7,.7],build(g){for(let i=0;i<6;i++)P_(g,new THREE.DodecahedronGeometry(rr(.15,.4)),stone(.5,.5),rr(-.6,.6),.15,rr(-.6,.6)).rotation.set(R()*3,R()*3,0)}},
+  gate:{name:'Mříž',hb:[1.6,.2],build(g){for(let i=0;i<9;i++)P_(g,new THREE.CylinderGeometry(.035,.035,3.4,6),ironM,-1.4+i*.35,1.7);for(const y of[.9,2,3.1])P_(g,new THREE.BoxGeometry(3,.07,.07),ironM,0,y);for(const x of[-1.65,1.65])P_(g,new THREE.BoxGeometry(.3,3.6,.4),stone(.2,1),x,1.8)}},
+  statue:{name:'Socha strážce',hb:[.6,.6],build(g){P_(g,new THREE.BoxGeometry(1.2,.8,1.2),stone(.3,.2),0,.4);const s=makeHero(statueM);s.g.scale.setScalar(1.3);s.g.position.y=.8;g.add(s.g);s.arms[1].sp.rotation.x=-2.7;s.arms[0].sp.rotation.x=-.9;s.arms[0].el.rotation.x=-1.3}},
+  banner:{name:'Prapor na tyči',hb:[.2,.2],build(g){P_(g,new THREE.CylinderGeometry(.05,.05,3.4,8),woodM,0,1.7);P_(g,new THREE.BoxGeometry(1.4,.08,.08),woodM,0,3.3);P_(g,new THREE.PlaneGeometry(1.3,2.6),banM,0,1.98,.06)}},
+  torch:{name:'Pochodeň na stojanu',hb:[.25,.25],fire:[0,2.25,0,.7],build(g){P_(g,new THREE.CylinderGeometry(.05,.07,2,8),woodM,0,1);P_(g,new THREE.CylinderGeometry(.14,.06,.18,8),ironM,0,2.05)}},
+  brazier:{name:'Ohniště',hb:[.6,.6],fire:[0,1.6,0,1.4],build(g){P_(g,new THREE.CylinderGeometry(.55,.35,.35,14),ironM,0,1.05);for(let i=0;i<3;i++){const a=i/3*Math.PI*2;P_(g,new THREE.CylinderGeometry(.04,.04,1.1,6),ironM,Math.cos(a)*.3,.5,Math.sin(a)*.3).rotation.set(Math.sin(a)*.25,0,-Math.cos(a)*.25)}}},
+  candles:{name:'Svíčky',build(g){for(let i=0;i<5;i++){const h=rr(.12,.35),x=rr(-.3,.3),z=rr(-.3,.3);P_(g,new THREE.CylinderGeometry(.035,.04,h,8),M({color:0xefe6cf}),x,h/2,z);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xffc070,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(.16,.16,1);s.position.set(x,h+.06,z);g.add(s)}}},
+  mushrooms:{name:'Svítící houby',build(g){for(let i=0;i<7;i++){const s=rr(.15,.45),q=add(new THREE.Group(),rr(-.6,.6),0,rr(-.6,.6),g);q.scale.setScalar(s);const st_=new THREE.Mesh(stemG,stemM);st_.scale.set(.25,1,.25);st_.position.y=.5;q.add(st_);const cp=new THREE.Mesh(capG,shroomM);cp.scale.set(.45,.3,.45);cp.position.y=.95;q.add(cp)}}},
+  bones:{name:'Kosti a lebka',build(g){for(let i=0;i<5;i++)P_(g,new THREE.CylinderGeometry(.03,.03,rr(.3,.5),6),boneM,rr(-.5,.5),.03,rr(-.5,.5)).rotation.set(Math.PI/2,R()*3,0);const sk=P_(g,new THREE.SphereGeometry(.13,10,8),boneM,.1,.12,.1);for(const s of[-1,1])P_(sk,new THREE.SphereGeometry(.03,6,4),darkM,s*.045,.03,.11)}},
+  web:{name:'Pavučina',build(g){P_(g,new THREE.PlaneGeometry(2.4,2.4),webM,0,1.4)}},
+  cannon:{name:'Dělo',hb:[.6,.8],build(g){P_(g,new THREE.BoxGeometry(1.1,.35,1.5),darkWoodM,0,.35);for(const s of[-1,1])for(const z of[-.5,.5])P_(g,new THREE.CylinderGeometry(.22,.22,.1,12),darkWoodM,s*.6,.22,z).rotation.z=Math.PI/2;P_(g,new THREE.CylinderGeometry(.17,.25,1.9,14),ironM,0,.78,.25).rotation.x=Math.PI/2-.12}},
+  anchor:{name:'Kotva',hb:[.6,.3],build(g){const q=add(new THREE.Group(),0,0,0,g);q.rotation.z=.32;P_(q,new THREE.CylinderGeometry(.09,.09,2.4,8),ironM,0,1.3);P_(q,new THREE.TorusGeometry(.22,.05,6,14),ironM,0,2.65);P_(q,new THREE.BoxGeometry(1,.12,.12),ironM,0,2.2);P_(q,new THREE.TorusGeometry(.75,.09,6,18,Math.PI),ironM,0,.85).rotation.z=Math.PI}},
+  gold:{name:'Hromada zlaťáků',hb:[.7,.7],build(g){P_(g,new THREE.SphereGeometry(.9,14,8,0,Math.PI*2,0,Math.PI/2),coinM).scale.y=.45;for(let i=0;i<12;i++)P_(g,new THREE.CylinderGeometry(.09,.09,.025,10),coinM,rr(-1,1),rr(0,.35),rr(-1,1)).rotation.set(rr(-1,1),0,rr(-1,1))}},
+  sack:{name:'Pytel',hb:[.4,.4],build(g){P_(g,new THREE.SphereGeometry(.38,10,8),M({color:0x9a8358,roughness:1}),0,.3).scale.set(1,.8,.85)}},
+};
+for(const k in DPX.PROPS)if(!PROPS[k]){const P=DPX.PROPS[k];PROPS[k]={name:P.name,hb:P.hb,fire:P.fire,build(g){const q=DPX.build(k,7);q.traverse(o=>{if(o.isSprite)o.visible=false});g.add(q)}}}
+const mapItems=[];
+function propFire(it,P,g){ // oheň z rekvizity se přidá mezi pochodně (svítí přes společná světla)
+  const [fx,fy,fz,fs]=P.fire;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xff9a40,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
+  s.position.set(fx,fy,fz);g.add(s);g.updateMatrixWorld(true);const p=new THREE.Vector3(fx,fy+.3,fz);g.localToWorld(p);
+  it.torch={s,p,ph:R()*9,big:fs>1?1:0,size:fs};torches.push(it.torch);
+}
+function placeItem(it){
+  if(it.t.startsWith('m:')){const e=spawnEnemy(it.t.slice(2),it.x,it.z);if(!e)return null;e.g.position.y=e.y0=groundAt(it.x,it.z);e.g.rotation.y=it.r;e.g.traverse(o=>{o.userData.pid=it});it.enemy=e}
+  else{const P=PROPS[it.t];if(!P)return null;const g=add(new THREE.Group(),it.x,groundAt(it.x,it.z)+(it.y||0),it.z);g.rotation.y=it.r;g.scale.setScalar(it.s);P.build(g);mergeKids(g,true);
+    if(P.fire)propFire(it,P,g);g.traverse(o=>{o.userData.pid=it});it.obj=g;if(P.hb)it.hb=[P.hb[0]*it.s,P.hb[1]*it.s]}
+  mapItems.push(it);return it;
+}
+function removeItem(it){
+  const i=mapItems.indexOf(it);if(i>=0)mapItems.splice(i,1);
+  if(it.obj)scene.remove(it.obj);
+  if(it.enemy&&it.enemy.lt){const k=torches.indexOf(it.enemy.lt);if(k>=0)torches.splice(k,1)}
+  if(it.enemy){scene.remove(it.enemy.g);const k=enemies.indexOf(it.enemy);if(k>=0)enemies.splice(k,1)}
+  if(it.torch){const k=torches.indexOf(it.torch);if(k>=0)torches.splice(k,1)}
+}
+const drops=[];
+const roomCleared=r=>!LOCKS.some(L=>L.room===r&&!L.dropped); // dokud klíč nevypadl, mrtví se v místnosti neoživují
+function roomKey(e){
+  const L=LOCKS.find(l=>l.room===e.room);if(!L||!L.locked||L.dropped)return;
+  if(enemies.some(o=>o!==e&&o.room===e.room&&!o.dead))return;
+  L.dropped=true;dropKey(L,e.g.position.x,e.g.position.z);
+}
+function dropKey(L,x,z){ // zlatý klíč se září a světlem
+  const g=add(new THREE.Group(),x,groundAt(x,z),z),k=add(new THREE.Group(),0,.7,0,g);
+  add(new THREE.Mesh(new THREE.TorusGeometry(.12,.035,8,20),goldM),0,.2,0,k);
+  add(new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,.45,8),goldM),0,-.12,0,k);
+  for(const y of[-.28,-.18])add(new THREE.Mesh(new THREE.BoxGeometry(.1,.05,.03),goldM),.06,y,0,k);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softT,color:0xffc84a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(1.8,1.8,1);glow.position.y=.7;g.add(glow);
+  const beam=add(new THREE.Mesh(new THREE.CylinderGeometry(.08,.5,4,16,1,true),new THREE.MeshBasicMaterial({color:0xffd060,transparent:true,opacity:.18,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide})),0,2,0,g);
+  const lt={s:glow,p:new THREE.Vector3(x,g.position.y+1,z),ph:0,k:1,nof:1,col:0xffc84a,big:1};torches.push(lt);
+  drops.push({g,k,L,lt});toast(`🗝️ Vypadl klíč od dveří: ${L.to}!`);
+}
+function unlockDoor(L){
+  if(!L.locked)return;
+  if(!st.keys.has(L.room)){toast(L.dropped?'🔒 Zamčeno. Klíč leží někde v místnosti, najdi ho.':'🔒 Zamčeno. Klíč vypadne z posledního nepřítele v této místnosti.');return}
+  st.keys.delete(L.room);L.locked=false;hud();toast(`🔓 Odemčeno! Cesta dál: ${L.to}`);
+}
+function refreshLocks(){ // místnost bez příšer = dveře otevřené (aby se nikdo nezasekl)
+  for(const L of LOCKS)if(L.locked&&!L.dropped&&!enemies.some(e=>e.room===L.room)){L.locked=false;L.dropped=true}
+}
+function loadMap(m){
+  while(mapItems.length)removeItem(mapItems[mapItems.length-1]);
+  const arr=m&&Array.isArray(m.items)?m.items:[];
+  for(const r of arr.slice(0,600)){if(!r)continue;const t=String(r.t||''),x=+r.x,z=+r.z;if(!isFinite(x)||!isFinite(z))continue;
+    FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0})}
+  refreshLocks();
+}
+const mapData=()=>({v:1,items:mapItems.map(i=>({t:i.t,x:+i.x.toFixed(2),z:+i.z.toFixed(2),r:+i.r.toFixed(3),s:+i.s.toFixed(2)}))});
+const DEFAULT_MAP= // rozmístění od admina (záloha 3. 12. 2026); uložená mapa ve Firebase /hrobka/map má přednost
+{"v":1,"items":[{"t":"crates","x":-6,"z":-47.5,"r":0.3,"s":1},{"t":"barrel","x":-1,"z":-33.5,"r":0,"s":1},{"t":"chest","x":13,"z":-111.5,"r":0,"s":1},{"t":"bones","x":8,"z":-75,"r":0,"s":1},{"t":"bones","x":3,"z":-90,"r":0,"s":1},{"t":"web","x":-1,"z":-61,"r":0.8,"s":1},{"t":"rubble","x":10,"z":-63,"r":0,"s":1},{"t":"rubble","x":-1,"z":-98,"r":0,"s":1},{"t":"cannon","x":-7,"z":-123,"r":1.57,"s":1},{"t":"gold","x":8,"z":-126.3,"r":0,"s":1},{"t":"anchor","x":12.5,"z":-97,"r":0,"s":1},{"t":"bones","x":2,"z":-146,"r":0,"s":1},{"t":"banner","x":-3.5,"z":-149.5,"r":7.854,"s":1},{"t":"banner","x":15.75,"z":-150,"r":10.996,"s":1},{"t":"anchor","x":9,"z":-138.5,"r":12.566,"s":1},{"t":"cannon","x":19.5,"z":-146.75,"r":17.279,"s":1},{"t":"bones","x":19.25,"z":-145.25,"r":17.279,"s":1},{"t":"gate","x":4.5,"z":-139.5,"r":17.279,"s":1},{"t":"gate","x":4.5,"z":-142.75,"r":17.279,"s":1}]};
+function solidHit(x,z){ // kolize s položenými věcmi (otočený obdélník)
+  for(const it of mapItems){if(!it.hb||(it.f||0)!==flOf(FY))continue;const dx=x-it.x,dz=z-it.z,c=Math.cos(it.r),s=Math.sin(it.r);
+    const lx=dx*c-dz*s,lz=dx*s+dz*c;if(Math.abs(lx)<it.hb[0]+.3&&Math.abs(lz)<it.hb[1]+.3)return true}
+  return false;
+}
+
+/* ---------- stavění (admin; v náhledu kdokoli, ukládá se jen do prohlížeče) ---------- */
+const ed={on:false,sel:null,rot:0,scale:1,ghost:null,ring:null,hist:[],dirty:false,mx:-1,my:-1};
+const edEl=$('ed'),edInfo=$('edInfo'),ray=new THREE.Raycaster(),gPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),gHit=new THREE.Vector3(),ndc=new THREE.Vector2();
+const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);
+const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;
+const inArea=(x,z)=>AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3);
+function edMsg(s){edInfo.textContent=s}
+function edHint(){const n=ed.sel?(ed.sel.startsWith('m:')?'👾 '+(MON[ed.sel.slice(2)]||{}).name:PROPS[ed.sel].name):null;
+  edMsg(n?`Vybráno: ${n} · otočení ${Math.round(ed.rot*180/Math.PI)}° · velikost ${ed.scale.toFixed(1)}×. Klik = položit, R = otočit, + / − = velikost, Esc = zrušit výběr.`
+    :'Vyber věc vlevo. Pravým tlačítkem na věc nebo příšeru ji smažeš. Ctrl+Z vrátí poslední krok.'+(ed.dirty?' · Máš neuložené změny.':''))}
+function edCatalog(){
+  const list=[...Object.entries(PROPS).map(([k,p])=>[k,p.name]),...Object.entries(MON).map(([k,d])=>['m:'+k,'👾 '+d.name])];
+  $('edCat').replaceChildren(...list.map(([k,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.className='edb'+(ed.sel===k?' on':'');b.onclick=()=>edSelect(ed.sel===k?null:k);return b}));
+}
+function edSelect(k){
+  if(ed.ghost){scene.remove(ed.ghost);ed.ghost=null}
+  ed.sel=k;
+  if(k){const g=new THREE.Group();
+    if(k.startsWith('m:')){const h=makeHero(M({color:0xff6b5a,transparent:true,opacity:.5}));h.g.scale.setScalar((MON[k.slice(2)]||{}).scale||1);g.add(h.g)}
+    else{PROPS[k].build(g);g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}})}
+    scene.add(g);ed.ghost=g;g.visible=false}
+  edCatalog();edHint();
+}
+function edToggle(){
+  if(!canEdit())return;
+  ed.on=!ed.on;EDITING=ed.on;edEl.hidden=!ed.on;$('edBtn').classList.toggle('on',ed.on);if(!ed.on)refreshLocks();
+  if(ed.on){unlockMouse();atk.i=-1;st.block=false;edCatalog();edHint();if(!ed.ring){ed.ring=add(new THREE.Mesh(new THREE.RingGeometry(.55,.7,32),new THREE.MeshBasicMaterial({color:0x7ff2dc,transparent:true,opacity:.8,depthWrite:false})));ed.ring.rotation.x=-Math.PI/2}}
+  else{edSelect(null);if(ed.ring)ed.ring.visible=false;if(ed.dirty)toast('Pozor: změny v hrobce nejsou uložené.')}
+}
+function edPoint(){if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  if(!ray.ray.intersectPlane(gPlane,gHit))return null;return {x:Math.round(gHit.x*4)/4,z:Math.round(gHit.z*4)/4}}
+function edUpdate(){
+  if(!ed.on)return;const q=edPoint(),ok=q&&inArea(q.x,q.z);
+  if(ed.ring){ed.ring.visible=!!q;if(q){ed.ring.position.set(q.x,.04,q.z);ed.ring.material.color.set(ok?0x7ff2dc:0xff5a4a)}}
+  if(ed.ghost){ed.ghost.visible=!!q;if(q){ed.ghost.position.set(q.x,groundAt(q.x,q.z),q.z);ed.ghost.rotation.y=ed.rot;ed.ghost.scale.setScalar(ed.sel.startsWith('m:')?1:ed.scale)}}
+}
+function edClick(){
+  const q=edPoint();if(!ed.sel||!q)return;
+  if(!inArea(q.x,q.z)){edMsg('Sem nejde nic položit (mimo podlahu hrobky).');return}
+  if(mapItems.length>=600){edMsg('Hrobka je plná (max. 600 věcí).');return}
+  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale});
+  if(it){ed.hist.push(['add',it]);ed.dirty=true;edHint()}
+}
+function edDelete(){
+  if(ed.mx<0)return;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  const objs=mapItems.map(i=>i.obj||(i.enemy&&i.enemy.g)).filter(Boolean);
+  const hit=ray.intersectObjects(objs,true).find(h=>h.object.userData.pid);
+  if(!hit){edMsg('Tady není nic k smazání.');return}
+  const it=hit.object.userData.pid;removeItem(it);ed.hist.push(['del',{t:it.t,x:it.x,z:it.z,r:it.r,s:it.s}]);ed.dirty=true;edHint();
+}
+function edUndo(){const h=ed.hist.pop();if(!h){edMsg('Není co vrátit.');return}
+  if(h[0]==='add')removeItem(h[1]);else placeItem({...h[1]});ed.dirty=true;edHint()}
+async function edSave(){
+  const data=mapData();try{localStorage.setItem('hrobka-mapa',JSON.stringify(data))}catch(_){}
+  if(!canSaveOnline()){ed.dirty=false;edMsg('💾 Uloženo v tomto prohlížeči (náhled). Ve hře ukládá admin pro všechny.');return}
+  edMsg('Ukládám…');
+  const ok=await api('PUT','hrobka/map',{...data,t:{'.sv':'timestamp'}});
+  if(ok){ed.dirty=false;edMsg(`✅ Uloženo pro všechny hráče (${data.items.length} věcí a příšer).`)}
+  else edMsg('❌ Na server se uložit nepovedlo. Záloha zůstala v tomto prohlížeči, zkus to znovu.');
+}
+$('edDoors').onclick=()=>{const any=LOCKS.some(L=>L.locked);
+  for(const L of LOCKS){L.locked=!any;L.dropped=!any}
+  $('edDoors').textContent=any?'🔒 Zamknout dveře zpět':'🚪 Otevřít všechny dveře';edMsg(any?'Všechny dveře jsou otevřené (jen do obnovení stránky).':'Dveře jsou zase zamčené.')};
+$('edBtn').onclick=edToggle;$('edSave').onclick=edSave;$('edUndo').onclick=edUndo;
+$('edCopy').onclick=()=>{const s=JSON.stringify(mapData());try{navigator.clipboard.writeText(s).then(()=>edMsg('📋 Záloha hrobky je ve schránce.'),()=>edMsg('Kopírování tady nejde.'))}catch(_){edMsg('Kopírování tady nejde.')}};
+async function mapBoot(){ // načte uloženou kryptu (veřejné čtení), jinak výchozí rozmístění
+  let m=null;
+  try{if(st.user)m=await api('GET','hrobka/map');else{const r=await fetch(`${LIVE_DB}/hrobka/map.json`,{cache:'no-store'});if(r.ok)m=await r.json()}}catch(_){}
+  if(!(m&&Array.isArray(m.items))&&!ONSITE){try{m=JSON.parse(localStorage.getItem('hrobka-mapa')||'null')}catch(_){m=null}}
+  if(m&&Array.isArray(m.items))loadMap(m);
+}
+loadMap({items:DM.items.filter(i=>i.t!=='start'&&!String(i.t).startsWith('glb:')&&!String(i.t).startsWith('tpl:'))});
+
+/* ---------- interakce ---------- */
+let busy=false;
+const spots=[
+];
+for(const L of LOCKS)spots.push({x:L.sx,z:L.sz,y:L.f*FH,L,get txt(){return st.keys.has(L.room)?'Odemknout dveře klíčem 🗝️':'Zamčené dveře 🔒'},act(){unlockDoor(L)}});
+function toggleFly(){
+  if(!canEdit()&&!window.DTEST)return;st.fly=!st.fly;$('flyBtn').classList.toggle('on',st.fly);vy=0;
+  if(st.fly){toast('✈️ Létání: Mezerník nahoru, C dolů, Shift rychleji. Procházíš zdmi a nic tě nezraní.');return}
+  const p=hero.g.position; // po přistání zpátky na nejbližší podlahu
+  if(!free(p.x,p.z)){let best=null,bd=1e9;for(const a of AREAS){const x=clamp(p.x,a.x0+.2,a.x1-.2),z=clamp(p.z,a.z0+.2,a.z1-.2),d=(x-p.x)**2+(z-p.z)**2;if(d<bd&&free(x,z)){bd=d;best=[x,z]}}if(best){p.x=best[0];p.z=best[1]}}
+  toast('🚶 Létání vypnuto.');
+}
+$('flyBtn').onclick=toggleFly;
+// truhla z poraženého bosse: poprvé Lávová golemová vesta + 100 stříbrných (/dungeonwin/<nick>, zapisuje se jednou)
+const RUNS_MAX=5,runDay=()=>Math.floor((now()-18000000)/86400000);
+let bChest=null;
+function bossChest(x,z){
+  if(bChest){scene.remove(bChest.g);const k=torches.indexOf(bChest.lt);if(k>=0)torches.splice(k,1);const j=spots.indexOf(bChest.spot);if(j>=0)spots.splice(j,1)}
+  const g=add(new THREE.Group(),x,groundAt(x,z),z);g.scale.setScalar(1.4);
+  P_(g,new THREE.BoxGeometry(.95,.55,.6),woodM,0,.275);for(const xx of[-.35,.35])P_(g,new THREE.BoxGeometry(.06,.57,.62),goldM,xx,.28);
+  const lid=add(new THREE.Group(),0,.55,-.3,g);P_(lid,new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM,0,0,.3).rotation.z=Math.PI/2;
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softT,color:0xffc84a,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(2.2,2.2,1);glow.position.y=.6;g.add(glow);
+  const lt={s:glow,p:new THREE.Vector3(x,1.5,z),ph:0,k:1,nof:1,col:0xffc84a,big:1};torches.push(lt);
+  bChest={g,lid,lt,opened:false};
+  bChest.spot={x,z:z+1.2,get txt(){return bChest&&bChest.opened?'Truhla golema (prázdná)':'Otevřít truhlu golema 🎁'},act(){openBossChest()}};spots.push(bChest.spot);
+}
+async function openBossChest(){
+  const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
+  const runs=st.runs||0,first=!st.dwin;
+  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} odměn z krypty. Odpočiň si do zítra, nové ráno v 6:00.`);return}
+  if(!st.demo&&st.user){
+    const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay();
+    const body={['dungeonday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+100};if(first)body['dungeonwin/'+k]={t:{'.sv':'timestamp'}};
+    const ok=await api('PATCH','',body);
+    if(!ok){c.opened=false;c.lid.rotation.x=0;toast('Truhlu se nepovedlo otevřít. Zkus to znovu za chvíli.');return}
+    st.money=cur+100;
+  }else st.money+=100;
+  st.runs=runs+1;hud();const rest=st.runs>=RUNS_MAX?'<br><br>To byla dnešní 5. výprava. <b>Odpočiň si do zítra</b>, nové výpravy ráno v 6:00.':`<br><br>Výprava ${st.runs}/${RUNS_MAX} dnes.`;
+  if(!first){gate('🎁 Truhla golema','<b>+100 stříbrných</b>'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);return}
+  st.dwin=true;refreshGear();
+  gate('⭐ Lávová golemová vesta','<img src="img/lavova-vesta.png" alt="" style="width:150px;display:block;margin:6px auto" onerror="this.remove()"><b style="color:#ffc300">Legendární</b> · +100 HP · +20 % šance na kritický zásah · +10 % šance na úhyb<br>a k tomu <b>+100 stříbrných</b>.<br>Vestu najdeš v inventáři (I). V obchodě se koupit nedá.'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
+}
+let near=null;const promptEl=$('prompt');
+promptEl.onclick=()=>{near&&near.act();cv.focus()};
+
+/* ---------- ovládání ---------- */
+const keys={};
+let yaw=0,pitch=.38,dist=5.5,drag=null,relock=false;
+// Q: zamčená myš – kurzor zmizí, kamera i postava se otáčí pohybem myši bez klikání; levé tlačítko útočí
+let ml=false; // Q: otáčení pohybem myši; kde to prohlížeč dovolí, myš se navíc úplně zamkne (pointer lock)
+const locked=()=>ml;
+const modeUi=()=>{$('modeBtn').textContent=locked()?'🔒 Myš zamčená (Q)':'🖱️ Zamknout myš (Q)';$('cross').hidden=!locked()};
+function lockMouse(){if(ml||touch||paused()||ed.on)return;ml=true;document.body.classList.add('ml');modeUi();
+  toast('Otáčíš pohybem myši, levé tlačítko útočí. Q nebo Esc to vypne.');
+  try{const r=cv.requestPointerLock();if(r&&r.catch)r.catch(()=>{})}catch(_){}}
+function unlockMouse(){if(!ml)return;ml=false;document.body.classList.remove('ml');if(document.pointerLockElement)document.exitPointerLock();modeUi()}
+function toggleMode(){locked()?unlockMouse():lockMouse()}
+$('modeBtn').onclick=toggleMode;
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&ml&&lockedReal)unlockMouse();lockedReal=document.pointerLockElement===cv});
+let lockedReal=false;
+document.addEventListener('pointerlockerror',()=>{}); // bez zamčení (např. v náhledu) to jede dál, jen kurzor může narazit na okraj
+let mouseX=-1;
+document.addEventListener('mouseleave',()=>{mouseX=-1});
+document.addEventListener('mousemove',e=>{mouseX=e.clientX;if(!locked()||paused())return;yaw-=e.movementX*.0026;pitch=clamp(pitch+e.movementY*.002,.08,1.25)});
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&ml){unlockMouse();return}
+  if(e.code==='KeyV'&&!e.repeat&&invEl.hidden&&gateEl.hidden&&(canEdit()||window.DTEST)){toggleFly();return}
+  if(e.code==='KeyO'&&!e.repeat&&window.DTEST){loadoutOpen();return}
+  if(e.code==='KeyB'&&!e.repeat&&invEl.hidden&&gateEl.hidden&&canEdit()){edToggle();return}
+  if(ed.on){
+    if(e.code==='KeyR'){ed.rot+=(e.shiftKey?-1:1)*Math.PI/4;edHint();return}
+    if(e.code==='Equal'||e.code==='NumpadAdd'){ed.scale=Math.min(3,+(ed.scale+.1).toFixed(1));edHint();return}
+    if(e.code==='Minus'||e.code==='NumpadSubtract'){ed.scale=Math.max(.4,+(ed.scale-.1).toFixed(1));edHint();return}
+    if(e.code==='KeyZ'&&(e.ctrlKey||e.metaKey)){e.preventDefault();edUndo();return}
+    if(e.code==='Escape'){if(ed.sel)edSelect(null);else edToggle();return}
+  }
+  if(!invEl.hidden){if(e.code==='Escape'||e.code==='KeyI'){e.preventDefault();closeInv(e.code==='KeyI')}return}
+  if(!gateEl.hidden)return;
+  keys[e.code]=true;
+  if(!e.repeat){if(e.code==='KeyF'&&near)near.act();if(e.code==='KeyQ')toggleMode();if(e.code==='KeyI'){e.preventDefault();openInv()}if(e.code==='KeyM'){MUTED=!MUTED;volUi();applyVol();toast(MUTED?'🔇 Zvuk ztlumen (M)':'🔊 Zvuk zapnut (M)')}}
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();
+});
+addEventListener('keyup',e=>{keys[e.code]=false});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=false;st.block=false});
+const cv=renderer.domElement;cv.tabIndex=0;modeUi();
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{if(e.button===2){e.preventDefault();if(ed.on)edDelete();else st.block=true}});
+addEventListener('mouseup',e=>{if(e.button===2)st.block=false});
+cv.addEventListener('pointerdown',e=>{if(e.button===2)return;if(locked()){if(e.button===0)attack();return}drag={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,moved:false,btn:e.button,type:e.pointerType};cv.setPointerCapture(e.pointerId);cv.focus()});
+cv.addEventListener('pointermove',e=>{ed.mx=e.clientX;ed.my=e.clientY;if(!drag||e.pointerId!==drag.id)return;
+  if(!drag.moved&&Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true;
+  if(drag.moved){yaw-=(e.clientX-drag.x)*.006;pitch=clamp(pitch+(e.clientY-drag.y)*.004,.08,1.25)}
+  drag.x=e.clientX;drag.y=e.clientY});
+const endDrag=e=>{if(!drag||e.pointerId!==drag.id)return;if(!drag.moved&&drag.btn===0&&drag.type!=='touch'){if(ed.on)edClick();else attack()}drag=null};
+cv.addEventListener('pointerup',endDrag);cv.addEventListener('pointercancel',e=>{if(drag&&e.pointerId===drag.id)drag=null});
+cv.addEventListener('wheel',e=>{e.preventDefault();dist=clamp(dist+e.deltaY*.005,2.5,10)},{passive:false});
+const joy={x:0,y:0,id:null},joyEl=$('joy'),knob=joyEl.firstElementChild;
+if(touch){
+  joyEl.hidden=false;$('touchBtns').hidden=false;
+  $('help').textContent='Joystick – chůze (až na okraj = běh) · táhni prstem – kamera · ⚔️ útok (3× za sebou) · 🛡️ drž = krytí · 🎒 inventář';
+  const upd=e=>{const r=joyEl.getBoundingClientRect();let dx=e.clientX-r.left-65,dy=e.clientY-r.top-65;const l=Math.hypot(dx,dy);if(l>55){dx*=55/l;dy*=55/l}joy.x=dx/55;joy.y=-dy/55;knob.style.transform=`translate(${dx}px,${dy}px)`};
+  joyEl.addEventListener('pointerdown',e=>{joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);upd(e)});
+  joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joy.id)upd(e)});
+  const end=e=>{if(e.pointerId!==joy.id)return;joy.id=null;joy.x=joy.y=0;knob.style.transform=''};
+  joyEl.addEventListener('pointerup',end);joyEl.addEventListener('pointercancel',end);
+  $('atkBtn').addEventListener('pointerdown',e=>{e.preventDefault();attack()});
+  const sb=$('shieldBtn');sb.addEventListener('pointerdown',e=>{e.preventDefault();sb.setPointerCapture(e.pointerId);st.block=true});
+  for(const ev of['pointerup','pointercancel'])sb.addEventListener(ev,()=>{st.block=false});
+  $('jumpBtn').addEventListener('pointerdown',e=>{e.preventDefault();keys.Space=true;setTimeout(()=>keys.Space=false,120)});
+}
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+
+
+if(qs.has('debug')&&!ONSITE)window.__krypta={spawnEnemy,hero,enemies,groundAt,monsterDrop}; // jen pro testování (?debug)
+
+/* ---------- hlasitost (🔊 vpravo nahoře, M = ztlumit), pamatuje si ji prohlížeč ---------- */
+let VOL=.8,MUTED=false;try{const v=JSON.parse(localStorage.getItem('kryptaVol')||'null');if(v){VOL=Math.max(0,Math.min(1,+v.v||0));MUTED=!!v.m}}catch(_){}
+const volEl=$('vol'),volBtn=$('volBtn'),masterVol=()=>MUTED?0:VOL;
+function volUi(){volEl.value=Math.round(VOL*100);volBtn.textContent=MUTED||VOL===0?'🔇':VOL<.4?'🔈':VOL<.75?'🔉':'🔊';const l=(MUTED?'Zapnout':'Ztlumit')+' zvuk (M)';volBtn.title=l;volBtn.setAttribute('aria-label',l);volEl.title='Hlasitost '+volEl.value+' %';try{localStorage.setItem('kryptaVol',JSON.stringify({v:VOL,m:MUTED}))}catch(_){}}
+function applyVol(){for(const e of enemies)if(e.snd&&e.snd._v!==undefined)e.snd.volume=e.snd._v*masterVol()}
+volEl.addEventListener('input',()=>{VOL=volEl.value/100;MUTED=false;volUi();applyVol()});
+volEl.addEventListener('change',()=>{volEl.blur();try{cv.focus()}catch(_){}});
+volBtn.addEventListener('click',()=>{MUTED=!MUTED;volUi();applyVol();volBtn.blur()});
+volUi();
+/* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
+// co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
+const CULL=48,culled=[],cs=new THREE.Vector3(),_bx=new THREE.Box3();
+function cullBefore(){const c=cam.position;
+  for(const o of scene.children){if(!o.visible||o.isLight||o===hero.g)continue;
+    let r=o.userData.cr;if(r===undefined){r=o.isMesh&&o.geometry?((o.geometry.boundingSphere||(o.geometry.computeBoundingSphere(),o.geometry.boundingSphere)).radius*Math.max(o.scale.x,o.scale.y,o.scale.z)):(o.isSprite?Math.max(o.scale.x,o.scale.y):Math.min(6,_bx.setFromObject(o).getSize(cs).length()/2||4));if(!o.isMesh||!o.userData.merged)o.userData.cr=r}
+    if(o.userData.merged){cs.copy(o.geometry.boundingSphere.center)}else cs.copy(o.position);
+    if(cs.distanceTo(c)-r>(r<1.5&&!o.isSprite?30:CULL)){o.visible=false;culled.push(o)}}}
+function cullAfter(){for(const o of culled)o.visible=true;culled.length=0}
+// automatické rozlišení: když FPS padá pod 50, sníží se ostrost (max 3 kroky), když je rezerva, zase se vrátí
+const PR_MAX=Math.min(devicePixelRatio,1.5),PR_MIN=Math.max(.75,Math.min(devicePixelRatio,1)*.8);let pr=PR_MAX,fpsN=0,fpsT=0,fpsGood=0,fps=60,fpsLast=performance.now();
+const fpsEl=qs.has('fps')?(()=>{const d=document.createElement('div');d.style.cssText='position:fixed;left:8px;bottom:8px;z-index:99;background:#000a;color:#7f7;font:12px monospace;padding:4px 7px;border-radius:6px;pointer-events:none';document.body.append(d);return d})():null;
+function perfTick(){const n_=performance.now(),dt=(n_-fpsLast)/1000;fpsLast=n_;if(document.hidden||dt>.5)return;fpsN++;fpsT+=dt;if(fpsT<1)return;fps=fpsN/fpsT;fpsN=0;fpsT=0;
+  if(fps<50&&pr>PR_MIN+.01){pr=Math.max(PR_MIN,pr-.2);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);fpsGood=0}
+  else if(fps>58&&pr<PR_MAX-.01){if(++fpsGood>=4){pr=Math.min(PR_MAX,pr+.2);renderer.setPixelRatio(pr);renderer.setSize(innerWidth,innerHeight);fpsGood=0}}else fpsGood=0;
+  if(fpsEl)fpsEl.textContent=`${Math.round(fps)} FPS · ${renderer.info.render.calls} draw calls · rozlišení ${pr.toFixed(2)}`}
+
+/* ---------- smyčka ---------- */
+const clock=new THREE.Clock(),mv=new THREE.Vector2(),tg=new THREE.Vector3(),pv=new THREE.Vector3();
+let speed=0,vy=0,camD=5.5;
+const lerpA=(a,b,k)=>{const d=((b-a+Math.PI)%(Math.PI*2)+Math.PI*2)%(Math.PI*2)-Math.PI;return a+d*Math.min(1,k)};
+function loop(){
+  const dt=Math.min(clock.getDelta(),.05),t=clock.elapsedTime,p=hero.g.position,pz=paused();clockT=t;
+  let ix=0,iz=0;
+  if(!pz&&!st.dead&&!busy){
+    ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joy.x;
+    iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joy.y;
+  }
+  const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len}
+  const run=keys.ShiftLeft||keys.ShiftRight||Math.hypot(joy.x,joy.y)>.92;
+  const want=st.fly?(run?16:8)*Math.min(1,len):(run?5.2:2.6)*Math.min(1,len)*(atk.i>=0?.35:1)*(blockAmt>.3?.4:1);
+  speed+=(want-speed)*Math.min(1,dt*10);
+  if(len>.08)mv.set(-Math.sin(yaw)*iz+Math.cos(yaw)*ix,-Math.cos(yaw)*iz-Math.sin(yaw)*ix).normalize();
+  if(!st.dead&&atk.i<0){
+    if(locked())hero.g.rotation.y=lerpA(hero.g.rotation.y,yaw+Math.PI,dt*20);
+    else if(st.block){let b=null,bd=25;for(const e of enemies){if(e.dead)continue;const q=(e.g.position.x-p.x)**2+(e.g.position.z-p.z)**2;if(q<bd){bd=q;b=e}}
+      if(b)hero.g.rotation.y=lerpA(hero.g.rotation.y,Math.atan2(b.g.position.x-p.x,b.g.position.z-p.z),dt*12);else if(len>.08)hero.g.rotation.y=lerpA(hero.g.rotation.y,Math.atan2(mv.x,mv.y),dt*12)}
+    else if(len>.08)hero.g.rotation.y=lerpA(hero.g.rotation.y,Math.atan2(mv.x,mv.y),dt*12);
+  }
+  FY=p.y+.01;const stp=speed*dt;
+  if(stp>.0001){const nx=p.x+mv.x*stp,nz=p.z+mv.y*stp;
+    const ok=(x,z)=>free(x,z)&&groundAt(x,z)-p.y<=.45&&!enemies.some(e=>{if(e.dead||Math.abs((e.y0||0)-p.y)>3.5)return false;const r=(e.rad||.4)+.25,ex=e.g.position.x,ez=e.g.position.z,nd=Math.hypot(x-ex,z-ez);return nd<r&&nd<Math.hypot(p.x-ex,p.z-ez)});
+    if(st.fly){p.x=clamp(nx,BB.x0-20,BB.x1+20);p.z=clamp(nz,BB.z0-20,BB.z1+20)}else if(ok(nx,nz)){p.x=nx;p.z=nz}else if(ok(nx,p.z))p.x=nx;else if(ok(p.x,nz))p.z=nz;}
+  const gy=st.fly?-99:groundAt(p.x,p.z);
+  if(st.fly){if(!pz){const up=(keys.Space?1:0)-(keys.KeyC?1:0);p.y=clamp(p.y+up*(run?10:5)*dt,-2,40)}vy=0}
+  else{if(keys.Space&&p.y<=gy+.001&&!pz&&!st.dead)vy=4.2;
+  vy-=12*dt;p.y=Math.max(gy,p.y+vy*dt);if(p.y<=gy){p.y=gy;vy=0}}
+  // útoky
+  if(atk.i>=0&&!pz){
+    const c=COMBO[atk.i];atk.t+=dt/axeDur(st.gear.weapon);const k=atk.t/c.dur;
+    if(!atk.hit&&k>=c.imp){atk.hit=true;doHits(c)}
+    if(atk.i===2&&k>.25&&k<.5){const fx=Math.sin(hero.g.rotation.y)*3*dt,fz=Math.cos(hero.g.rotation.y)*3*dt;if(free(p.x+fx,p.z+fz)){p.x+=fx;p.z+=fz}}
+    if(k>=1){if(atk.queued&&atk.i<2)startHit(atk.i+1);else{atk.last=atk.i;atk.lastEnd=t;atk.i=-1}}
+  }
+  hero.attacking=atk.i>=0;animHero(hero,speed,dt,t,p.y>gy+.05);
+  {const w=hero.at.handR.children[0],ax=w&&w.userData.axe;if(ax){axeAuraTick(ax,t);axeWave(ax,t,atk.i>=0?1:0)}}
+  if(atk.i>=0)atkPose(hero,atk.i,atk.t/COMBO[atk.i].dur);
+  blockAmt+=((st.block&&atk.i<0&&!st.dead&&!pz?1:0)-blockAmt)*Math.min(1,dt*14);
+  if(blockAmt>.01){const A=hero.arms[0],W=hero.arms[1],k=blockAmt,mx=(o,v)=>o+(v-o)*k;
+    A.sp.rotation.x=mx(A.sp.rotation.x,-1.25);A.sp.rotation.z=mx(A.sp.rotation.z,.35);A.el.rotation.x=mx(A.el.rotation.x,-1.3);
+    if(!st.gear.shield){W.sp.rotation.x=mx(W.sp.rotation.x,-1.3);W.sp.rotation.z=mx(W.sp.rotation.z,-.5);W.el.rotation.x=mx(W.el.rotation.x,-.8)}
+    else{W.sp.rotation.x=mx(W.sp.rotation.x,.15);W.sp.rotation.z=mx(W.sp.rotation.z,.45);W.el.rotation.x=mx(W.el.rotation.x,-.35)}}
+  if(hero.blockShield){hero.blockShield.visible=blockAmt>.5;hero.armShield.visible=blockAmt<=.5}
+  if(st.dead){st.deadT+=dt;hero.g.rotation.x=-Math.min(1.45,st.deadT*3)}
+  trailT+=dt;trailMesh.material.opacity=Math.max(0,.75-trailT*3.4);const ts=1+trailT*.6;trailMesh.scale.set(trailMesh.scale.x<0?-ts:ts,ts,ts);
+  if(!pz&&!ed.on)for(const e of enemies)enemyStep(e,dt,t);
+  edUpdate();
+  {const b=enemies.find(e=>e.d.boss&&!e.dead&&e.state!=='idle'&&Math.hypot(p.x-e.g.position.x,p.z-e.g.position.z)<e.d.aggro+4);$('boss').hidden=!b;
+    if(b){$('bossN').textContent=b.d.name;$('bossBar').style.width=Math.max(0,b.hp/b.max*100)+'%'}}
+  blob.position.set(p.x,gy+.02,p.z);blob.scale.setScalar(Math.max(.3,1-(p.y-gy)*.3));
+  // kamera
+  if(ml&&!lockedReal&&!pz&&mouseX>=0){const ed=innerWidth*.12;
+    if(mouseX<ed)yaw+=dt*3.2*(1-mouseX/ed);else if(mouseX>innerWidth-ed)yaw-=dt*3.2*(1-(innerWidth-mouseX)/ed);}
+  tg.set(p.x,p.y+1.45,p.z);
+  {const cx=Math.sin(yaw)*Math.cos(pitch),cy=Math.sin(pitch),cz=Math.cos(yaw)*Math.cos(pitch);let dd=.6;
+    if(st.fly)dd=dist;else for(let s_=.6;s_<=dist+.001;s_+=.2){const x=tg.x+cx*s_,y=tg.y+cy*s_,z=tg.z+cz*s_;if(!AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3&&y>a.y0-.6&&y<a.y0+a.h-.3))break;dd=s_}
+    camD=dd<camD?dd:camD+(dd-camD)*Math.min(1,dt*4);
+    cam.position.set(tg.x+cx*camD,Math.max(.4,tg.y+cy*camD),tg.z+cz*camD);}
+  cam.lookAt(tg);
+  if(shake>0){shake=Math.max(0,shake-dt*1.8);cam.position.x+=(Math.random()-.5)*shake*.4;cam.position.y+=(Math.random()-.5)*shake*.3}
+  {const h_=Math.max(0,hurtT-dt);if(h_!==hurtT||h_>0){hurtT=h_;$('hurt').style.opacity=hurtT}}
+  if(t-poolT>.25){poolT=t;torches.sort((a,b)=>a.p.distanceToSquared(p)-b.p.distanceToSquared(p))}
+  for(const L of LOCKS)L.piv.rotation.y+=((L.r0||0)+(L.locked?0:1.65)-L.piv.rotation.y)*Math.min(1,dt*2.5);
+  for(let i=drops.length-1;i>=0;i--){const d=drops[i];d.k.rotation.y+=dt*2;d.k.position.y=.7+Math.sin(t*3)*.12;
+    if(!st.dead&&!EDITING&&Math.hypot(p.x-d.g.position.x,p.z-d.g.position.z)<1.2){scene.remove(d.g);torches.splice(torches.indexOf(d.lt),1);drops.splice(i,1);st.keys.add(d.L.room);hud();toast(`🗝️ Máš klíč! Odemkni dveře: ${d.L.to}`)}}
+  for(const f of torches){if(f.nof){f.k=.9+.1*Math.sin(t*4);continue}f.k=.85+.15*Math.sin(t*13+f.ph)*Math.sin(t*7.3+f.ph*2);const z_=f.size||(f.big?1.4:.6);f.s.scale.set(z_*.92*f.k,z_*1.33*f.k,1)}
+  LPOOL.forEach((l,i)=>{const f=torches[i];if(!f){l.intensity=0;return}l.position.copy(f.p);l.color.setHex(f.col||0xff8a3c);l.intensity=(f.big?2.6:1.7)*f.k});
+  portalMat.uniforms.uT.value=t;waterMat.uniforms.uT.value=t;
+  for(const b of banners)b.p.rotation.x=Math.sin(t*.8+b.ph)*.04;
+  for(let i=0;i<DN;i++){dpos[i*3+1]+=dt*.08;dpos[i*3]+=Math.sin(t*.5+i)*dt*.05;if(dpos[i*3+1]>11)dpos[i*3+1]=0}
+  dGeo.attributes.position.needsUpdate=true;
+  lidA+=((chestOpen?-1.25:0)-lidA)*Math.min(1,dt*5);lidP.rotation.x=lidA;
+  for(let i=pops.length-1;i>=0;i--){const o=pops[i];o.t+=dt;pv.copy(o.p).project(cam);
+    o.el.style.left=((pv.x+1)/2*innerWidth)+'px';o.el.style.top=((1-pv.y)/2*innerHeight-o.t*50)+'px';o.el.style.opacity=Math.max(0,1-o.t/.9);
+    if(o.t>.9||pv.z>1){o.el.remove();pops.splice(i,1)}}
+  let best=null,bd=4.4;
+  if(!st.dead)for(const s of spots){if(s.L&&!s.L.locked)continue;if(s.y!==undefined&&Math.abs(s.y-p.y)>2.5)continue;const d=(p.x-s.x)**2+(p.z-s.z)**2;if(d<bd){bd=d;best=s}}
+  if(best!==near){near=best;promptEl.hidden=!near}
+  if(near){const tx=(touch?'':'F – ')+near.txt;if(promptEl.textContent!==tx)promptEl.textContent=tx}
+  perfTick();
+  cullBefore();renderer.render(scene,cam);cullAfter();
+  requestAnimationFrame(loop);
+}
+/* ---------- test dungeonu: postava, životy, útok, výbava (nic se neukládá do účtu) ---------- */
+const LO=Object.assign({hp:0,dmg:0,shirt:'#6e2f24',skin:'#d9a27a',god:false,equip:{}},(()=>{try{return JSON.parse(localStorage.getItem('dtest-lo')||'{}')}catch(_){return {}}})());
+const dmgBase=dmgOf;dmgOf=g=>LO.dmg>0?LO.dmg:dmgBase(g);
+const refreshBase=refreshGear;refreshGear=function(){refreshBase();if(LO.hp>0){st.hpMax=LO.hp;st.hp=Math.min(st.hp,st.hpMax)}hud()};
+function applyLook(){try{hero.m.tunic.color.set(LO.shirt);hero.m.skin.color.set(LO.skin);hero.m.hand.color.set(LO.skin)}catch(_){}}
+function ladderGo(L,to){const y=to*FH,p=hero.g.position;FY=y+.4;
+  for(const rad of[1,1.4,1.9,2.5])for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=L.x+Math.sin(a)*rad,z=L.z+Math.cos(a)*rad;
+    if(free(x,z)&&Math.abs(groundAt(x,z,y+.4)-y)<.05){$('fade').style.opacity=1;setTimeout(()=>{p.set(x,y,z);vy=0;$('fade').style.opacity=0},250);return}}
+  FY=p.y+.01;toast(to>L.f?'Nahoře u žebříku není kam vylézt.':'Dole u žebříku není kam slézt.')}
+for(const L of DM.links)if(L.k==='ladder'){spots.push({x:L.x,z:L.z,y:L.f*FH,txt:'Vylézt po žebříku 🧗',act(){ladderGo(L,L.f+1)}});spots.push({x:L.x,z:L.z,y:(L.f+1)*FH,txt:'Slézt po žebříku 🧗',act(){ladderGo(L,L.f)}})}
+const escH=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function loSave(){try{localStorage.setItem('dtest-lo',JSON.stringify(LO))}catch(_){}}
+function loApply(){applyLook();st.equip={...LO.equip};refreshGear();const i=$('loInfo');if(i)i.textContent=`❤️ ${Math.round(st.hp)} / ${st.hpMax} HP · ⚔️ útok ${dmgOf(st.gear)}`+(LO.god?' · 🛡️ nesmrtelný':'')}
+function loadoutOpen(){
+  let el=$('lo');if(!el){el=document.createElement('div');el.id='lo';document.body.appendChild(el)}
+  el.style.cssText='position:fixed;inset:0;z-index:90;display:flex;align-items:center;justify-content:center;background:rgba(5,4,15,.72);font:14px "Nunito Sans",sans-serif;color:#eee';
+  const lab='display:flex;flex-direction:column;gap:3px;font-size:12px;color:#b8b3dd',inp='font:inherit;font-size:14px;color:#eee;background:#211e3d;border:1px solid #3a3566;border-radius:6px;padding:5px 7px';
+  const sel=SLOTS.filter(([k])=>Object.values(ITEMS).some(v=>v.slot===k)).map(([k,n,ic])=>`<label style="${lab}">${ic} ${escH(n)}<select data-sl="${k}" style="${inp}"><option value="">— nic —</option>${Object.entries(ITEMS).filter(([,v])=>v.slot===k).map(([id,v])=>`<option value="${id}" ${LO.equip[k]===id?'selected':''}>${escH(v.name)} · ${(RAR[v.rarity||'common']||['?'])[0]}</option>`).join('')}</select></label>`).join('');
+  el.innerHTML=`<div style="background:#16142b;border:1px solid #3a3566;border-radius:14px;padding:18px 20px;width:min(600px,94vw);max-height:92vh;overflow:auto">
+    <h2 style="margin:0 0 4px;font-family:Cinzel,serif;color:#ffc300">🧪 Test: ${escH(DM.name||'dungeon')}</h2>
+    <p style="margin:0 0 14px;color:#9a95c4">Jen pro tebe. Nic se neukládá do tvého účtu ani do hry. Během hry otevřeš tohle okno klávesou <b>O</b>, <b>V</b> = létání.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label style="${lab}">👕 Barva oblečení<input type="color" id="loS" value="${LO.shirt}" style="${inp};height:34px;padding:2px"></label>
+      <label style="${lab}">🙂 Barva kůže<input type="color" id="loK" value="${LO.skin}" style="${inp};height:34px;padding:2px"></label>
+      <label style="${lab}">❤️ Max. HP (0 = podle výbavy)<input type="number" id="loH" min="0" max="100000" step="10" value="${LO.hp}" style="${inp}"></label>
+      <label style="${lab}">⚔️ Útok (0 = podle zbraně)<input type="number" id="loD" min="0" max="100000" step="5" value="${LO.dmg}" style="${inp}"></label>
+      <label style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><input type="checkbox" id="loG" ${LO.god?'checked':''}> 🛡️ Nesmrtelnost (příšery ti neuberou životy)</label>
+      ${sel}
+    </div>
+    <div id="loInfo" style="margin:14px 0;color:#ffc300;font-weight:700"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="loGo" style="${inp};background:#ffc300;color:#1a1400;border-color:#ffc300;font-weight:700;cursor:pointer">▶ Hrát</button>
+      <button id="loHeal" style="${inp};cursor:pointer">❤️ Doplnit HP</button>
+      <button id="loRe" style="${inp};cursor:pointer">↺ Od začátku</button>
+      <button id="loDef" style="${inp};cursor:pointer">Výchozí hodnoty</button>
+    </div></div>`;
+  const upd=()=>{LO.shirt=$('loS').value;LO.skin=$('loK').value;LO.hp=Math.max(0,+$('loH').value||0);LO.dmg=Math.max(0,+$('loD').value||0);LO.god=$('loG').checked;
+    LO.equip={};for(const s of el.querySelectorAll('[data-sl]'))if(s.value)LO.equip[s.dataset.sl]=s.value;loSave();loApply()};
+  for(const x of el.querySelectorAll('input,select')){x.oninput=upd;x.onchange=upd;x.addEventListener('keydown',e=>e.stopPropagation())}
+  $('loGo').onclick=()=>{upd();el.remove()};
+  $('loHeal').onclick=()=>{st.hp=st.hpMax;st.dead=false;hud();loApply()};
+  $('loRe').onclick=()=>location.reload();
+  $('loDef').onclick=()=>{Object.assign(LO,{hp:0,dmg:0,shirt:'#6e2f24',skin:'#d9a27a',god:false,equip:{}});loSave();el.remove();loadoutOpen()};
+  loApply();
+}
+function startTest(){
+  document.body.classList.remove('locked');st.demo=true;st.user=null;st.nick='test';st.isAdmin=false;
+  st.items=Object.fromEntries(Object.keys(ITEMS).filter(k=>ITEMS[k].slot&&ITEMS[k].slot!=='bag').map(k=>[k,true]));
+  st.equip={...LO.equip};st.counts={herbs:0,meds:3,grain:0,bread:5};st.money=0;st.dia=0;
+  applyLook();refreshGear();st.hp=st.hpMax;st.dead=false;gateEl.hidden=true;$('who').textContent='🧪 Test: '+(DM.name||'dungeon');
+  if($('demo'))$('demo').hidden=true;if($('edBtn'))$('edBtn').hidden=true;if($('flyBtn'))$('flyBtn').hidden=false;hud();loadoutOpen();
+}
+
+boot();
+loop();
+const ld=$('load');ld.style.opacity=0;setTimeout(()=>ld.remove(),700);
+}
+</script>
+<script>
+/* načítač testu: data dungeonu poslal editor (🎮 Ve hře) do localStorage 'dtest-map' – nic se nečte ani nezapisuje na server */
+(function(){
+  let d=null;try{d=JSON.parse(localStorage.getItem('dtest-map')||'null')}catch(_){}
+  const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
+  if(!d||!arr(d.rooms).length){document.body.innerHTML='<div style="color:#eee;font:16px sans-serif;padding:40px;background:#0b0a1a;min-height:100vh">🧪 Testovací dungeon nenalezen.<br><br>Otevři editor dungeonů a klikni na <b>🎮 Ve hře</b>.</div>';return}
+  d.rooms=arr(d.rooms);d.doors=arr(d.doors);d.items=arr(d.items);d.links=arr(d.links);
+  for(const r of d.rooms){r.f=+r.f||0;r.h=+r.h||5}for(const l of d.links){l.f=+l.f||0;l.r=(+l.r||0)&3;l.x=+l.x;l.z=+l.z}for(const i of d.items){i.f=+i.f||0;i.y=+i.y||0}
+  window.DMAP=d;window.DTEST=true;
+  const s=document.createElement('script');s.textContent=document.getElementById('engine').textContent;document.body.appendChild(s);
+})();
+
+</script>
+</body>
+</html>
