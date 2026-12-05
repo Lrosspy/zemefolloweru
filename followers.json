@@ -1,6 +1,6 @@
 {
- "updated": 1796472159547,
- "changedAt": 1796473800000,
+ "updated": 1796484121485,
+ "changedAt": 1796484121485,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2328,6 +2328,11 @@
    "id": "tavlik_reakce",
    "name": "@tavlik_reakce",
    "at": 1796473800000
+  },
+  {
+   "id": "kubiqula",
+   "name": "@kubiqula",
+   "at": 1796484121485
   }
  ]
 }
