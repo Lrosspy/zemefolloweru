@@ -68,6 +68,7 @@ R("for(const L of LOCKS)spots.push({x:L.gx,z:L.z+1.7,L,","for(const L of LOCKS)s
 R("if(s.L&&!s.L.locked)continue;","if(s.L&&!s.L.locked)continue;if(s.y!==undefined&&Math.abs(s.y-p.y)>2.5)continue;")
 R("L.piv.rotation.y+=((L.locked?0:1.65)-L.piv.rotation.y)","L.piv.rotation.y+=((L.r0||0)+(L.locked?0:1.65)-L.piv.rotation.y)")
 R("y<a.h-.3","y>a.y0-.6&&y<a.y0+a.h-.3")
+R("cam.position.set(tg.x+cx*camD,Math.max(.4,tg.y+cy*camD),tg.z+cz*camD);","cam.position.set(tg.x+cx*camD,Math.max(gy+.4,tg.y+cy*camD),tg.z+cz*camD);") # kamera drží výšku podle podlahy, na které hráč stojí (patra)
 R("  if(!canEdit())return;st.fly=!st.fly;","  if(!canEdit()&&!window.DTEST)return;st.fly=!st.fly;")
 R("  if(e.code==='KeyV'&&!e.repeat&&invEl.hidden&&gateEl.hidden&&canEdit()){toggleFly();return}",
   "  if(e.code==='KeyV'&&!e.repeat&&invEl.hidden&&gateEl.hidden&&(canEdit()||window.DTEST)){toggleFly();return}\n  if(e.code==='KeyO'&&!e.repeat&&window.DTEST){loadoutOpen();return}")

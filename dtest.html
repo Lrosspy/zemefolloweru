@@ -1569,7 +1569,7 @@ function loop(){
   {const cx=Math.sin(yaw)*Math.cos(pitch),cy=Math.sin(pitch),cz=Math.cos(yaw)*Math.cos(pitch);let dd=.6;
     if(st.fly)dd=dist;else for(let s_=.6;s_<=dist+.001;s_+=.2){const x=tg.x+cx*s_,y=tg.y+cy*s_,z=tg.z+cz*s_;if(!AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3&&y>a.y0-.6&&y<a.y0+a.h-.3))break;dd=s_}
     camD=dd<camD?dd:camD+(dd-camD)*Math.min(1,dt*4);
-    cam.position.set(tg.x+cx*camD,Math.max(.4,tg.y+cy*camD),tg.z+cz*camD);}
+    cam.position.set(tg.x+cx*camD,Math.max(gy+.4,tg.y+cy*camD),tg.z+cz*camD);}
   cam.lookAt(tg);
   if(shake>0){shake=Math.max(0,shake-dt*1.8);cam.position.x+=(Math.random()-.5)*shake*.4;cam.position.y+=(Math.random()-.5)*shake*.3}
   {const h_=Math.max(0,hurtT-dt);if(h_!==hurtT||h_>0){hurtT=h_;$('hurt').style.opacity=hurtT}}
