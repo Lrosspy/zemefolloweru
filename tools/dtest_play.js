@@ -1,7 +1,7 @@
 /* ---------- test dungeonu: postava, životy, útok, výbava (nic se neukládá do účtu) ---------- */
 const LO=Object.assign({hp:0,dmg:0,shirt:'#6e2f24',skin:'#d9a27a',god:false,equip:{}},(()=>{try{return JSON.parse(localStorage.getItem('dtest-lo')||'{}')}catch(_){return {}}})());
 const dmgBase=dmgOf;dmgOf=g=>LO.dmg>0?LO.dmg:dmgBase(g);
-const refreshBase=refreshGear;refreshGear=function(){refreshBase();if(LO.hp>0){st.hpMax=LO.hp;st.hp=Math.min(st.hp,st.hpMax)}hud()};
+const refreshBase=refreshGear;refreshGear=function(){const h=st.hp;refreshBase();if(LO.hp>0){st.hpMax=LO.hp;st.hp=Math.min(h,st.hpMax)}hud()};
 function applyLook(){try{hero.m.tunic.color.set(LO.shirt);hero.m.skin.color.set(LO.skin);hero.m.hand.color.set(LO.skin)}catch(_){}}
 function ladderGo(L,to){const y=to*FH,p=hero.g.position;FY=y+.4;
   for(const rad of[1,1.4,1.9,2.5])for(let i=0;i<12;i++){const a=i/12*Math.PI*2,x=L.x+Math.sin(a)*rad,z=L.z+Math.cos(a)*rad;
