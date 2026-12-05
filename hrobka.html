@@ -78,7 +78,10 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 </style>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="dtex.js"></script>
-<script src="monsters.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="monsters.js?v=20261205e"></script>
+<script src="mobglb.js?v=20261205a"></script>
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
@@ -1112,7 +1115,7 @@ function slimeAnim(e,dt,t){ // poskakování, při útoku se přikrčí a vymrš
 function spawnEnemy(type,x,z){
   const d=MON[type];if(!d)return null;const L=d.look||{},kind=L.body||'humanoid',sc=d.scale||1;
   let mat=M({color:L.color||0xd8cfb6,roughness:.8,emissive:0xff2020,emissiveIntensity:0});
-  const h=kind==='golem'?makeGolem(L):kind==='slime'?makeSlime(L):kind==='wraith'?makeWraith(mat):makeHero(mat);if(h.mat)mat=h.mat;h.g.scale.setScalar(sc);
+  const h=kind==='glb'?MobGLB.make(L):kind==='golem'?makeGolem(L):kind==='slime'?makeSlime(L):kind==='wraith'?makeWraith(mat):makeHero(mat);if(h.mat)mat=h.mat;h.g.scale.setScalar(sc);
   if(kind==='humanoid'){
   for(const s of[-1,1])add(new THREE.Mesh(new THREE.SphereGeometry(.026,8,6),new THREE.MeshBasicMaterial({color:L.eyes||0xff3030})),s*.045,.015,.122,h.head);
   if(L.ribs)for(let i=0;i<3;i++)add(new THREE.Mesh(new THREE.TorusGeometry(.19-i*.012,.012,4,16,Math.PI),new THREE.MeshBasicMaterial({color:0x2a2218})),0,.36-i*.08,0,h.torso).rotation.y=-Math.PI/2;
@@ -1206,7 +1209,7 @@ function enemyStep(e,dt,t){
   const g=e.g,d=e.d,p=hero.g.position;
   e.flash=Math.max(0,e.flash-dt);e.mat.emissiveIntensity=e.flash>0?1.2:e.base;
   if(e.lt)e.lt.p.set(g.position.x,g.position.y+1.4*(d.scale||1),g.position.z);
-  if(e.dead){e.dead+=dt;if(e.h.slime)g.scale.setScalar((d.scale||1)*Math.max(.05,1-e.dead*1.5));else g.rotation.x=-Math.min(1.45,e.dead*(d.boss?1.5:4));g.position.y=e.dead>2?-(e.dead-2)*.6:0;
+  if(e.dead){e.dead+=dt;if(e.h.glb)MobGLB.anim(e,dt,t);else if(e.h.slime)g.scale.setScalar((d.scale||1)*Math.max(.05,1-e.dead*1.5));else g.rotation.x=-Math.min(1.45,e.dead*(d.boss?1.5:4));g.position.y=e.dead>2?-(e.dead-2)*.6:0;
     if(e.snd&&!e.snd.paused)e.snd.pause();
     if(e.dead>3)g.visible=false;
     if(e.dead>(d.respawn||30)&&roomCleared(e.room)&&Math.hypot(p.x-e.home.x,p.z-e.home.z)>8){e.dead=0;e.hp=e.max;g.visible=true;g.rotation.x=0;g.scale.setScalar(d.scale||1);g.position.set(e.home.x,0,e.home.z);e.state='idle';drawBar(e)}
@@ -1238,6 +1241,7 @@ function enemyStep(e,dt,t){
     if(Math.hypot(tx-g.position.x,tz-g.position.z)>(e.rad||.4)+1)MobNav.track(e,Math.hypot(g.position.x-ox,g.position.z-oz),s,dt);}
   g.position.y=groundAt(g.position.x,g.position.z);
   if(e.d.sound)monsterSound(e,dist_);
+  if(e.h.glb){MobGLB.anim(e,dt,t);return}
   if(e.h.slime){slimeAnim(e,dt,t);return}
   if(e.h.wraith){wraithAnim(e,dt,t);return}
   animHero(e.h,e.spd,dt,t,false);

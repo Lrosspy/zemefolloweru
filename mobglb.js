@@ -1,0 +1,109 @@
+/* Příšery z hotového 3D modelu – Planeta followerů
+   monsters.js: look:{body:'glb', model:'models/<soubor>.glb', height:<výška v m>, barY:<výška ukazatele životů>}
+   - Model kouká do −Z (stejně jako v editoru), ve hře se kouká do +Z → otočí se o 180°.
+   - Má-li model animace (Idle, Move/Walk/Run, Attack, Hit, Death), přehrávají se podle stavu příšery.
+   - Bez animací se díly hýbou podle jmen: Arm_L, Arm_R (ruce), Jaw (čelist), TatteredCape/Cape (plášť);
+     díly se jménem Pedestal… (podstavec) zůstanou stát na místě.
+   Použití: spawnEnemy → MobGLB.make(L), enemyStep → MobGLB.anim(e,dt,t). */
+(function(){
+  const CACHE={};
+  const load=url=>CACHE[url]||(CACHE[url]=new Promise((ok,bad)=>new THREE.GLTFLoader().load(url,ok,undefined,bad)));
+  const cloneScene=o=>THREE.SkeletonUtils?THREE.SkeletonUtils.clone(o):o.clone(true);
+  const findClip=(clips,names)=>{
+    for(const n of names){const c=clips.find(c=>c.name.toLowerCase()===n);if(c)return c}
+    for(const n of names){const c=clips.find(c=>c.name.toLowerCase().includes(n));if(c)return c}
+    return null};
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  // obalí díl kloubem v jeho horní části (rameno, pant čelisti, horní lem pláště), aby se otáčel správně
+  function pivot(root,test){
+    let node=null;root.traverse(o=>{if(!node&&o!==root&&test(o.name||''))node=o});
+    if(!node||!node.parent)return null;
+    root.updateMatrixWorld(true);
+    const bb=new THREE.Box3().setFromObject(node);if(bb.isEmpty())return null;
+    const p=new THREE.Vector3((bb.min.x+bb.max.x)/2,bb.max.y,(bb.min.z+bb.max.z)/2);
+    const j=new THREE.Group();j.name=node.name+'_klob';
+    node.parent.add(j);j.position.copy(node.parent.worldToLocal(p));j.updateMatrixWorld(true);
+    j.attach(node);return j;
+  }
+
+  function make(L){
+    const H=L.height||2,g=new THREE.Group();g.rotation.order='YXZ';
+    const h={g,glb:true,mat:new THREE.MeshStandardMaterial(),ready:false,ph:0,k:1,mats:[],fl:false};
+    // dokud se model nenačte, ukáže se průhledná silueta
+    const tmp=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,H,10),
+      new THREE.MeshBasicMaterial({color:0x8866ff,transparent:true,opacity:.25,depthWrite:false}));
+    tmp.position.y=H/2;g.add(tmp);
+    load(L.model).then(gl=>{
+      const m=cloneScene(gl.scene),wrap=new THREE.Group();wrap.rotation.y=Math.PI;wrap.add(m);
+      // vlastní kopie materiálů (kvůli červenému bliknutí při zásahu)
+      m.traverse(o=>{if(!o.isMesh||!o.material)return;
+        const one=x=>{const c=x.clone();h.mats.push({m:c,e:c.emissive?c.emissive.clone():null,i:c.emissiveIntensity||0});return c};
+        o.material=Array.isArray(o.material)?o.material.map(one):one(o.material)});
+      // tělo (všechno kromě podstavce) – kvůli vznášení a náklonu
+      const body=new THREE.Group();body.name='Telo_glb';m.add(body);
+      for(const c of[...m.children])if(c!==body&&!/pedestal/i.test(c.name))body.attach(c);
+      h.body=body;
+      if(gl.animations&&gl.animations.length){
+        const A=gl.animations;h.mixer=new THREE.AnimationMixer(m);
+        h.clips={idle:findClip(A,['idle']),move:findClip(A,['move','walk','run']),attack:findClip(A,['attack']),
+          hit:findClip(A,['hit']),death:findClip(A,['death','die'])};
+      }else{
+        h.parts={armL:pivot(m,n=>n==='Arm_L'),armR:pivot(m,n=>n==='Arm_R'),jaw:pivot(m,n=>n==='Jaw'),
+          cape:pivot(m,n=>n==='TatteredCape'||/cape/i.test(n))};
+      }
+      // velikost podle look.height a postavit na zem doprostřed
+      m.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(m);
+      const sz=bb.getSize(new THREE.Vector3());h.k=H/Math.max(sz.y,1e-6);m.scale.multiplyScalar(h.k);
+      m.updateMatrixWorld(true);bb=new THREE.Box3().setFromObject(m);
+      m.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);
+      g.remove(tmp);g.add(wrap);h.ready=true;
+    }).catch(err=>{console.warn('Model příšery se nenačetl',L.model,err);tmp.material.color.set(0xff00ff)});
+    return h;
+  }
+
+  function play(h,clip,o={}){
+    if(!clip)return;
+    const a=h.mixer.clipAction(clip);a.timeScale=o.ts||1;
+    if(h.cur===a)return;
+    a.reset();a.setLoop(o.once?THREE.LoopOnce:THREE.LoopRepeat,Infinity);a.clampWhenFinished=!!o.once;a.play();
+    if(h.cur)h.cur.crossFadeTo(a,o.fade||.2,false);
+    h.cur=a;
+  }
+
+  function anim(e,dt,t){
+    const h=e.h,d=e.d;
+    const f=e.flash>0; // červené bliknutí při zásahu
+    if(f!==h.fl){h.fl=f;for(const q of h.mats){
+      if(f){if(q.m.emissive)q.m.emissive.set(0xff2020);q.m.emissiveIntensity=1.2}
+      else{if(q.e)q.m.emissive.copy(q.e);q.m.emissiveIntensity=q.i}}}
+    if(!h.ready)return;
+    if(h.mixer){ // model s vlastními animacemi
+      const C=h.clips;
+      if(e.dead)play(h,C.death||C.hit||C.idle,{once:!!(C.death||C.hit),fade:.1});
+      else if(e.state==='wind'&&C.attack)play(h,C.attack,{once:true,fade:.1,ts:C.attack.duration/Math.max(.1,d.atkDur)});
+      else if(f&&C.hit)play(h,C.hit,{once:true,fade:.08});
+      else if(e.spd>.15&&C.move)play(h,C.move,{ts:clamp(e.spd/Math.max(.3,(d.walk||1)*1.5),.6,2.5)});
+      else play(h,C.idle||C.move);
+      h.mixer.update(dt);
+      return;
+    }
+    // model bez animací: pohyb dílů podle jmen
+    const P=h.parts||{},mv=Math.min(1,e.spd/Math.max(.5,d.speed*.5));
+    h.ph+=dt*(1.5+e.spd*2.5);
+    let up=0,hit=0;
+    if(e.state==='wind'&&!e.dead){if(e.t<d.windup)up=e.t/d.windup;else{up=1;hit=Math.min(1,(e.t-d.windup)/Math.max(.01,d.atkDur-d.windup))}}
+    const sw=Math.sin(h.ph)*(.08+.35*mv),atk=up*2.2-hit*2.4;
+    if(P.armL)P.armL.rotation.x=sw+atk;
+    if(P.armR)P.armR.rotation.x=-sw+atk;
+    if(P.jaw)P.jaw.rotation.x=-(.05+.3*up*(1-hit))+Math.sin(t*3)*.03;
+    if(P.cape){P.cape.rotation.x=-.25*mv+Math.sin(t*2)*.05;P.cape.rotation.z=Math.sin(t*1.3)*.05}
+    if(h.body){
+      h.body.position.y=(Math.sin(t*2)*.02+Math.abs(Math.sin(h.ph))*.05*mv)/h.k;
+      h.body.rotation.x=.15*up*(1-hit)-.3*hit-.08*mv;
+    }
+    if(e.dead)e.g.rotation.x=-Math.min(1.45,e.dead*(d.boss?1.5:4)); // bez animace smrti se svalí jako ostatní
+  }
+
+  window.MobGLB={make,anim};
+})();
