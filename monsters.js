@@ -60,5 +60,10 @@ window.MONSTERS={
     name:'Kyselinový sliz',hp:90,dmg:12,speed:1.7,walk:.6,aggro:8,leash:14,range:1.3,reach:1.7,
     windup:.55,atkDur:.9,cooldown:1.4,respawn:40,scale:1.3,radius:.6,
     look:{body:'slime',color:0x7be04a,glow:0x2f8a18,barY:1.75}
+  },
+  ghost_unfollower:{ // fialový duch s rozedraným pláštěm, rohy, drápy a svítícíma azurovýma očima (Blender skript, model models/mob-duch-unfollowera.glb)
+    name:'Duch unfollowera',hp:70,dmg:14,speed:2.6,walk:.8,aggro:10,leash:18,range:1.4,reach:1.9,
+    windup:.6,atkDur:1.0,cooldown:1.3,respawn:45,scale:1,radius:.5,dropFrom:'ducha unfollowera',
+    look:{body:'glb',model:'models/mob-duch-unfollowera.glb',height:1.9,barY:2.3}
   }
 };
