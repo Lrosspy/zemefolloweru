@@ -223,11 +223,12 @@ async function refreshList(){
   let ids=[];
   if(online){DL=(await api('GET','dlist'))||{};
     if(role==='owner'){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{}).filter(i=>i!=='knihovna'&&i!=='modely');
-      for(const i of ids)if(!DL[i]){DL[i]={o:'admin',n:i};api('PUT','dlist/'+i,DL[i])}} // seznam map i pro moderátory
+      for(const i of ids)if(!DL[i]){DL[i]={o:'admin',n:i};api('PUT','dlist/'+i,DL[i])} // seznam map i pro moderátory
+      for(const i in DL)if(!ids.includes(i))ids.push(i)} // hlavní admin vidí i mapy moderátorů
     else ids=Object.keys(DL)}
   const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i))ids.push(i);
   ids.sort();
-  $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${locked(i)?'🔒 ':''}${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
+  $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${locked(i)?'🔒 ':''}${role==='owner'&&DL[i]&&DL[i].o!=='admin'?'🛡️ ':''}${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
   if(role==='owner'&&!ids.includes('hrobka'))$('dlist').insertAdjacentHTML('beforeend','<button id="bHrobka" title="Převedená Hrobka ze hry (místnosti, chodby, dveře a věci)">🏴‍☠️ Přidat Hrobku vládce pirátů</button>');
   for(const b of $('dlist').querySelectorAll('button[data-id]'))b.onclick=()=>openDungeon(b.dataset.id);
   if($('bHrobka'))$('bHrobka').onclick=addHrobka;
@@ -246,7 +247,7 @@ async function openDungeon(id){
     if(await ask('Obnovit neuložené změny?',`V prohlížeči je záloha z ${new Date(loc.at).toLocaleString('cs-CZ')}, novější než verze na serveru.`,'Obnovit zálohu')){D=norm(loc.d);setDirty(true)}
   }
   curFloor=0;$('flLbl').textContent=floorName(0);if(gridG)gridG.position.y=0;
-  $('dname').textContent='/ '+(D.name||id);rebuild();refreshList();frameAll();
+  $('dname').textContent='/ '+(D.name||id)+(DL[id]&&DL[id].o!=='admin'?' · 🛡️ mapa moderátora'+(DL[id].m?' '+DL[id].m:''):'');rebuild();refreshList();frameAll();
 }
 
 function ask(title,text,okLbl){return new Promise(res=>{
@@ -282,7 +283,7 @@ async function save(){
   LS.set('ed-d-'+curId,{at:Date.now(),unsaved:false,d:data});
   if(!online){setDirty(false);toast('💾 Uloženo do prohlížeče (offline)');return}
   if(locked(curId)&&!await unlock()){LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});return}
-  if(!DL[curId]){const e={o:role==='owner'?'admin':user.uid,n:String(D.name||curId).slice(0,40)}; // nová mapa: zápis do seznamu (moderátor = majitel)
+  if(!DL[curId]){const e={o:role==='owner'?'admin':user.uid,n:String(D.name||curId).slice(0,40)};if(role==='mod')e.m=user.email; // nová mapa: zápis do seznamu (moderátor = majitel)
     if(!await api('PUT','dlist/'+curId,e)){LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});toast('⚠️ Mapu s tímhle názvem založit nejde (název je obsazený). Záloha je v prohlížeči.',4500);return}DL[curId]=e}
   const slot=(D.hs||0)%10;D.hs=(D.hs||0)+1;data.hs=D.hs;
   const ok=await api('PUT',`dungeons/${curId}/map`,{...data,t:{'.sv':'timestamp'}});
