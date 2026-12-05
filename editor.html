@@ -119,6 +119,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
 const FB_API_KEY='AIzaSyALYbgJBfpRJSw2UHdCbFxwz5hHkiIiS_E';
 const ADMIN_MAIL='sepijakzubiks@gmail.com';
+const MOD_MAILS=['kuricreel@gmail.com']; // moderátoři: vlastní mapy volně, cizí (i adminovy) jen po zadání hesla, mazat nesmí (hlídají pravidla Firebase)
 const ONSITE=/zemefolloweru\.cz$/.test(location.hostname);
 const DOOR_W=2.6,DOOR_H=4,HALL_W=3,HALL_H=4.5,ROOM_H=5,WALL_T=0.4,FLOOR_H=6,LOW_H=1.2,MIN_R=2;
 const THEMES={
@@ -139,6 +140,18 @@ const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 
 /* ---------- stav ---------- */
 let D=null,curId=null,user=null,online=false,dirty=false,serverT=0;
+let role='owner',DL={}; // DL = /dlist: {id:{o: uid moderátora | 'admin', n: název}}
+const unlockUntil=()=>{const u=LS.get('ed-unl');return u&&user&&u.uid===user.uid?+u.until||0:0};
+const locked=id=>role==='mod'&&(!DL[id]||DL[id].o!==user.uid)&&Date.now()>unlockUntil();
+function unlock(){return new Promise(res=>{ // heslo ověří server (pravidla /modunlock), platí 1 hodinu
+  modal(`<h2>🔒 Zamčená mapa</h2><p>Tuhle mapu nevytvořil tvůj účet. Pro otevření a úpravy zadej heslo.</p><input type="password" id="mPw" autocomplete="off"><div class="btns"><button id="mOk" class="on">Odemknout</button><button id="mNo">Zrušit</button></div>`);
+  const inp=$('mPw');inp.focus();
+  const go=async()=>{const pw=inp.value;if(!pw)return;$('mOk').disabled=true;
+    const ok=await api('PUT','modunlock/'+user.uid,{p:pw,t:{'.sv':'timestamp'}});
+    if(!ok){$('mOk').disabled=false;inp.value='';toast('❌ Špatné heslo');return}
+    LS.set('ed-unl',{uid:user.uid,until:Date.now()+55*60*1000});closeModal();toast('🔓 Odemčeno na hodinu');res(true)};
+  $('mOk').onclick=go;$('mNo').onclick=()=>{closeModal();res(false)};inp.onkeydown=e=>{if(e.key==='Enter')go()};
+})}
 let tool='select',sel=null,wallMode='full',topView=false,curFloor=0;
 const undoS=[],redoS=[];
 const arr=x=>!x?[]:Array.isArray(x)?x.filter(Boolean):Object.values(x);
@@ -194,23 +207,26 @@ async function boot(){
     await loadJs(B+'firebase-app-compat.js');await loadJs(B+'firebase-auth-compat.js');
     if(!firebase.apps.length)firebase.initializeApp({apiKey:FB_API_KEY,authDomain:'planetafolloweru.firebaseapp.com',databaseURL:LIVE_DB,projectId:'planetafolloweru'});
     const u=await new Promise(ok=>{const off=firebase.auth().onAuthStateChanged(x=>{off();ok(x)})});
-    if(!u||!u.emailVerified||u.email!==ADMIN_MAIL){
+    if(!u||!u.emailVerified||(u.email!==ADMIN_MAIL&&!MOD_MAILS.includes(u.email))){
       modal(`<h2>Přístup jen pro admina</h2><p>Editor dungeonů může používat jen správce hry.</p><div class="btns"><button id="mSign">🔑 Přihlásit se přes Google</button><button onclick="location.href='./'">Na planetu</button></div>`);
       $('mSign').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>location.reload(),e=>toast('Přihlášení se nepovedlo: '+(e&&e.code||'zkus to znovu')));
       return;
     }
-    user=u;online=true;$('who').textContent='👑 '+u.email;closeModal();loadLib();
+    user=u;online=true;role=u.email===ADMIN_MAIL?'owner':'mod';$('who').textContent=(role==='mod'?'🛡️ moderátor ':'👑 ')+u.email;closeModal();loadLib();
   }catch(e){console.warn(e);modal('<h2>Něco se pokazilo</h2><p>Nepodařilo se načíst přihlášení. Zkus stránku obnovit.</p>');return}
   await refreshList();
 }
 
 async function refreshList(){
   let ids=[];
-  if(online){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{}).filter(i=>i!=='knihovna'&&i!=='modely')}
+  if(online){DL=(await api('GET','dlist'))||{};
+    if(role==='owner'){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{}).filter(i=>i!=='knihovna'&&i!=='modely');
+      for(const i of ids)if(!DL[i]){DL[i]={o:'admin',n:i};api('PUT','dlist/'+i,DL[i])}} // seznam map i pro moderátory
+    else ids=Object.keys(DL)}
   const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i))ids.push(i);
   ids.sort();
-  $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
-  if(!ids.includes('hrobka'))$('dlist').insertAdjacentHTML('beforeend','<button id="bHrobka" title="Převedená Hrobka ze hry (místnosti, chodby, dveře a věci)">🏴‍☠️ Přidat Hrobku vládce pirátů</button>');
+  $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${locked(i)?'🔒 ':''}${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
+  if(role==='owner'&&!ids.includes('hrobka'))$('dlist').insertAdjacentHTML('beforeend','<button id="bHrobka" title="Převedená Hrobka ze hry (místnosti, chodby, dveře a věci)">🏴‍☠️ Přidat Hrobku vládce pirátů</button>');
   for(const b of $('dlist').querySelectorAll('button[data-id]'))b.onclick=()=>openDungeon(b.dataset.id);
   if($('bHrobka'))$('bHrobka').onclick=addHrobka;
   const last=LS.get('ed-last');if(!D&&last&&ids.includes(last))openDungeon(last);
@@ -218,6 +234,7 @@ async function refreshList(){
 
 async function openDungeon(id){
   if(dirty&&!await ask('Neuložené změny','V aktuálním dungeonu máš neuložené změny. Opravdu přepnout?','Přepnout'))return;
+  if(online&&locked(id)&&!await unlock())return;
   let srv=null;if(online)srv=await api('GET',`dungeons/${id}/map`);
   const loc=LS.get('ed-d-'+id);
   curId=id;LS.set('ed-last',id);undoS.length=0;redoS.length=0;sel=null;hallFirst=null;
@@ -262,6 +279,9 @@ async function save(){
   const data=JSON.parse(JSON.stringify(D));
   LS.set('ed-d-'+curId,{at:Date.now(),unsaved:false,d:data});
   if(!online){setDirty(false);toast('💾 Uloženo do prohlížeče (offline)');return}
+  if(locked(curId)&&!await unlock()){LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});return}
+  if(!DL[curId]){const e={o:role==='owner'?'admin':user.uid,n:String(D.name||curId).slice(0,40)}; // nová mapa: zápis do seznamu (moderátor = majitel)
+    if(!await api('PUT','dlist/'+curId,e)){LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});toast('⚠️ Mapu s tímhle názvem založit nejde (název je obsazený). Záloha je v prohlížeči.',4500);return}DL[curId]=e}
   const slot=(D.hs||0)%10;D.hs=(D.hs||0)+1;data.hs=D.hs;
   const ok=await api('PUT',`dungeons/${curId}/map`,{...data,t:{'.sv':'timestamp'}});
   if(!ok){D.hs--;LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});toast('⚠️ Na server se neuložilo (pravidla /dungeons?). Záloha je v prohlížeči.',4500);return}
@@ -574,7 +594,7 @@ function buildType(t,sd){
 }
 async function loadLib(){let l=null;if(online)l=await api('GET','dungeons/knihovna');if(!l)l=LS.get('ed-lib');
   LIB={sablony:(l&&l.sablony)||{},modely:(l&&l.modely)||{}};renderLib();if(D)rebuild()}
-async function saveLib(){LS.set('ed-lib',LIB);if(online&&!await api('PUT','dungeons/knihovna',{...LIB,t:{'.sv':'timestamp'}}))toast('⚠️ Knihovna se neuložila na server',3500)}
+async function saveLib(){LS.set('ed-lib',LIB);if(online&&role==='mod'){toast('Knihovnu na serveru mění jen hlavní admin – změna zůstala jen v tomhle prohlížeči',3500);return}if(online&&!await api('PUT','dungeons/knihovna',{...LIB,t:{'.sv':'timestamp'}}))toast('⚠️ Knihovna se neuložila na server',3500)}
 function renderLib(){
   const el=$('lib');if(!el)return;const q=($('libQ').value||'').toLowerCase().trim(),hit=n=>!q||String(n).toLowerCase().includes(q);let h='';
   const btn=(k,label,title='')=>`<button data-p="${esc(k)}" class="${placeT===k?'on':''}" title="${esc(title||label)}">${esc(label)}</button>`;
@@ -678,6 +698,7 @@ async function processModel(file,name,height,limit){
     const after=triCount(root);let glb=await exportGlb(root),flat=simplify;
     if(glb.byteLength>1.5e6){root.traverse(o=>{if(o.isMesh&&o.material.map)o.material=flatMat(o.material)});glb=await exportGlb(root);flat=true}
     if(glb.byteLength>2.5e6)throw new Error('je i po zmenšení moc velký ('+Math.round(glb.byteLength/1024)+' kB)');
+    if(online&&role==='mod')throw new Error('modely do knihovny nahrává jen hlavní admin');
     const mid=(slug(name)||'model').slice(0,20)+'-'+Date.now().toString(36),b64=bufToB64(glb),kb=Math.round(glb.byteLength/1024);
     if(online){if(!await api('PUT','dungeons/modely/'+mid,{n:name,glb:b64,t:{'.sv':'timestamp'}}))throw new Error('nenahrál se na server')}else LS.set('ed-model-'+mid,{n:name,glb:b64});
     LIB.modely[mid]={n:name,tris:after,kb,h:height};await saveLib();renderLib();

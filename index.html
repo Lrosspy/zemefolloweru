@@ -5408,7 +5408,15 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 const adm={el:document.getElementById('admin'),login:document.getElementById('adminLogin'),stats:document.getElementById('adminStats'),msg:document.getElementById('adminMsg'),token:null,exp:0,refresh:null};
 try{const t=JSON.parse(sessionStorage.getItem('planeta-admin')||'null');if(t&&(t.exp>Date.now()||t.google)){adm.token=t.token;adm.exp=t.exp;adm.refresh=t.refresh;adm.google=!!t.google}}catch(_){}
 const $id=id=>document.getElementById(id);
-function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok)adminLoad();else setTimeout(()=>$id('adminEmail').focus(),0)}
+// Role v panelu: hlavní admin (vše) nebo moderátor (omezený panel). Skutečná omezení hlídají pravidla Firebase.
+const OWNER_MAIL='sepijakzubiks@gmail.com',MOD_MAILS=['kuricreel@gmail.com'];
+function admWho(){try{const p=JSON.parse(atob(adm.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return{mail:p.email||'',uid:p.user_id||p.sub||''}}catch(_){return{mail:'',uid:''}}}
+const admRole=()=>{if(!adm.token)return '';const m=admWho().mail;return m===OWNER_MAIL?'owner':MOD_MAILS.includes(m)?'mod':''};
+function admMode(){const mod=admRole()==='mod';
+  document.querySelectorAll('#adminStats .admin-grid,#adminStats .admin-split,#adminStats .admin-days').forEach(e=>{e.style.display=mod?'none':''});
+  ['giftDia','giftMoney','giftXp','giftItem'].forEach(i=>{$id(i).style.display=mod?'none':''});
+  $id('adminTitle').textContent=mod?'🛡️ Moderátor':'Admin'}
+function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad()}else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
 const setv={players:true,nicks:true,sites:true,chat:true,board:true};
@@ -5473,7 +5481,8 @@ async function giftLookup(){
     try{gift.hp=await fetch(LIVE_DB+'/health/'+key+'.json').then(x=>x.json())}catch(_){}
     giftShow();
     const st=$id('giftState');$id('giftPlayer').hidden=false;
-    if(uid){st.className='gift-ok';st.textContent='✓ Přihlášený přes Google';gift.id=id;gift.key=key;$id('giftRows').hidden=false;giftShow()}
+    if(uid){st.className='gift-ok';st.textContent='✓ Přihlášený přes Google';gift.id=id;gift.key=key;gift.uid=uid;giftShow();
+      if(admRole()==='mod'&&uid===admWho().uid)msg.textContent='Svou vlastní postavu jako moderátor upravovat nemůžeš.';else $id('giftRows').hidden=false}
     else{st.className='gift-no';st.textContent='Zatím se nepřihlásil přes Google';msg.textContent='Upravovat jde jen hráče, kteří se přihlásili.'}
   }catch(_){msg.textContent='Nepodařilo se načíst hráče.'}
 }
@@ -5567,6 +5576,7 @@ $id('giftItem').addEventListener('submit',async e=>{
 });
 $id('giftHeal').addEventListener('submit',async e=>{
   e.preventDefault();const msg=$id('giftMsg'),revive=e.submitter&&e.submitter.value==='revive';if(!gift.id)return;
+  if(admRole()==='mod'&&gift.uid===admWho().uid){msg.textContent='Svou vlastní postavu jako moderátor upravovat nemůžeš.';return}
   try{gift.hp=await fetch(LIVE_DB+'/health/'+gift.key+'.json').then(x=>x.json())}catch(_){}
   const cur=hlEff(gift.hp,hlNow());
   if(revive&&!cur.dead){giftShow();msg.textContent=`@${gift.id} není mrtvý, není koho oživovat.`+(cur.sick||cur.hp<100?' Použij Uzdravit.':'');return}
@@ -5635,6 +5645,7 @@ async function adminLoad(){
   const tok=await adminToken();
   if(!tok){adm.token=null;adminShow();adm.msg.textContent='Přihlášení vypršelo, přihlas se znovu.';return}
   shopLogLoad(tok);
+  if(admRole()==='mod'){$id('stUpdated').textContent='Moderátorský panel';return} // moderátor statistiky serveru nevidí
   $id('stUpdated').textContent='Načítám…';
   try{
     const r=await fetch(LIVE_DB+'/stats/days.json?auth='+encodeURIComponent(tok));
