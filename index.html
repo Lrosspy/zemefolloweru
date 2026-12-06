@@ -3371,7 +3371,7 @@ async function acctFetch(path,opt){
 }
 async function acctGet(path){const r=await acctFetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
 function acctPut(path,val){return acctFetch(path,{method:'PUT',body:JSON.stringify(val)}).then(r=>r.ok)}
-function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}},1500)}
+function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{joinGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}},1500)}
 async function acctLogout(msg){
   try{questDrop()}catch(_){}
   clearTimeout(acct.timer);try{localStorage.removeItem(LOGIN_AT)}catch(_){}
@@ -4370,6 +4370,15 @@ function hatRefresh(){ // put the cap on every figure whose owner wears it
   try{capeRefresh()}catch(_){}
   try{arenaGearRefresh()}catch(_){}
   try{hpMaxSync()}catch(_){}
+}
+const JOIN_FROM=1796511600000,JOIN_TO=1796598000000; // neděle 6. 12. 2026 0:00–24:00 Praha: kdo se přihlásí, jednou +100 stříbrných
+async function joinGift(){
+  if(!meId||!acct.user)return;const now=Date.now()+(typeof water!=='undefined'?water.skew:0);
+  if(now<JOIN_FROM||now>=JOIN_TO)return;const k=liveKey(meId);
+  try{const g=await fetch(LIVE_DB+'/gifts/'+k+'/join6.json',{cache:'no-store'});if(g.ok&&await g.json()!=null)return;
+    const r=await fetch(LIVE_DB+'/money/'+k+'.json',{cache:'no-store'});if(!r.ok)return;const cur=Math.max(0,+(await r.json())||0);
+    const body={};body['gifts/'+k+'/join6']={'.sv':'timestamp'};body['money/'+k]=cur+100;
+    if(await farmPatch(body)){inv.money[k]=cur+100;inv.gifts=inv.gifts||{};inv.gifts[k]={...(inv.gifts[k]||{}),join6:Date.now()};try{invRender&&invRender()}catch(_){}toast('🎁 Dnešní dárek: +100 stříbrných (= 1 zlatá) do peněženky!')}}catch(_){}
 }
 async function launchGift(){
   if(!meId||!acct.user)return;const now=Date.now()+(typeof water!=='undefined'?water.skew:0);
