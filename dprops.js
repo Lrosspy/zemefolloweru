@@ -137,15 +137,55 @@ Object.assign(PROPS,{
   stalagmite:{name:'Krápníky',hb:[.5,.5],build(g){for(let i=0;i<4;i++){const h=rr(.6,2.2);P_(g,new THREE.ConeGeometry(rr(.15,.32),h,7),stone(.3,.6),rr(-.4,.4),h/2,rr(-.4,.4))}}},
   mushroom_big:{name:'Obří svítící houba',hb:[.3,.3],build(g){const st_=new THREE.Mesh(stemG,stemM);st_.scale.set(.5,1.6,.5);st_.position.y=.8;g.add(st_);const cp=new THREE.Mesh(capG,shroomM);cp.scale.set(1.1,.6,1.1);cp.position.y=1.55;g.add(cp)}},
 });
+// ---------- dalších 12 věcí (8. 12. 2026): pasti, jeskyně, kámen, ozdoby ----------
+const lavaM=M({color:0xff6a10,emissive:0xff4a00,emissiveIntensity:2.2,roughness:.5});
+const waterM=M({color:0x2a5a6a,roughness:.05,metalness:.3,transparent:true,opacity:.8});
+const mossM=M({color:0x3f6b2f,roughness:1});
+const potM=[0x5aff7a,0xff5a7a,0x5ab0ff,0xffd84a].map(c=>M({color:c,emissive:c,emissiveIntensity:.6,roughness:.2,transparent:true,opacity:.85}));
+Object.assign(PROPS,{
+  saw_trap:{name:'Kotoučová past',hb:[.9,.2],build(g){P_(g,new THREE.BoxGeometry(2,.18,.4),stone(.6,.2),0,.09);P_(g,new THREE.BoxGeometry(1.8,.04,.08),darkM,0,.19);
+    const saw=add(new THREE.Group(),.3,.42,0,g);saw.rotation.x=Math.PI/2;P_(saw,new THREE.CylinderGeometry(.42,.42,.03,20),ironM);
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2,t=P_(saw,new THREE.ConeGeometry(.06,.14,3),ironM,Math.cos(a)*.46,0,Math.sin(a)*.46);t.rotation.set(Math.PI/2,0,-a+Math.PI/2)}
+    P_(saw,new THREE.CylinderGeometry(.08,.08,.06,10),darkM);P_(g,new THREE.BoxGeometry(.5,.02,.3),bloodM,-.4,.2,.05)}},
+  pressure_plate:{name:'Nášlapná deska',build(g){P_(g,new THREE.BoxGeometry(1.1,.06,1.1),stone(.3,.3),0,.03);P_(g,new THREE.BoxGeometry(.9,.05,.9),M({color:0x6a6258,roughness:.9}),0,.07);
+    for(let i=0;i<4;i++)P_(g,new THREE.BoxGeometry(.06,.02,.06),M({color:0xff4a3a,emissive:0xff2a1a,emissiveIntensity:1}),(i%2?.38:-.38),.1,(i<2?.38:-.38))}},
+  pendulum:{name:'Kyvadlo s ostřím',hang:true,build(g){P_(g,new THREE.BoxGeometry(.5,.12,.5),ironM,0,-.06);const arm=add(new THREE.Group(),0,-.1,0,g);arm.rotation.z=.35;
+    P_(arm,new THREE.CylinderGeometry(.03,.03,2.6,6),ironM,0,-1.3);const b=P_(arm,new THREE.CylinderGeometry(.7,.7,.04,20,1,false,Math.PI*.15,Math.PI*.7),ironM,0,-2.7);b.rotation.x=Math.PI/2;
+    P_(arm,new THREE.BoxGeometry(.2,.2,.08),darkM,0,-2.55)}},
+  lava_pool:{name:'Lávové jezírko',hb:[1.2,1],fire:[0,.25,0,.9],build(g){const l=P_(g,new THREE.CircleGeometry(1.25,18),lavaM,0,.03);l.rotation.x=-Math.PI/2;l.scale.set(1,.8,1);
+    for(let i=0;i<10;i++){const a=i/10*Math.PI*2;P_(g,new THREE.DodecahedronGeometry(rr(.16,.3)),stone(.3,.3),Math.cos(a)*1.3,.08,Math.sin(a)*1.05).rotation.set(R()*3,R()*3,0)}
+    for(let i=0;i<3;i++)P_(g,new THREE.SphereGeometry(rr(.05,.1),8,6),lavaM,rr(-.6,.6),.06,rr(-.5,.5))}},
+  puddle:{name:'Kaluž vody',build(g){const w=P_(g,new THREE.CircleGeometry(.9,16),waterM,0,.015);w.rotation.x=-Math.PI/2;w.scale.set(1.3,.8,1);
+    const w2=P_(g,new THREE.CircleGeometry(.45,12),waterM,.8,.016,.4);w2.rotation.x=-Math.PI/2}},
+  moss_rock:{name:'Kámen s mechem',hb:[.6,.6],build(g){P_(g,new THREE.DodecahedronGeometry(.6,0),stone(.4,.4),0,.4).scale.set(1.1,.7,.95);
+    const m=P_(g,new THREE.DodecahedronGeometry(.62,0),mossM,0,.48);m.scale.set(1.05,.35,.9);for(let i=0;i<4;i++){const f=P_(g,new THREE.ConeGeometry(.05,.25,4),mossM,rr(-.4,.4),.8,rr(-.3,.3));f.rotation.z=rr(-.3,.3)}}},
+  fountain:{name:'Kamenná fontánka',hb:[.8,.8],build(g){P_(g,new THREE.CylinderGeometry(.85,.9,.5,16),stone(1,.2),0,.25);const w=P_(g,new THREE.CircleGeometry(.75,16),waterM,0,.46);w.rotation.x=-Math.PI/2;
+    P_(g,new THREE.CylinderGeometry(.12,.16,1,10),stone(.3,.5),0,.9);P_(g,new THREE.CylinderGeometry(.35,.1,.15,12),stone(.4,.2),0,1.45);P_(g,new THREE.SphereGeometry(.12,10,8),stone(.2,.2),0,1.6)}},
+  gargoyle:{name:'Chrlič',hb:[.5,.5],build(g){P_(g,new THREE.BoxGeometry(1,1,1),stone(.4,.4),0,.5);const b=add(new THREE.Group(),0,1,0,g);
+    P_(b,new THREE.BoxGeometry(.5,.55,.6),statueM,0,.35);const h=P_(b,new THREE.BoxGeometry(.38,.32,.4),statueM,0,.75,.18);for(const s of[-1,1]){P_(h,new THREE.ConeGeometry(.05,.22,4),statueM,s*.13,.22,-.05);P_(h,new THREE.SphereGeometry(.04,6,4),M({color:0xff3a2a,emissive:0xff2010,emissiveIntensity:1.5}),s*.09,.03,.2)}
+    for(const s of[-1,1]){const w=P_(b,new THREE.BoxGeometry(.04,.6,.7),statueM,s*.34,.6,-.1);w.rotation.z=s*.5;P_(b,new THREE.BoxGeometry(.12,.35,.12),statueM,s*.18,.1,.25)}}},
+  potion_table:{name:'Stůl s lektvary',hb:[.8,.5],build(g){P_(g,new THREE.BoxGeometry(1.6,.1,1),woodM,0,.85);for(const x of[-.7,.7])for(const z of[-.4,.4])P_(g,new THREE.BoxGeometry(.1,.8,.1),woodM,x,.4,z);
+    for(let i=0;i<6;i++){const x=rr(-.65,.65),z=rr(-.35,.35),m=potM[i%4];P_(g,new THREE.SphereGeometry(.09,10,8),m,x,.99,z);P_(g,new THREE.CylinderGeometry(.03,.03,.12,8),m,x,1.12,z)}
+    P_(g,new THREE.BoxGeometry(.4,.04,.3),paperM,.3,.92,.1).rotation.y=.3}},
+  coffin:{name:'Rakev',hb:[.4,1],build(g){const sh=new THREE.Shape();sh.moveTo(0,-1);sh.lineTo(.32,-.9);sh.lineTo(.42,.45);sh.lineTo(.28,1);sh.lineTo(-.28,1);sh.lineTo(-.42,.45);sh.lineTo(-.32,-.9);sh.lineTo(0,-1);
+    const geo=new THREE.ExtrudeGeometry(sh,{depth:.5,bevelEnabled:false});const c=P_(g,geo,darkWoodM,0,0);c.rotation.x=-Math.PI/2;
+    const lid=P_(g,new THREE.ExtrudeGeometry(sh,{depth:.06,bevelEnabled:false}),woodM,.15,.52,0);lid.rotation.set(-Math.PI/2,0,.12);
+    const cr=M({color:0xc8a040,metalness:.6,roughness:.4});P_(g,new THREE.BoxGeometry(.06,.02,.5),cr,.15,.59,-.25);P_(g,new THREE.BoxGeometry(.3,.02,.06),cr,.15,.59,-.38)}},
+  skull_pile:{name:'Hromada lebek',hb:[.6,.6],build(g){let n=0;for(const [r,y] of[[.5,.13],[.3,.36],[0,.58]])for(let i=0;i<(r?Math.round(r*16):1);i++){const a=i/(r*16||1)*Math.PI*2+y;
+    const sk=P_(g,new THREE.SphereGeometry(.14,10,8),boneM,Math.cos(a)*r,y,Math.sin(a)*r);sk.rotation.y=a+Math.PI/2+rr(-.4,.4);for(const s of[-1,1])P_(sk,new THREE.SphereGeometry(.035,6,4),darkM,s*.05,.02,.12);n++}}},
+  sword_stone:{name:'Meč v kameni',hb:[.6,.6],build(g){P_(g,new THREE.DodecahedronGeometry(.6,0),stone(.4,.4),0,.35).scale.set(1.2,.65,1);
+    const bl=M({color:0xd8dde4,metalness:.9,roughness:.2});P_(g,new THREE.BoxGeometry(.09,1.1,.02),bl,0,1.05);P_(g,new THREE.BoxGeometry(.45,.07,.07),goldM,0,1.6);P_(g,new THREE.CylinderGeometry(.035,.035,.32,8),M({color:0x3a2416,roughness:1}),0,1.8);P_(g,new THREE.SphereGeometry(.06,8,6),goldM,0,1.98);
+    const glow=P_(g,new THREE.SphereGeometry(.05,8,6),M({color:0x9ad8ff,emissive:0x5ab0ff,emissiveIntensity:2}),0,1.6,.05)}},
+});
 const CATS=[
   ['Bedny a poklady',['crate','crates','crate_open','barrel','barrels','sack','chest','chest_gold','gold','coin_bags','urn','amphora']],
-  ['Nábytek',['table','chair','stool','bench','bed','shelf','bookshelf','wardrobe','rack','throne','cage','cauldron']],
-  ['Kámen',['pillar','pillar_broken','wall','arch','rubble','boulder','gate','sarcophagus','tombstone','statue','obelisk','altar','well']],
+  ['Nábytek',['table','chair','stool','bench','bed','shelf','bookshelf','wardrobe','rack','throne','cage','cauldron','potion_table']],
+  ['Kámen',['pillar','pillar_broken','wall','arch','rubble','boulder','gate','sarcophagus','tombstone','statue','gargoyle','obelisk','altar','well','fountain']],
   ['Světlo',['torch','lantern','brazier','campfire','candles','candelabra','chandelier','crystal','mushrooms','mushroom_big']],
-  ['Ozdoby',['banner','rug','bones','skeleton_sit','skullpole','web','chains','roots','weapon_pile']],
-  ['Pasti',['spikes']],
+  ['Ozdoby',['banner','rug','bones','skull_pile','skeleton_sit','skullpole','coffin','sword_stone','web','chains','roots','weapon_pile']],
+  ['Pasti',['spikes','saw_trap','pendulum','pressure_plate']],
   ['Piráti',['cannon','anchor','ship_wheel','rope_coil','map_stand','rowboat','fishnet']],
-  ['Jeskyně',['stalagmite']]
+  ['Jeskyně',['stalagmite','moss_rock','puddle','lava_pool']]
 ];
 function build(t,sd){const P=PROPS[t];if(!P)return null;seed=(sd|0)||7;const g=new THREE.Group();P.build(g);
   if(P.fire){const [fx,fy,fz,fs]=P.fire;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xff9a40,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(fs,fs*1.3,1);s.position.set(fx,fy+fs*.35,fz);g.add(s)}
