@@ -3152,6 +3152,7 @@ function cullAfter(){for(const o of _cullOff)o.visible=true;_cullOff.length=0}
 const fpsEl=/[?&]fps\b/.test(location.search)?Object.assign(document.body.appendChild(document.createElement('div')),{style:'position:fixed;left:6px;top:6px;z-index:9999;background:#000a;color:#7f7;font:12px monospace;padding:3px 6px;border-radius:4px;pointer-events:none'}):null;
 let fpsT=0,fpsN=0;
 function fpsTick(now){if(!fpsEl)return;fpsN++;if(now-fpsT>=500){fpsEl.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · '+renderer.info.render.calls+' draw calls';fpsT=now;fpsN=0}}
+let _logicT=-1e9;
 function loop(now){
   {const cw=canvas.clientWidth,ch=canvas.clientHeight; // render size follows the canvas (phones can change it without a resize event)
    renderer.getSize(_sz);
@@ -3184,11 +3185,11 @@ function loop(now){
   }
   animateFountain(now);
   updateWalker(now);
-  updatePlay(now);updateWater(now);updateQuest();updateShop();updateMlab();updateLab();updateGrave();updateFarm(now);
+  updatePlay(now);updateWater(now);updateFarm(now);
+  if(now-_logicT>=100){_logicT=now;updateQuest();updateShop();updateMlab();updateLab();updateGrave();updateHidden()} // tlačítka u míst a skrývání postav stačí 10× za s
   updateRemotes(now);
   updateWanderers(now);
   updateFox(now);
-  updateHidden();
   if(!reduce){if(!MYSTERY.done)animateMystery(now/1000);animateComet(now);animateIce(now)}
   if(meFig&&!reduce)meMarker.position.y=.25+Math.sin(now/300)*.025, meMarker.rotation.y=now/600;
   if(!reduce){ // residents wave: arm raised to the side, swinging back and forth
