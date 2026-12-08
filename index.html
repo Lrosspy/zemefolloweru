@@ -147,6 +147,7 @@ body.playing .set-btn{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 64px);
 body.playing .set-panel{bottom:auto;top:calc(env(safe-area-inset-top,0px) + 116px)}
 .set-panel b{font-size:14px;margin-bottom:4px}
 .set-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:14px;cursor:pointer}
+.set-q select{margin-left:auto;min-height:36px;padding:4px 8px;border-radius:8px;border:1px solid var(--panel-line);background:rgba(20,18,40,.85);color:inherit;font:inherit;font-size:14px;cursor:pointer}
 .set-row input{width:20px;height:20px;accent-color:var(--sun);flex:none;margin:0}
 body.hide-nicks .label:not(.site):not(.me-tag):not(.bubble):not(.boss):not(.gate){display:none!important}
 body.hide-players .label.player{display:none!important}
@@ -431,6 +432,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
   <label class="set-row"><input type="checkbox" id="setSites" checked><span>Ukazovat názvy staveb</span></label>
   <label class="set-row"><input type="checkbox" id="setChat" checked><span>Ukazovat chat</span></label>
   <label class="set-row"><input type="checkbox" id="setBoard" checked><span>Ukazovat žebříček levelů</span></label>
+  <label class="set-row set-q"><span>Kvalita grafiky</span><select id="setQuality"><option value="auto">Automaticky</option><option value="high">Vysoká</option><option value="mid">Střední</option><option value="low">Nízká</option></select></label>
 </div>
 <section class="boss-mg" id="bossMg" hidden aria-labelledby="bossTitle">
   <div class="boss-card">
@@ -3151,7 +3153,23 @@ function cullAfter(){for(const o of _cullOff)o.visible=true;_cullOff.length=0}
 // měřák výkonu: zemefolloweru.cz/?fps
 const fpsEl=/[?&]fps\b/.test(location.search)?Object.assign(document.body.appendChild(document.createElement('div')),{style:'position:fixed;left:6px;top:6px;z-index:9999;background:#000a;color:#7f7;font:12px monospace;padding:3px 6px;border-radius:4px;pointer-events:none'}):null;
 let fpsT=0,fpsN=0;
-function fpsTick(now){if(!fpsEl)return;fpsN++;if(now-fpsT>=500){fpsEl.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · '+renderer.info.render.calls+' draw calls';fpsT=now;fpsN=0}}
+function fpsTick(now){if(!fpsEl)return;fpsN++;if(now-fpsT>=500){fpsEl.textContent=Math.round(fpsN*1000/(now-fpsT))+' FPS · '+renderer.info.render.calls+' draw calls · rozlišení '+renderer.getPixelRatio().toFixed(2);fpsT=now;fpsN=0}}
+// kvalita grafiky (nastavení → Kvalita grafiky): pevné rozlišení, nebo Automaticky podle FPS.
+// Automaticky: FPS < 50 → o krok nižší rozlišení; když to nepomůže (brzdí procesor, ne grafika), vrátí se zpět a 30 s nezkouší.
+const QUAL={base:Math.min(2,devicePixelRatio||1),mode:'auto',pr:0,n:0,t:0,last:0,good:0,fps:60,prevFps:0,prevPr:0,holdUntil:0};
+QUAL.lv={high:QUAL.base,mid:Math.max(.6,QUAL.base*.75),low:Math.max(.5,QUAL.base*.55)};
+function qualPR(pr){pr=Math.round(pr*100)/100;if(pr===QUAL.pr)return;QUAL.pr=pr;renderer.setPixelRatio(pr);const c=canvas;if(c.clientWidth&&c.clientHeight)renderer.setSize(c.clientWidth,c.clientHeight,false)}
+function qualSet(m){QUAL.mode=m;QUAL.prevFps=0;QUAL.good=0;QUAL.holdUntil=0;qualPR(m==='auto'?QUAL.lv.high:QUAL.lv[m]||QUAL.lv.high)}
+function qualTick(now){
+  const dt=(now-QUAL.last)/1000;QUAL.last=now;if(document.hidden||dt>.5||dt<=0)return;
+  QUAL.n++;QUAL.t+=dt;if(QUAL.t<1)return;QUAL.fps=QUAL.n/QUAL.t;QUAL.n=0;QUAL.t=0;
+  if(QUAL.mode!=='auto')return;const f=QUAL.fps,L=QUAL.lv;
+  if(QUAL.prevFps){ // vyhodnocení posledního snížení
+    if(f<QUAL.prevFps+2){qualPR(QUAL.prevPr);QUAL.holdUntil=now+30000} // nepomohlo → zpět
+    QUAL.prevFps=0;return}
+  if(f<50&&QUAL.pr>L.low+.01&&now>QUAL.holdUntil){QUAL.prevFps=f;QUAL.prevPr=QUAL.pr;qualPR(Math.max(L.low,QUAL.pr-.15));QUAL.good=0}
+  else if(f>58&&QUAL.pr<L.high-.01){if(++QUAL.good>=4){qualPR(Math.min(L.high,QUAL.pr+.15));QUAL.good=0}}else QUAL.good=0;
+}
 let _logicT=-1e9;
 function loop(now){
   {const cw=canvas.clientWidth,ch=canvas.clientHeight; // render size follows the canvas (phones can change it without a resize event)
@@ -3203,7 +3221,7 @@ function loop(now){
     siteGroup.children.forEach(g=>{if(g.userData.anim)g.userData.anim(T)});
   }else{for(const [,h] of houses)(h.g.userData.waveArms||[]).forEach(a=>a.arm.rotation.z=-.5)}
   if(!fly&&!panning&&!play)controls.update();
-  cullBefore();cullTiny();renderer.render(scene,camera);cullAfter();fpsTick(now);
+  cullBefore();cullTiny();renderer.render(scene,camera);cullAfter();fpsTick(now);qualTick(now);
   updateLabels();
   updateBubbles(now);
   requestAnimationFrame(loop);
@@ -5511,12 +5529,12 @@ function admMode(){const mod=admRole()==='mod';
 function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad()}else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
-const setv={players:true,nicks:true,sites:true,chat:true,board:true};
+const setv={players:true,nicks:true,sites:true,chat:true,board:true,quality:'auto'};
 try{Object.assign(setv,JSON.parse(localStorage.getItem('planeta-set')||'{}'))}catch(_){}
 function setApply(){
   playerGroup.visible=setv.players;
   document.body.classList.toggle('hide-players',!setv.players);document.body.classList.toggle('hide-nicks',!setv.nicks);document.body.classList.toggle('hide-sites',!setv.sites);$id('setSites').checked=setv.sites;
-  $id('setPlayers').checked=setv.players;$id('setNicks').checked=setv.nicks;document.body.classList.toggle('hide-chat',!setv.chat);document.body.classList.toggle('hide-board',!setv.board);$id('setChat').checked=setv.chat;$id('setBoard').checked=setv.board;
+  $id('setPlayers').checked=setv.players;$id('setNicks').checked=setv.nicks;document.body.classList.toggle('hide-chat',!setv.chat);document.body.classList.toggle('hide-board',!setv.board);$id('setChat').checked=setv.chat;$id('setBoard').checked=setv.board;$id('setQuality').value=setv.quality;qualSet(setv.quality);
   try{localStorage.setItem('planeta-set',JSON.stringify(setv))}catch(_){}
 }
 setApply();
@@ -5525,6 +5543,7 @@ $id('setNicks').onchange=e=>{setv.nicks=e.target.checked;setApply()};
 $id('setSites').onchange=e=>{setv.sites=e.target.checked;setApply()};
 $id('setChat').onchange=e=>{setv.chat=e.target.checked;setApply()};
 $id('setBoard').onchange=e=>{setv.board=e.target.checked;setApply()};
+$id('setQuality').onchange=e=>{setv.quality=e.target.value;setApply()};
 $id('setBtn').onclick=()=>{const p=$id('setPanel'),open=p.hidden;p.hidden=!open;$id('setBtn').setAttribute('aria-expanded',String(open))};
 addEventListener('pointerdown',e=>{const p=$id('setPanel');if(!p.hidden&&!p.contains(e.target)&&!$id('setBtn').contains(e.target)){p.hidden=true;$id('setBtn').setAttribute('aria-expanded','false')}},true);
 $id('adminClose').onclick=()=>{adm.el.hidden=true};
