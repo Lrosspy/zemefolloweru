@@ -65,5 +65,44 @@ window.MONSTERS={
     name:'Duch unfollowera',hp:70,dmg:14,speed:2.6,walk:.8,aggro:10,leash:18,range:1.4,reach:1.9,
     windup:.6,atkDur:1.0,cooldown:1.3,respawn:45,scale:1,radius:.5,dropFrom:'ducha unfollowera',
     look:{body:'glb',model:'models/mob-duch-unfollowera.glb',height:1.9,barY:2.3}
+  },
+  /* ---------- Hrobka vládce pirátů (hrobka.html) ----------
+     Pirátské doplňky pro look (jen tělo 'humanoid'): hat:'tricorn'|'bandana', hatColor, eyepatch:true, coat = barva kabátu,
+     beard = barva vousů, ghost = barva přízračné záře, weapon2 = zbraň i do levé ruky.
+     look.body 'crab' = obří krab (shell = barva krunýře, claw = barva klepet).
+     Boss navíc: rise = vstane ze země, až přijdeš blíž ({msg}); summon = při poklesu životů přivolá posily
+     ({at:[0.66,0.33], m:'id příšery', n:počet, msg}); enrage = pod polovinou životů zrychlí ({speed, cooldown, msg}). */
+  pirate_skeleton:{ // kostlivec v rudém šátku s páskou přes oko a šavlí
+    name:'Kostlivec pirát',hp:75,dmg:11,speed:2.5,walk:1,aggro:9,leash:16,range:1.45,reach:1.95,
+    windup:.55,atkDur:.9,cooldown:1.0,respawn:40,scale:1.05,dropFrom:'kostlivce piráta',
+    look:{color:0xd8cfb6,eyes:0xff5a20,ribs:true,weapon:'basic_sword',weaponColor:0xb8c0c8,hat:'bandana',hatColor:0xa0161c,eyepatch:true}
+  },
+  pirate_brute:{ // statný kostlivec bocman v kabátě s tříkorákem, šavle + štít z poklice sudu
+    name:'Kostlivec bocman',hp:170,dmg:17,speed:1.9,walk:.7,aggro:8,leash:12,range:1.6,reach:2.2,
+    windup:.85,atkDur:1.3,cooldown:1.5,respawn:60,scale:1.3,dropFrom:'bocmana',
+    look:{color:0xc9bea2,eyes:0xffb020,ribs:true,weapon:'boss_sword',weaponColor:0x8a8f96,shield:'wood_shield_2',hat:'tricorn',hatColor:0x1a1410,coat:0x3a1d14,beard:0x2a2622}
+  },
+  drowned_sailor:{ // utopený námořník: zelenomodrý, pomalý, ale vydrží hodně a tvrdě udeří
+    name:'Utopenec',hp:130,dmg:15,speed:1.5,walk:.5,aggro:8,leash:13,range:1.5,reach:2.0,
+    windup:.9,atkDur:1.35,cooldown:1.6,respawn:50,scale:1.15,dropFrom:'utopence',
+    look:{color:0x5f8f86,eyes:0x9effe8,weapon:'wood_sword_2',weaponColor:0x4a5a50,hat:'bandana',hatColor:0x2d4a5a,beard:0x3f6b52,ghost:0x1f6b5a}
+  },
+  giant_crab:{ // obří krab ze zatopené síně: nízký, široký, štípe klepety
+    name:'Obří krab',hp:110,dmg:13,speed:2.2,walk:.8,aggro:8,leash:12,range:1.5,reach:2.0,
+    windup:.5,atkDur:.85,cooldown:1.2,respawn:45,scale:1.1,radius:.75,dropFrom:'obřího kraba',
+    look:{body:'crab',shell:0xc2401f,claw:0xe0602a,barY:1.4}
+  },
+  gold_golem:{ // strážce pokladnice: kolos ze zlaťáků a kamení se žlutou září
+    name:'Strážce pokladu',hp:420,dmg:22,speed:1.6,walk:.5,aggro:9,leash:12,range:1.9,reach:2.6,
+    windup:1.0,atkDur:1.5,cooldown:1.8,respawn:120,scale:1.45,radius:.8,dropFrom:'strážce pokladu',
+    look:{body:'golem',color:0x6b5a2a,lava:0xffc83a,light:true}
+  },
+  pirate_captain:{ // BOSS: přízračný kapitán „Černá vdova“ – vstane ze svého hrobu, dvě šavle, přivolává posádku
+    name:'Kapitán Černá vdova',hp:1400,dmg:24,speed:2.4,walk:.8,aggro:11,leash:22,range:1.9,reach:2.6,
+    windup:.75,atkDur:1.15,cooldown:1.2,respawn:1e9,scale:1.65,radius:.7,boss:true,dropFrom:'kapitána',
+    look:{color:0xcfe9d8,eyes:0x7dff9a,ribs:true,weapon:'boss_sword',weaponColor:0x9aa3ad,weapon2:'basic_sword',hat:'tricorn',hatColor:0x0d0d10,coat:0x14261c,beard:0x1d3326,ghost:0x2aff7a,eyepatch:true},
+    rise:{msg:'⚰️ Hrob se otřásá… Kapitán Černá vdova vstává z mrtvých!'},
+    summon:{at:[.66,.33],m:'pirate_skeleton',n:2,msg:'☠️ Kapitán: „Posádko, ke mně!“'},
+    enrage:{speed:3.1,cooldown:.7,msg:'💢 Kapitán zuří – je rychlejší!'}
   }
 };
