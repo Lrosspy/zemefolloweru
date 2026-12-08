@@ -3243,6 +3243,33 @@ scene.onBeforeRender=()=>{
     inst.count=i;inst.visible=i>0;inst.instanceMatrix.needsUpdate=true;inst.instanceColor.needsUpdate=true}
 };
 ray.layers.enable(BATCH.L);
+// Zmrazení nehybných objektů: co se ~4 s nepohnulo, dostane matrixAutoUpdate=false (three.js mu pak nepřepočítává matici).
+// Rodič, který se hýbe, pořád správně posune i zmrazené děti. Kontrola po částech: každý zmrazený objekt se ověří každých 6 snímků,
+// a když se pohnul nebo změnil rodiče, okamžitě se rozmrazí. Vypnutí pro test: ?nofreeze
+const FRZ={on:!/[?&]nofreeze\b/.test(location.search),list:[],i:0,N:6,scanAt:0};
+function frzSame(o){const a=o._fs,p=o.position,q=o.quaternion,c=o.scale;return a&&a[0]===p.x&&a[1]===p.y&&a[2]===p.z&&a[3]===q.x&&a[4]===q.y&&a[5]===q.z&&a[6]===q.w&&a[7]===c.x&&a[8]===c.y&&a[9]===c.z&&o._fp===o.parent}
+function frzStore(o){const a=o._fs||(o._fs=new Float64Array(10)),p=o.position,q=o.quaternion,c=o.scale;a[0]=p.x;a[1]=p.y;a[2]=p.z;a[3]=q.x;a[4]=q.y;a[5]=q.z;a[6]=q.w;a[7]=c.x;a[8]=c.y;a[9]=c.z;o._fp=o.parent}
+function frzScan(){
+  scene.traverse(o=>{
+    if(o===scene||o.isCamera||o.userData.noFreeze||o._frz)return;
+    if(!o.matrixAutoUpdate)return; // vypnuté hrou samotnou – nesahat
+    if(frzSame(o)){if(++o._fc>=2){o._frz=true;o.matrixAutoUpdate=false;FRZ.list.push(o)}}else{frzStore(o);o._fc=0}
+  });
+}
+function frzThaw(o){o._frz=false;o._fc=0;o.matrixAutoUpdate=true;frzStore(o);o.updateMatrixWorld(true)}
+function frzTick(){
+  const now=performance.now();if(now-FRZ.scanAt>2000){FRZ.scanAt=now;frzScan()}
+  const L=FRZ.list;if(!L.length)return;const step=Math.ceil(L.length/FRZ.N);
+  for(let k=0;k<step&&L.length;k++){
+    if(FRZ.i>=L.length)FRZ.i=0;const o=L[FRZ.i];
+    if(!o.parent||!frzSame(o)){L[FRZ.i]=L[L.length-1];L.pop();if(o.parent)frzThaw(o);else{o._frz=false;o.matrixAutoUpdate=true;o._fc=0}continue}
+    FRZ.i++;
+  }
+}
+// Blízká ořezová rovina podle výšky kamery: u země 0,01, z vesmíru 0,1 – věci těsně u kamery už nemizí.
+function nearFix(cam){const h=cam.position.length()-R;const n=Math.max(.012,Math.min(.1,h*.08));if(Math.abs(cam.near-n)>n*.15){cam.near=n;cam.updateProjectionMatrix()}}
+window.zfPerf=()=>{let b=0;BATCH.groups.forEach(g=>b+=g.list.length);return {frozen:FRZ.list.length,batched:b,groups:BATCH.groups.size,near:camera.near}}; // ladění výkonu (jen čte)
+{const batchOBR=scene.onBeforeRender;scene.onBeforeRender=(r,s,c)=>{if(c===camera)nearFix(c);if(FRZ.on)frzTick();batchOBR()}}
 
 // ---------- HUD ----------
 const TIERS=[{min:0,name:'Pustá planeta'},{min:1,name:'Osada'},{min:10,name:'Vesnice'},{min:30,name:'Městys'},{min:75,name:'Město'},{min:200,name:'Velkoměsto'},{min:500,name:'Metropole'},{min:1000,name:'Obydlená planeta'}];
