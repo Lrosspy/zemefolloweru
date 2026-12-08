@@ -1120,9 +1120,9 @@ function makeCrab(L){ // obří krab: placatý krunýř, 6 nožiček, 2 klepeta,
   for(const s_ of[-1,1])for(let i=0;i<3;i++)add(new THREE.Mesh(new THREE.ConeGeometry(.05,.14,5),shell),s_*(.25+i*.18),.22,-.1+i*.05,body).rotation.z=-s_*.4;
   const legs=[];
   for(const s_ of[-1,1])for(let i=0;i<3;i++){
-    const hip=add(new THREE.Group(),s_*.5,-.02,-.3+i*.25,body);hip.rotation.z=s_*.7;
+    const hip=add(new THREE.Group(),s_*.5,-.02,-.3+i*.25,body);hip.rotation.z=-s_*.3;
     add(new THREE.Mesh(new THREE.BoxGeometry(.45,.07,.07),shell),s_*.22,0,0,hip);
-    const kn=add(new THREE.Group(),s_*.44,0,0,hip);kn.rotation.z=-s_*1.5;add(new THREE.Mesh(new THREE.BoxGeometry(.45,.06,.06),clawM),s_*.2,0,0,kn);
+    const kn=add(new THREE.Group(),s_*.44,0,0,hip);kn.rotation.z=-s_*1.0;add(new THREE.Mesh(new THREE.BoxGeometry(.45,.06,.06),clawM),s_*.2,0,0,kn);
     legs.push({hip,s:s_,i});
   }
   const claws=[];
@@ -1147,9 +1147,13 @@ function crabAnim(e,dt,t){ // cupitání nožiček, klepeta se při útoku zvedn
 }
 function pirateLook(h,L){ // pirátské doplňky na hlavu a tělo kostlivce / bosse
   const hc=M({color:L.hatColor||0x1a1410,roughness:.9});
-  if(L.hat==='tricorn'){const b=add(new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.05,3),hc),0,.13,0,h.head);b.rotation.y=Math.PI;
-    add(new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.13,8),hc),0,.2,0,h.head);
-    const tr=M({color:0xd8b048,metalness:.7,roughness:.35});add(new THREE.Mesh(new THREE.CylinderGeometry(.275,.275,.012,3),tr),0,.159,0,h.head).rotation.y=Math.PI;
+  if(L.hat==='tricorn'){ // trojúhelníková krempa se špičkou dopředu a třemi ohrnutými okraji
+    add(new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.03,3),hc),0,.12,0,h.head);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(.12,.145,.15,8),hc),0,.2,0,h.head);
+    const tr=M({color:0xd8b048,metalness:.7,roughness:.35});
+    for(let i=0;i<3;i++){const a=Math.PI/3+i*Math.PI*2/3,w=add(new THREE.Group(),Math.sin(a)*.13,.13,Math.cos(a)*.13,h.head);w.rotation.y=a;
+      const pl=add(new THREE.Mesh(new THREE.BoxGeometry(.4,.13,.022),hc),0,.06,0,w);pl.rotation.x=-.32;
+      const ed=add(new THREE.Mesh(new THREE.BoxGeometry(.4,.014,.026),tr),0,.122,-.02,w);ed.rotation.x=-.32}
     if(L.ghost)add(new THREE.Mesh(new THREE.SphereGeometry(.035,8,6),M({color:0xffffff,emissive:0xffffff,emissiveIntensity:.6})),0,.2,.15,h.head)}
   if(L.hat==='bandana'){const c=add(new THREE.Mesh(new THREE.SphereGeometry(.145,10,6,0,Math.PI*2,0,Math.PI/2),hc),0,.02,-.005,h.head);c.scale.set(1.04,1,1.04);
     const k=add(new THREE.Group(),0,.03,-.14,h.head);for(const s_ of[-1,1]){const t_=add(new THREE.Mesh(new THREE.BoxGeometry(.05,.16,.02),hc),s_*.03,-.07,0,k);t_.rotation.z=s_*.35}}
