@@ -3198,6 +3198,51 @@ function loop(now){
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
+// GPU dávkování: stejné kousky (nohy, ruce, koule…) se kreslí jedním příkazem přes InstancedMesh.
+// Originály zůstávají ve scéně (animace, klikání, .visible fungují dál), jen je kamera nekreslí (vrstva 2).
+// Vypnutí pro test: ?nobatch
+const BATCH={on:!/[?&]nobatch\b/.test(location.search),groups:new Map(),frame:0,scanAt:0,MIN:4,L:2};
+function batchKey(m){
+  if(!m.isMesh||m.isInstancedMesh||m.isSkinnedMesh||!m.geometry||m.userData.noBatch)return null;
+  const t=m.material;if(!t||Array.isArray(t)||t.transparent||t.opacity<1||t.map||t.alphaMap||t.isShaderMaterial)return null;
+  if(!(t.isMeshLambertMaterial||t.isMeshStandardMaterial||t.isMeshPhongMaterial||t.isMeshBasicMaterial))return null;
+  if(m.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender||m.geometry.morphAttributes.position)return null;
+  const g=m.geometry;let gk=g._bgk;
+  if(!gk){gk=g.uuid;if(g.type!=='BufferGeometry'&&g.parameters){if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox,r=x=>Math.round(x*1e5);gk=g.type+JSON.stringify(g.parameters)+r(b.min.x)+','+r(b.min.y)+','+r(b.min.z)+','+r(b.max.x)+','+r(b.max.y)+','+r(b.max.z)+':'+g.attributes.position.count}g._bgk=gk}
+  return gk+'|'+t.type+'|'+(t.emissive?t.emissive.getHex()+':'+t.emissiveIntensity:'')+'|'+t.side+'|'+t.flatShading+'|'+t.vertexColors+'|'+t.wireframe+'|'+(t.isMeshStandardMaterial?t.roughness+':'+t.metalness:'');
+}
+function batchScan(){
+  const found=new Map();
+  scene.traverse(m=>{if(m.userData._batchInst)return;const k=batchKey(m);if(!k)return;let a=found.get(k);if(!a)found.set(k,a=[]);a.push(m)});
+  const keep=new Set();
+  for(const [k,list] of found){
+    if(list.length<BATCH.MIN)continue;keep.add(k);
+    let g=BATCH.groups.get(k);
+    if(!g||g.inst.instanceMatrix.count<list.length){
+      if(g){scene.remove(g.inst);g.inst.dispose()}
+      const mat=list[0].material.clone();mat.color.set(0xffffff);
+      const inst=new THREE.InstancedMesh(list[0].geometry,mat,Math.ceil(list.length*1.25)+4);
+      inst.frustumCulled=false;inst.raycast=()=>{};inst.userData._batchInst=inst.userData.noBatch=true;inst.count=0;
+      inst.setColorAt(0,new THREE.Color());inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);inst.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      scene.add(inst);g={inst,list:[]};BATCH.groups.set(k,g);
+    }
+    {const ns=new Set(list);for(const m of g.list)if(!ns.has(m))m.layers.set(0)}
+    g.list=list;for(const m of list)m.layers.set(BATCH.L);
+  }
+  for(const [k,g] of BATCH.groups)if(!keep.has(k)){for(const m of g.list)m.layers.set(0);scene.remove(g.inst);g.inst.material.dispose();g.inst.dispose();BATCH.groups.delete(k)}
+}
+function batchShown(o,f){ // je objekt i všichni předci viditelný a pořád ve scéně? (cache na snímek)
+  if(o===scene)return true;if(!o||!o.visible)return false;
+  if(o._bf===f)return o._bv;const v=batchShown(o.parent,f);o._bf=f;o._bv=v;return v;
+}
+scene.onBeforeRender=()=>{
+  if(!BATCH.on)return;
+  const f=++BATCH.frame,now=performance.now();if(now-BATCH.scanAt>2000){BATCH.scanAt=now;batchScan()}
+  for(const [,g] of BATCH.groups){const inst=g.inst;let i=0;
+    for(const m of g.list){if(!m.visible||!batchShown(m.parent,f))continue;inst.setMatrixAt(i,m.matrixWorld);inst.setColorAt(i,m.material.color);i++}
+    inst.count=i;inst.visible=i>0;inst.instanceMatrix.needsUpdate=true;inst.instanceColor.needsUpdate=true}
+};
+ray.layers.enable(BATCH.L);
 
 // ---------- HUD ----------
 const TIERS=[{min:0,name:'Pustá planeta'},{min:1,name:'Osada'},{min:10,name:'Vesnice'},{min:30,name:'Městys'},{min:75,name:'Město'},{min:200,name:'Velkoměsto'},{min:500,name:'Metropole'},{min:1000,name:'Obydlená planeta'}];
