@@ -1,6 +1,6 @@
 {
- "updated": 1796749323172,
- "changedAt": 1796496241507,
+ "updated": 1796760123389,
+ "changedAt": 1796760123389,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2338,6 +2338,11 @@
    "id": "dvdhrt",
    "name": "@dvdhrt",
    "at": 1796496241507
+  },
+  {
+   "id": "lorix_cz",
+   "name": "@lorix_cz",
+   "at": 1796760123389
   }
  ]
 }
