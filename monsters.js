@@ -99,8 +99,9 @@ window.MONSTERS={
   },
   pirate_captain:{ // BOSS: přízračný kapitán „Černá vdova“ – vstane ze svého hrobu, dvě šavle, přivolává posádku
     name:'Kapitán Černá vdova',hp:1400,dmg:24,speed:2.4,walk:.8,aggro:11,leash:22,range:1.9,reach:2.6,
-    windup:.75,atkDur:1.15,cooldown:1.2,respawn:1e9,scale:1.65,radius:.7,boss:true,dropFrom:'kapitána',
-    look:{color:0xcfe9d8,eyes:0x7dff9a,ribs:true,weapon:'boss_sword',weaponColor:0x9aa3ad,weapon2:'basic_sword',hat:'tricorn',hatColor:0x0d0d10,coat:0x14261c,beard:0x1d3326,ghost:0x2aff7a,eyepatch:true},
+    windup:.75,atkDur:1.15,cooldown:1.2,respawn:1e9,scale:1,radius:.7,boss:true,dropFrom:'kapitána',
+    look:{body:'glb',model:'https://d2ol7oe51mr4n9.cloudfront.net/user_3LT9iLzOf5MjVAHwnBVtqBF5gug/471bb51a-be97-4993-809f-80874cb4c233.glb',height:3,barY:3.5}, // 3D model z 10. 12. 2026 (Higgsfield/Meshy, animace Idle/Walk/Attack/Hit/Death)
+    lookOld:{color:0xcfe9d8,eyes:0x7dff9a,ribs:true,weapon:'boss_sword',weaponColor:0x9aa3ad,weapon2:'basic_sword',hat:'tricorn',hatColor:0x0d0d10,coat:0x14261c,beard:0x1d3326,ghost:0x2aff7a,eyepatch:true},
     rise:{msg:'⚰️ Hrob se otřásá… Kapitán Černá vdova vstává z mrtvých!'},
     summon:{at:[.66,.33],m:'pirate_skeleton',n:2,msg:'☠️ Kapitán: „Posádko, ke mně!“'},
     enrage:{speed:3.1,cooldown:.7,msg:'💢 Kapitán zuří – je rychlejší!'}
