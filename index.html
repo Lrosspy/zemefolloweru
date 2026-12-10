@@ -306,6 +306,12 @@ button.shop-offer.sel{outline:3px solid #ffc300;outline-offset:1px}
 .inv-money b{font-size:20px;color:#ffd23a}
 .inv-money span:last-child{font-size:11px;font-weight:800;color:#e8c98a}
 .inv-sub{margin:16px 0 8px;font-size:14px}
+.sk-note{font-weight:600;font-size:11px;opacity:.65;margin-left:6px}
+.inv-skills{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:6px}
+.sk-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}
+.sk-ic{font-size:22px;flex:none}.sk-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}.sk-t small{font-size:11px;opacity:.75}
+.sk-buy{flex:none;min-width:74px;padding:7px 8px;border-radius:10px;border:1.5px solid #ffc300;background:linear-gradient(#5a4210,#33250a);color:#ffe9a8;font-weight:800;cursor:pointer;font-size:12px}
+.sk-buy:disabled{opacity:.45;cursor:default}
 .inv-bag{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 /* batoh vpravo vedle postavy, ať je inventář nízký; na úzkých displejích pod sebou */
 #inv .inv-card{width:min(920px,100%)}
@@ -463,6 +469,8 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
     <div class="inv-bag" id="invBag" aria-label="Batoh"></div>
     </div>
     </div>
+    <h3 class="inv-sub" id="invSkillsH">⭐ Vlastnosti postavy <small class="sk-note">každý další bod je o 7 % dražší</small></h3>
+    <div class="inv-skills" id="invSkills"></div>
     <p class="inv-detail" id="invDetail" role="status" aria-live="polite">Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.</p>
   </div>
 </section>
@@ -750,6 +758,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="sekery.js"></script>
+<script src="skills.js?v=1"></script>
 <script>
 (() => {
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="fallback">3D zobrazení se nenačetlo. Obnov stránku.</div>');return}
@@ -1488,7 +1497,7 @@ function dungeonGo(){
   if(hp.dead){toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.');return}
   location.href='dungeon.html'+digLook();
 }
-const HROBKA_FROM=8.64e15; // dungeon č. 2 Hrobka vládce pirátů: datum otevření zatím není, vidí jen admin
+const HROBKA_FROM=Date.UTC(2026,11,12,12); // dungeon č. 2 Hrobka vládce pirátů: sobota 12. 12. 2026 13:00 Praha, admin dřív
 const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||meId==='lubikosuch';
 function hrobkaGo(){
   if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}
@@ -3871,7 +3880,7 @@ function hlEff(st,now){
   if(st.sick){const tk=+st.tk||now,n=Math.max(0,Math.floor((now-tk)/H_MS)),h=(+st.hp||0)-10*n;
     if(h<=0){const dAt=tk+Math.ceil((+st.hp||0)/10)*H_MS;if(now-dAt>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:now,revived:true};return {hp:0,sick:false,dead:true,dAt,imm,tk:now}}
     return {hp:h,sick:true,dead:false,dAt:0,imm,tk:tk+n*H_MS}}
-  return {hp:Math.max(0,Math.min(250,+st.hp||100)),sick:false,dead:false,dAt:0,imm,tk:now};
+  return {hp:Math.max(0,Math.min(SKILLS.HP_CAP,+st.hp||100)),sick:false,dead:false,dAt:0,imm,tk:now};
 }
 function hlSet(e){Object.assign(hp,{cur:e.hp,sick:e.sick,dead:e.dead,dAt:e.dAt,imm:e.imm,tk:e.tk});try{hp.max=hpMaxOf(meId);if(hp.cur>hp.max)hp.cur=hp.max}catch(_){}hpUi()}
 async function hlSave(){
@@ -4367,7 +4376,37 @@ const wearsShield=id=>{try{return !!id&&invWears(id,'arena_shield')}catch(_){ret
 const dblRoll=()=>{try{return !!meId&&((inv.equip||{})[invKey(meId)]||{}).boots==='arena_boots'&&arenaFloor(meId)>50&&Math.random()<ITEMS.arena_boots.dbl}catch(_){return false}};
 const dblToast=()=>setTimeout(()=>toast('👢 Boty podsvětí: dvojnásobná odměna!'),1600);
 const clothHp=id=>{try{const st=invState(id);return ['pants','gloves','shield','backpack'].reduce((a,sl)=>a+((ITEMS[st[sl]]||{}).hp||0),0)}catch(_){return 0}};
-const hpMaxOf=id=>Math.min(250,100+(wearsCape(id)?ITEMS[CAPE].hp:0)+(wearsBoots(id)?ITEMS.arena_boots.hp:0)+clothHp(id)+((()=>{try{return !!id&&invWears(id,'golem_vest')}catch(_){return false}})()?100:0));
+/* ---------- vlastnosti postavy (skills.js): Síla, Výdrž, Obratnost, Štěstí; body za stříbrné ---------- */
+const sk={all:{},busy:false,loading:false};
+const skOf=id=>sk.all[liveKey(id||'')]||{},skHp=id=>SKILLS.bonus(skOf(id)).hp;
+const skPrice=c=>c>=100?Math.floor(c/100)+' z'+(c%100?' '+c%100+' s':''):c+' s';
+async function skLoad(){if(!meId)return;const k=liveKey(meId);try{const r=await fetch(LIVE_DB+'/skills/'+k+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)sk.all[k]=(await r.json())||{}}catch(_){}skRender()}
+function skRender(){
+  const box=document.getElementById('invSkills');if(!box)return;const on=!!meId&&SKILLS.open(meId);box.hidden=!on;document.getElementById('invSkillsH').hidden=!on;if(!on)return;
+  if(!(liveKey(meId) in sk.all)&&!sk.loading){sk.loading=true;skLoad().finally(()=>{sk.loading=false})}
+  const s=skOf(meId),money=Math.max(0,Math.floor(+inv.money[liveKey(meId)]||0));box.replaceChildren();
+  for(const d of SKILLS.DEF){
+    const n=SKILLS.lv(s,d.k),max=n>=SKILLS.MAX,c=max?0:SKILLS.cost(n+1),row=document.createElement('div');row.className='sk-row';
+    const ic=document.createElement('span');ic.className='sk-ic';ic.textContent=d.icon;
+    const t=document.createElement('span');t.className='sk-t';const b1=document.createElement('b');b1.textContent=`${d.name} ${n}`;const sm=document.createElement('small');sm.textContent=`${d.txt(n)} · ${d.info}`;t.append(b1,sm);
+    const b=document.createElement('button');b.type='button';b.className='sk-buy';b.textContent=max?'MAX':'+1 · '+skPrice(c);
+    b.disabled=max||sk.busy||!acct.user||money<c;b.title=!acct.user?'Přihlas se přes Google':money<c?`Další bod stojí ${skPrice(c)}`:`Koupit 1 bod (${skPrice(c)})`;b.onclick=()=>skBuy(d.k);
+    row.append(ic,t,b);box.append(row)}
+}
+async function skBuy(key){
+  if(sk.busy||!acct.user||!meId)return;sk.busy=true;skRender();const det=document.getElementById('invDetail'),k=liveKey(meId);
+  try{
+    const [cur,s0]=await Promise.all([acctGet('/money/'+k),acctGet('/skills/'+k)]),s=s0||{},n=SKILLS.lv(s,key)+1,c=SKILLS.cost(n),m=Math.max(0,Math.floor(+cur||0));inv.money[k]=m;
+    if(n>SKILLS.MAX){det.textContent='Tahle vlastnost je na maximu.';return}
+    if(m<c){det.textContent=`Na další bod potřebuješ ${skPrice(c)}.`;return}
+    const next={...s,[key]:n,last:key,t:{'.sv':'timestamp'}},tok=await acct.user.getIdToken();
+    const r=await fetch(LIVE_DB+'/.json?auth='+encodeURIComponent(tok),{method:'PATCH',body:JSON.stringify({['skills/'+k]:next,['money/'+k]:m-c})});
+    if(!r.ok){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.';return}
+    next.t=Date.now();sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.DEF.find(x=>x.k===key);det.textContent=`${d.icon} ${d.name} ${n}! Teď máš ${d.txt(n)}.`;
+  }catch(_){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.'}
+  finally{sk.busy=false;invRender()}
+}
+const hpMaxOf=id=>Math.min(250+skHp(id),100+skHp(id)+(wearsCape(id)?ITEMS[CAPE].hp:0)+(wearsBoots(id)?ITEMS.arena_boots.hp:0)+clothHp(id)+((()=>{try{return !!id&&invWears(id,'golem_vest')}catch(_){return false}})()?100:0));
 function hpMaxSync(){if(!meId)return;const m=hpMaxOf(meId);if(hp.max===m&&hp.cur<=m)return;hp.max=m;if(hp.cur>m){hp.cur=m;if(hp.loaded)hlSave()}hpUi()}
 function capeMesh(){
   const g=new THREE.Group();g.name='founderCape';
@@ -4819,6 +4858,7 @@ function invRender(){
   }
   INV_BAG.forEach((k,n)=>{if(n<invBagN(meId)||st[k])bag.append(invCell(k,'Slot '+(n+1),'＋',st[k]))});
   const m=wallet(meId);document.getElementById('invGold').textContent=m.gold.toLocaleString('cs-CZ');document.getElementById('invSilver').textContent=String(m.silver);document.getElementById('invDia').textContent=m.dia.toLocaleString('cs-CZ');
+  skRender();
   document.getElementById('invWho').textContent='@'+meNick.replace(/^@+/,'')+(invOwned(meId).length?'':' · zatím nemáš žádné věci. Brzy je půjde získat ve hře.');
 }
 async function invSave(st){
@@ -5056,7 +5096,7 @@ const MAP_GROUPS=[['m','Minihry','#b98cff','#7d3cf0','#fff'],['w','Práce a suro
 const MAP_PLACES=[
   ['arena','Aréna','Tahové souboje s příšerami, patra a stříbrné.','m',75.5,46.5],
   ['krypta','Krypta','3D dungeon s klíči a bossem Magmovým golemem.','m',92.5,50],
-  ['hrobka','Hrobka vládce pirátů','2. dungeon – zatím ho vidíš jen ty (admin).','m',null,null],
+  ['hrobka','Hrobka vládce pirátů','2. dungeon: piráti, kapitán Černá vdova a poklad 3 zlaté (10× denně).','m',null,null],
   ['dira','Cesta do středu země','Kopej co nejhlouběji, žebříček hráčů.','m',85.5,32],
   ['ice','Ledová planeta','Let k ledové planetě v dálce.','m',null,null],
   ['farma','Farmář','Zasej, zalij a sklid obilí na polích.','w',19.5,53],

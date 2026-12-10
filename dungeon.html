@@ -84,6 +84,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
+<script src="skills.js?v=1"></script>
 </head>
 <body>
 <header class="hud"><b>Krypta pod planetou</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
@@ -769,7 +770,7 @@ function hlEff(h,t){ // stejný výpočet jako ve hře
   if(h.sick){const tk=+h.tk||t,n=Math.max(0,Math.floor((t-tk)/H_MS)),v=(+h.hp||0)-10*n;
     if(v<=0){const dAt=tk+Math.ceil((+h.hp||0)/10)*H_MS;if(t-dAt>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:t};return {hp:0,sick:false,dead:true,dAt,imm,tk:t}}
     return {hp:v,sick:true,dead:false,dAt:0,imm,tk:tk+n*H_MS}}
-  return {hp:Math.max(0,Math.min(250,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
+  return {hp:Math.max(0,Math.min(SKILLS.HP_CAP,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
 }
 async function api(method,path,body){
   if(!st.user)return null;
@@ -810,8 +811,9 @@ function invState(){ // stejné rozložení jako inventář na planetě
   return s;
 }
 const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k];return g};
-const hpMaxOf=g=>clamp(100+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250);
-const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0));
+let SKB=SKILLS.bonus(null); // dovednosti (skills.js)
+const hpMaxOf=g=>clamp(100+SKB.hp+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250+SKB.hp);
+const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0)+SKB.dmg);
 function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
 
 
@@ -978,6 +980,7 @@ async function boot(){
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
+    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}SKB=SKILLS.bonus(st.sk);
     st.runs=dday&&+dday.d===runDay()?Math.max(0,+dday.n||0):0;
     if(st.runs>=RUNS_MAX&&!st.isAdmin){st.user=null;gate('Odpočiň si do zítra 😴',`Dnes máš za sebou ${RUNS_MAX} výprav do krypty. Nové se otevřou ráno v 6:00.`,[['Na planetu',()=>location.href='./']]);return}
     st.items=items||{};st.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
@@ -1021,7 +1024,7 @@ function doHits(c){
     if(e.dead)continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=Math.hypot(dx,dz);
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
     const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
-    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0),b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
+    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
     e.hp-=n;e.flash=.18;any=true;
     if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;if(free(kx,kz))e.g.position.set(kx,0,kz)}
     pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
@@ -1040,7 +1043,7 @@ function hurtPlayer(n,e){
       n=Math.ceil(n/2);pop(ps.clone().setY(2.4),'Kryješ se zbraní','#cfd6e0');
     }
   }
-  if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)){pop(ps,'Úhyb!','#ffb070');return}
+  if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)+SKB.dodge){pop(ps,'Úhyb!','#ffb070');return}
   if(Math.random()<def){pop(ps,'Vedle!','#9fd8ff');return}
   if(blockAmt<=.5&&Math.random()<bl){pop(ps,'🛡️ Blok!','#7fc8ff');shake=Math.max(shake,.1);return}
   st.hp=Math.max(0,st.hp-n);hurtT=.6;shake=Math.max(shake,.25);pop(ps,'-'+n,'#ff5a4a');hud();

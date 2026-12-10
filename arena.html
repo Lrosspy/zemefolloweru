@@ -84,6 +84,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <nav class="acts" aria-label="Tvůj tah"><div class="row4" id="rowAtk"></div><div class="row5" id="rowMove"></div></nav>
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div><h1 id="mT"></h1><p id="mP"></p><div class="row" id="mRow"></div></div></section>
 <script src="sekery.js"></script>
+<script src="skills.js?v=1"></script>
 <script>
 (()=>{
 const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
@@ -111,13 +112,14 @@ const SHIELDS={wood_shield_1:{b:[.10,.13,.17]},wood_shield_2:{b:[.10,.13,.17],hp
 const PACKS={cloth_pack_3:{hp:[5,8,12]}};
 const shieldStat=(g,k)=>{if(g.shield==='arena_shield')return k==='b'?.25:0;const x=SHIELDS[baseOf(g.shield)];return x&&x[k]?x[k][tierOf(g.shield)]:0};
 const packHp=g=>{const x=PACKS[baseOf(g.backpack)];return x?x.hp[tierOf(g.backpack)]:0};
-const hpMaxOf=g=>Math.min(250,(g.armor==='golem_vest'?100:0)+100+(g.banner==='founder_cape'?50:0)+(g.boots==='arena_boots'?30:0)+(CLOTH_HP[g.pants]||0)+(CLOTH_HP[g.gloves]||0)+shieldStat(g,'hp')+packHp(g));
+let SKB=SKILLS.bonus(null); // dovednosti (skills.js)
+const hpMaxOf=g=>Math.min(250+SKB.hp,SKB.hp+(g.armor==='golem_vest'?100:0)+100+(g.banner==='founder_cape'?50:0)+(g.boots==='arena_boots'?30:0)+(CLOTH_HP[g.pants]||0)+(CLOTH_HP[g.gloves]||0)+shieldStat(g,'hp')+packHp(g));
 const ATK={quick:{mul:.6,hit:.85,sta:8},normal:{mul:1,hit:.7,sta:16},power:{mul:1.7,hit:.45,sta:30}};
 const MOVE={step:{d:1,sta:4},run:{d:3,sta:12},back:{d:-1,sta:4},jump:{d:-1,sta:10}};
-function monsterOf(f){const tier=Math.floor(f/10);return {hp:tier?105+5*tier:100,dmg:15+5*tier}} // 1–9: 100/15 · 10–19: 110/20 · každých dalších 10 pater +5/+5
-function playerDmg(gear){return Math.round(HAND*(W8[gear.weapon]||1)+(TAL[gear.talisman]||0)+(ATKG[gear.gloves]||0)+(BRC[gear.bracelet]||0))}
+function monsterOf(f){if(!SKILLS.open(st.nick)){const tier=Math.floor(f/10);return {hp:tier?105+5*tier:100,dmg:15+5*tier}}return {hp:Math.round(100*Math.pow(1.05,f-1)),dmg:Math.round(15*Math.pow(1.04,f-1))}} // od 12. 12. 2026 roste exponenciálně: HP +5 %, útok +4 % za patro (10.: 155/21 · 30.: 412/47 · 50.: 1147/102)
+function playerDmg(gear){return Math.round(HAND*(W8[gear.weapon]||1)+(TAL[gear.talisman]||0)+(ATKG[gear.gloves]||0)+(BRC[gear.bracelet]||0)+SKB.dmg)}
 const fighter=(pos,hp,max,dmg,smax=100)=>({pos,hp,max,dmg,sta:smax,smax,jump:false,rage:false,hit:0});
-function newFight(f,hp,hpMax,gear){const m=monsterOf(f),p=fighter(0,hp,hpMax,playerDmg(gear),100+(STA[gear.pants]||0)+shieldStat(gear,'sta'));p.hit=HIT[gear.weapon]||0;{const ax=AXE_ITEMS[gear.weapon];if(ax){p.axe=ax;if(ax.crit)p.crit=(p.crit||0)+ax.crit}}if(gear.armor==='golem_vest'){p.crit=.2;p.dodge=.1}if(BRC_CRIT[gear.bracelet])p.crit=(p.crit||0)+BRC_CRIT[gear.bracelet];const mon=fighter(TRACK,m.hp,m.hp,m.dmg);mon.hit=-(DEF[gear.gloves]||0)-shieldStat(gear,'def');return {f,p,m:mon,crowd:0,block:shieldStat(gear,'b'),over:null}}
+function newFight(f,hp,hpMax,gear){const m=monsterOf(f),p=fighter(0,hp,hpMax,playerDmg(gear),100+(STA[gear.pants]||0)+shieldStat(gear,'sta'));p.hit=HIT[gear.weapon]||0;{const ax=AXE_ITEMS[gear.weapon];if(ax){p.axe=ax;if(ax.crit)p.crit=(p.crit||0)+ax.crit}}if(gear.armor==='golem_vest'){p.crit=.2;p.dodge=.1}if(BRC_CRIT[gear.bracelet])p.crit=(p.crit||0)+BRC_CRIT[gear.bracelet];if(SKB.crit)p.crit=(p.crit||0)+SKB.crit;if(SKB.dodge)p.dodge=(p.dodge||0)+SKB.dodge;const mon=fighter(TRACK,m.hp,m.hp,m.dmg);mon.hit=-(DEF[gear.gloves]||0)-shieldStat(gear,'def');return {f,p,m:mon,crowd:0,block:shieldStat(gear,'b'),over:null}}
 const dist=S=>S.m.pos-S.p.pos;
 // výdrž útoku: sekera pomalejší / rychlejší = dražší / levnější útoky, Rezavý zub (Základní) levnější rychlý útok
 const staOf=(A,a)=>{const x=A.axe;let n=ATK[a].sta;if(x){n*=x.speed?1-x.speed:1;if(a==='quick'&&x.quickSta)n+=x.quickSta}return Math.round(n)};
@@ -424,7 +426,7 @@ function hlEff(h,t){ // stejný výpočet jako ve hře: nemoc ubírá 10 HP za h
   if(h.sick){const tk=+h.tk||t,n=Math.max(0,Math.floor((t-tk)/H_MS)),v=(+h.hp||0)-10*n;
     if(v<=0){const dAt=tk+Math.ceil((+h.hp||0)/10)*H_MS;if(t-dAt>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:t};return {hp:0,sick:false,dead:true,dAt,imm,tk:t}}
     return {hp:v,sick:true,dead:false,dAt:0,imm,tk:tk+n*H_MS}}
-  return {hp:Math.max(0,Math.min(250,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
+  return {hp:Math.max(0,Math.min(SKILLS.HP_CAP,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
 }
 async function api(method,path,body){
   if(!st.user)return null;
@@ -527,6 +529,7 @@ async function start(){
     st.nick=a.nick;$('pName').textContent='@'+a.nick;
     const k=liveKey(a.nick);
     const [items,equip,fight,health,buys,gifts,dig,dwin,ddrop]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k,'dungeondrop/'+k].map(P=>api('GET',P)));
+    try{SKB=SKILLS.bonus(await api('GET','skills/'+k)||{})}catch(_){}
     const extra=Object.keys(buys||{}).filter(x=>x!=='last'); // koupené v obchodě
     if(gifts&&gifts.launch)extra.push('basic_sword_g');if(gifts&&gifts.lava)extra.push('lava_bracelet');if(dwin)extra.push('golem_vest');for(const d of Object.keys(ddrop||{}))if(d!=='_t')extra.push(d);if(a.nick==='___1kelly1___')extra.push('boss_sword');
     if(dig&&now()>1795388399000){const top=Object.entries(dig).filter(([,v])=>v&&+v.c>0).sort((x,y)=>(+y[1].c-+x[1].c)||((+x[1].t||0)-(+y[1].t||0))).slice(0,3).map(([n])=>n),i=top.indexOf(k);if(i>=0)extra.push('earth_heart_'+(i+1))}

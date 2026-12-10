@@ -85,6 +85,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
+<script src="skills.js?v=1"></script>
 </head>
 <body>
 <header class="hud"><b>Hrobka vládce pirátů</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
@@ -767,7 +768,7 @@ const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedataba
 const FB_API_KEY='AIzaSyALYbgJBfpRJSw2UHdCbFxwz5hHkiIiS_E';
 const SESSION_MS=60*60*1000,LOGIN_AT='planeta-login-at',H_MS=3600000,REVIVE_MS=2*H_MS;
 const liveKey=id=>id.replace(/\./g,'-');
-const DUNGEON_FROM=8.64e15,ADMIN='lubikosuch'; // Hrobka: datum otevření zatím není, do té doby jen admin (datum sem: Date.UTC(r,měsíc-1,den,hodina UTC))
+const DUNGEON_FROM=Date.UTC(2026,11,12,12),ADMIN='lubikosuch'; // Hrobka se otevírá v sobotu 12. 12. 2026 ve 13:00 Praha, do té doby jen admin
 const qs=new URLSearchParams(location.search);
 const ONSITE=/zemefolloweru\.cz$/.test(location.hostname);
 const st={ddrop:{},keys:new Set(),user:null,nick:'',demo:true,items:{},equip:null,buys:{},gifts:{},sold:{},fightF:1,heart:null,money:0,dia:0,
@@ -780,7 +781,7 @@ function hlEff(h,t){ // stejný výpočet jako ve hře
   if(h.sick){const tk=+h.tk||t,n=Math.max(0,Math.floor((t-tk)/H_MS)),v=(+h.hp||0)-10*n;
     if(v<=0){const dAt=tk+Math.ceil((+h.hp||0)/10)*H_MS;if(t-dAt>=REVIVE_MS)return {hp:100,sick:false,dead:false,dAt:0,imm,tk:t};return {hp:0,sick:false,dead:true,dAt,imm,tk:t}}
     return {hp:v,sick:true,dead:false,dAt:0,imm,tk:tk+n*H_MS}}
-  return {hp:Math.max(0,Math.min(250,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
+  return {hp:Math.max(0,Math.min(SKILLS.HP_CAP,+h.hp||100)),sick:false,dead:false,dAt:0,imm,tk:t};
 }
 async function api(method,path,body){
   if(!st.user)return null;
@@ -821,8 +822,9 @@ function invState(){ // stejné rozložení jako inventář na planetě
   return s;
 }
 const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k];return g};
-const hpMaxOf=g=>clamp(100+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250);
-const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0));
+let SKB=SKILLS.bonus(null); // dovednosti (skills.js)
+const hpMaxOf=g=>clamp(100+SKB.hp+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250+SKB.hp);
+const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0)+SKB.dmg);
 function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
 
 
@@ -989,7 +991,8 @@ async function boot(){
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
-    st.runs=dday&&+dday.d===runDay()?Math.max(0,+dday.n||0):0;
+    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}SKB=SKILLS.bonus(st.sk);
+    {const hd=await api('GET','hrobkaday/'+k);st.runs=hd&&+hd.d===runDay()?Math.max(0,+hd.n||0):0;st.hwin=!!(await api('GET','hrobkawin/'+k))} // výpravy do Hrobky (/hrobkaday) a první porážka kapitána (/hrobkawin)
     st.items=items||{};st.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
     st.buys={...(buys||{})};delete st.buys.last;st.gifts=gifts||{};st.sold={...(sold||{})};delete st.sold.last;
     st.money=Math.max(0,Math.floor(+money||0));st.dia=Math.max(0,Math.floor(+dia||0));
@@ -1031,11 +1034,11 @@ function doHits(c){
     if(e.dead||(e.d.rise&&!e.risen))continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=Math.hypot(dx,dz);
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
     const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
-    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0),b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
+    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
     e.hp-=n;e.flash=.18;any=true;
     if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;if(free(kx,kz))e.g.position.set(kx,0,kz)}
     pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
-    if(e.hp<=0){e.dead=.001;if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen!');if(e.minions)for(const m of e.minions)if(!m.dead)m.dead=.001;setTimeout(()=>toast('🏴‍☠️ Hrobka vládce pirátů je dobyta! Poklad kapitána je tvůj.'),1800)}st.kills++;hud();toast('💀 '+e.d.name+' padl!');roomKey(e);if(e.snd)e.snd.pause();/* odměny z Hrobky přidáme později */}
+    if(e.hp<=0){e.dead=.001;if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen! Vypadla truhla.');bossChest(e.g.position.x,e.g.position.z+2);if(e.minions)for(const m of e.minions)if(!m.dead)m.dead=.001;setTimeout(()=>toast('🏴‍☠️ Hrobka vládce pirátů je dobyta! Poklad kapitána je tvůj.'),1800)}st.kills++;hud();toast('💀 '+e.d.name+' padl!');roomKey(e);if(e.snd)e.snd.pause();}
   }
   if(any)shake=Math.max(shake,atk.i===2?.35:.15);
 }
@@ -1050,7 +1053,7 @@ function hurtPlayer(n,e){
       n=Math.ceil(n/2);pop(ps.clone().setY(2.4),'Kryješ se zbraní','#cfd6e0');
     }
   }
-  if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)){pop(ps,'Úhyb!','#ffb070');return}
+  if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)+SKB.dodge){pop(ps,'Úhyb!','#ffb070');return}
   if(Math.random()<def){pop(ps,'Vedle!','#9fd8ff');return}
   if(blockAmt<=.5&&Math.random()<bl){pop(ps,'🛡️ Blok!','#7fc8ff');shake=Math.max(shake,.1);return}
   st.hp=Math.max(0,st.hp-n);hurtT=.6;shake=Math.max(shake,.25);pop(ps,'-'+n,'#ff5a4a');hud();
@@ -1509,8 +1512,8 @@ function toggleFly(){
   toast('🚶 Létání vypnuto.');
 }
 $('flyBtn').onclick=toggleFly;
-// truhla z poraženého bosse: poprvé Lávová golemová vesta + 100 stříbrných (/dungeonwin/<nick>, zapisuje se jednou)
-const RUNS_MAX=5,runDay=()=>Math.floor((now()-18000000)/86400000);
+// truhla kapitána: 3 zlaté (300 stříbrných), max 10× denně (/hrobkaday); první porážka se zapíše do /hrobkawin (pro budoucí legendární talisman)
+const HROB_GOLD=300,RUNS_MAX=10,runDay=()=>Math.floor((now()-18000000)/86400000);
 let bChest=null;
 function bossChest(x,z){
   if(bChest){scene.remove(bChest.g);const k=torches.indexOf(bChest.lt);if(k>=0)torches.splice(k,1);const j=spots.indexOf(bChest.spot);if(j>=0)spots.splice(j,1)}
@@ -1520,23 +1523,22 @@ function bossChest(x,z){
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softT,color:0xffc84a,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(2.2,2.2,1);glow.position.y=.6;g.add(glow);
   const lt={s:glow,p:new THREE.Vector3(x,1.5,z),ph:0,k:1,nof:1,col:0xffc84a,big:1};torches.push(lt);
   bChest={g,lid,lt,opened:false};
-  bChest.spot={x,z:z+1.2,get txt(){return bChest&&bChest.opened?'Truhla golema (prázdná)':'Otevřít truhlu golema 🎁'},act(){openBossChest()}};spots.push(bChest.spot);
+  bChest.spot={x,z:z+1.2,get txt(){return bChest&&bChest.opened?'Truhla kapitána (prázdná)':'Otevřít truhlu kapitána 🎁'},act(){openBossChest()}};spots.push(bChest.spot);
 }
 async function openBossChest(){
   const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
-  const runs=st.runs||0,first=!st.dwin;
-  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} odměn z krypty. Odpočiň si do zítra, nové ráno v 6:00.`);return}
+  const runs=st.runs||0,first=!st.hwin;
+  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky. Odpočiň si do zítra, nové ráno v 6:00.`);return}
   if(!st.demo&&st.user){
     const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay();
-    const body={['dungeonday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+100};if(first)body['dungeonwin/'+k]={t:{'.sv':'timestamp'}};
+    const body={['hrobkaday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};if(first)body['hrobkawin/'+k]={t:{'.sv':'timestamp'}};
     const ok=await api('PATCH','',body);
     if(!ok){c.opened=false;c.lid.rotation.x=0;toast('Truhlu se nepovedlo otevřít. Zkus to znovu za chvíli.');return}
-    st.money=cur+100;
-  }else st.money+=100;
-  st.runs=runs+1;hud();const rest=st.runs>=RUNS_MAX?'<br><br>To byla dnešní 5. výprava. <b>Odpočiň si do zítra</b>, nové výpravy ráno v 6:00.':`<br><br>Výprava ${st.runs}/${RUNS_MAX} dnes.`;
-  if(!first){gate('🎁 Truhla golema','<b>+100 stříbrných</b>'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);return}
-  st.dwin=true;refreshGear();
-  gate('⭐ Lávová golemová vesta','<img src="img/lavova-vesta.png" alt="" style="width:150px;display:block;margin:6px auto" onerror="this.remove()"><b style="color:#ffc300">Legendární</b> · +100 HP · +20 % šance na kritický zásah · +10 % šance na úhyb<br>a k tomu <b>+100 stříbrných</b>.<br>Vestu najdeš v inventáři (I). V obchodě se koupit nedá.'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
+    st.money=cur+HROB_GOLD;
+  }else st.money+=HROB_GOLD;
+  st.runs=runs+1;if(first)st.hwin=true;hud();
+  const rest=st.runs>=RUNS_MAX?`<br><br>To byla dnešní ${RUNS_MAX}. výprava. <b>Odpočiň si do zítra</b>, nové výpravy ráno v 6:00.`:`<br><br>Výprava ${st.runs}/${RUNS_MAX} dnes.`;
+  gate('🏴‍☠️ Poklad kapitána',(first?'Porazil jsi Kapitána Černou vdovu poprvé! ⭐<br>':'')+'<b>+3 zlaté</b>'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
 }
 let near=null;const promptEl=$('prompt');
 promptEl.onclick=()=>{near&&near.act();cv.focus()};
