@@ -53,9 +53,12 @@
           cape:pivot(m,n=>n==='TatteredCape'||/cape/i.test(n))};
       }
       // velikost podle look.height a postavit na zem doprostřed
-      m.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(m);
+      // model s kostrou (např. z Meshy): síť je v jiných jednotkách než kosti → měří se podle kostí (+ rezerva na hlavu)
+      const boxOf=o=>{o.updateMatrixWorld(true);let bones=0;const bx=new THREE.Box3(),v=new THREE.Vector3();o.traverse(n=>{if(n.isBone){bones++;bx.expandByPoint(n.getWorldPosition(v))}});
+        if(bones>=8){const s=bx.getSize(new THREE.Vector3());bx.max.y+=s.y*.12;bx.min.x-=s.y*.06;bx.max.x+=s.y*.06;bx.min.z-=s.y*.06;bx.max.z+=s.y*.06;return bx}return new THREE.Box3().setFromObject(o)};
+      let bb=boxOf(m);
       const sz=bb.getSize(new THREE.Vector3());h.k=H/Math.max(sz.y,1e-6);m.scale.multiplyScalar(h.k);
-      m.updateMatrixWorld(true);bb=new THREE.Box3().setFromObject(m);
+      bb=boxOf(m);
       m.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);
       g.remove(tmp);g.add(wrap);h.ready=true;
     }).catch(err=>{console.warn('Model příšery se nenačetl',L.model,err);tmp.material.color.set(0xff00ff)});
