@@ -55,7 +55,7 @@
       // velikost podle look.height a postavit na zem doprostřed
       // model s kostrou (např. z Meshy): síť je v jiných jednotkách než kosti → měří se podle kostí (+ rezerva na hlavu)
       const boxOf=o=>{o.updateMatrixWorld(true);let bones=0;const bx=new THREE.Box3(),v=new THREE.Vector3();o.traverse(n=>{if(n.isBone){bones++;bx.expandByPoint(n.getWorldPosition(v))}});
-        if(bones>=8){const s=bx.getSize(new THREE.Vector3());bx.max.y+=s.y*.12;bx.min.x-=s.y*.06;bx.max.x+=s.y*.06;bx.min.z-=s.y*.06;bx.max.z+=s.y*.06;return bx}return new THREE.Box3().setFromObject(o)};
+        const mb=new THREE.Box3().setFromObject(o),r=(mb.max.y-mb.min.y)/Math.max(1e-6,bx.max.y-bx.min.y);if(bones>=8&&(r>3||r<1/3)){const s=bx.getSize(new THREE.Vector3());bx.max.y+=s.y*.12;bx.min.x-=s.y*.06;bx.max.x+=s.y*.06;bx.min.z-=s.y*.06;bx.max.z+=s.y*.06;return bx}return mb};
       let bb=boxOf(m);
       const sz=bb.getSize(new THREE.Vector3());h.k=H/Math.max(sz.y,1e-6);m.scale.multiplyScalar(h.k);
       bb=boxOf(m);
