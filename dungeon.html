@@ -1267,6 +1267,17 @@ const PROPS={
   bones:{name:'Kosti a lebka',build(g){for(let i=0;i<5;i++)P_(g,new THREE.CylinderGeometry(.03,.03,rr(.3,.5),6),boneM,rr(-.5,.5),.03,rr(-.5,.5)).rotation.set(Math.PI/2,R()*3,0);const sk=P_(g,new THREE.SphereGeometry(.13,10,8),boneM,.1,.12,.1);for(const s of[-1,1])P_(sk,new THREE.SphereGeometry(.03,6,4),darkM,s*.045,.03,.11)}},
   web:{name:'Pavučina',build(g){P_(g,new THREE.PlaneGeometry(2.4,2.4),webM,0,1.4)}}
 };
+
+// ---------- 3D modely z Blenderu (tools/veci_blender.py, models/veci/<id>.glb) – i ve stavění přímo ve hře ----------
+const VECI={"bedna_lahvi":["Bedna s láhvemi",0.72,0.52],"bedna_piratu":["Pirátská bedna",1.09,0.73],"dalekohled":["Dalekohled na stojanu",0.52,0.99],"delove_koule":["Dělové koule",0.59,0.6],"erb_stit":["Štít se zkříženými meči",0.73,0.19],"globus":["Globus",0.54,0.54],"hrob_kriz":["Hrob s křížem",0.6,0.9],"hromada_zlata":["Hromada zlata",1.31,1.42],"kladka_lano":["Kladka s lanem",0.9,0.57],"kostky_stul":["Stolek s kostkami",0.78,0.8],"kostlivec_lezici":["Ležící kostlivec",1.44,1.06],"kostlivec_v_retezech":["Kostlivec v řetězech",1.0,0.39],"kreslo_kapitana":["Křeslo kapitána",0.61,0.58],"lahve_rumu":["Láhve rumu",0.37,0.45],"lebka_svicka":["Lebka se svíčkou",0.29,0.33],"lodni_lucerna":["Lodní lucerna",0.62,0.44],"lodni_okno":["Lodní okno",0.9,0.18],"lodni_zvon":["Lodní zvon",0.8,0.46],"obri_pavouk":["Obří pavouk",1.56,1.07],"papousek_bidlo":["Papoušek na bidle",0.5,0.5],"presypaci_hodiny":["Přesýpací hodiny",0.34,0.34],"pult_s_knihou":["Pult s knihou",0.55,0.39],"stojan_harpun":["Stojan s harpunami",0.9,0.35],"stojan_mecu":["Stojan s meči",1.0,0.3],"stul_s_mapou":["Stůl s mapou",1.4,0.9],"sud_prachu":["Sud střelného prachu",0.54,0.55],"sud_rumu":["Sud rumu na stojanu",1.02,0.68],"sud_vody_kbelik":["Sud vody s kbelíkem",0.97,0.68],"susene_ryby":["Sušené ryby",1.1,0.12],"truhla_otevrena":["Otevřená truhla s pokladem",0.82,0.73],"vitrina_mec":["Vitrína s mečem",0.94,0.44],"zlomeny_stozar":["Zlomený stožár",1.56,1.08]};
+var veciCache={};
+function veciLoad(id){return veciCache[id]||(veciCache[id]=new Promise((ok,bad)=>new THREE.GLTFLoader().load('models/veci/'+id+'.glb?v=1',g=>ok(g.scene),undefined,bad)))}
+const veciPh=new THREE.MeshStandardMaterial({color:0x8a6a4a,transparent:true,opacity:.35,depthWrite:false});
+for(const [id,[name,w,d]] of Object.entries(VECI))PROPS['v_'+id]={name:'🧊 '+name,hb:[Math.max(.15,w/2),Math.max(.15,d/2)],build(g){
+  const ph=P_(g,new THREE.BoxGeometry(w,.5,d),veciPh,0,.25);
+  veciLoad(id).then(sc=>{if(ph.parent)ph.parent.remove(ph);
+    const m=sc.clone(true);if(g.userData.ghost)m.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}});g.add(m)}).catch(e=>console.warn('Model',id,'se nenačetl',e))}};
+
 const mapItems=[];
 function propFire(it,P,g){ // oheň z rekvizity se přidá mezi pochodně (svítí přes společná světla)
   const [fx,fy,fz,fs]=P.fire;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xff9a40,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));
@@ -1351,7 +1362,7 @@ function edCatalog(){
 function edSelect(k){
   if(ed.ghost){scene.remove(ed.ghost);ed.ghost=null}
   ed.sel=k;
-  if(k){const g=new THREE.Group();
+  if(k){const g=new THREE.Group();g.userData.ghost=true;
     if(k.startsWith('m:')){const h=makeHero(M({color:0xff6b5a,transparent:true,opacity:.5}));h.g.scale.setScalar((MON[k.slice(2)]||{}).scale||1);g.add(h.g)}
     else{PROPS[k].build(g);g.traverse(o=>{if(o.material){o.material=o.material.clone();o.material.transparent=true;o.material.opacity=.55;o.material.depthWrite=false}})}
     scene.add(g);ed.ghost=g;g.visible=false}
