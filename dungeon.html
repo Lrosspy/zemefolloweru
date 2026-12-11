@@ -85,6 +85,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
 <script src="skills.js?v=1"></script>
+<script src="sfx.js?v=1"></script>
 </head>
 <body>
 <header class="hud"><b>Krypta pod planetou</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
@@ -1025,10 +1026,10 @@ function doHits(c){
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
     const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
     const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
-    e.hp-=n;e.flash=.18;any=true;
+    e.hp-=n;e.flash=.18;any=true;DSFX.hurt(e,d);
     if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;if(free(kx,kz))e.g.position.set(kx,0,kz)}
     pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
-    if(e.hp<=0){e.dead=.001;if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen! Vypadla truhla.');bossChest(e.g.position.x,e.g.position.z)}st.kills++;hud();toast('💀 '+e.d.name+' padl!');roomKey(e);if(e.snd)e.snd.pause();if(e.d.drop)monsterDrop(e)}
+    if(e.hp<=0){e.dead=.001;DSFX.death(e,d);if(e.d.boss){shake=.8;toast('👑 '+e.d.name+' je poražen! Vypadla truhla.');bossChest(e.g.position.x,e.g.position.z)}st.kills++;hud();toast('💀 '+e.d.name+' padl!');roomKey(e);if(e.snd)e.snd.pause();if(e.d.drop)monsterDrop(e)}
   }
   if(any)shake=Math.max(shake,atk.i===2?.35:.15);
 }
@@ -1046,7 +1047,7 @@ function hurtPlayer(n,e){
   if(Math.random()<((ITEMS[g.armor]||{}).dodge||0)+SKB.dodge){pop(ps,'Úhyb!','#ffb070');return}
   if(Math.random()<def){pop(ps,'Vedle!','#9fd8ff');return}
   if(blockAmt<=.5&&Math.random()<bl){pop(ps,'🛡️ Blok!','#7fc8ff');shake=Math.max(shake,.1);return}
-  st.hp=Math.max(0,st.hp-n);hurtT=.6;shake=Math.max(shake,.25);pop(ps,'-'+n,'#ff5a4a');hud();
+  st.hp=Math.max(0,st.hp-n);hurtT=.6;DSFX.heroHurt();shake=Math.max(shake,.25);pop(ps,'-'+n,'#ff5a4a');hud();
   if(st.hp<=0)die();else saveHp();
 }
 function die(){
@@ -1215,9 +1216,9 @@ function enemyStep(e,dt,t){
     if(e.t>=d.atkDur){e.state='chase';e.cd=d.cooldown}
   }else if(e.stag>0){e.stag-=dt}
   else if(!st.dead&&dist_<d.aggro&&fromHome<d.leash){
-    e.state='chase';
+    if(e.state!=='chase'&&e.state!=='wind')DSFX.aggro(e,dist_);e.state='chase';
     if(dist_>(d.range||1.45)*(d.scale||1)){want=d.speed;tx=p.x;tz=p.z}
-    else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false}
+    else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false;DSFX.swing(e,dist_)}
     else g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
   }else{
     e.state='idle';e.wt-=dt;
@@ -1530,11 +1531,12 @@ if(qs.has('debug')&&!ONSITE)window.__krypta={spawnEnemy,hero,enemies,groundAt,mo
 let VOL=.8,MUTED=false;try{const v=JSON.parse(localStorage.getItem('kryptaVol')||'null');if(v){VOL=Math.max(0,Math.min(1,+v.v||0));MUTED=!!v.m}}catch(_){}
 const volEl=$('vol'),volBtn=$('volBtn'),masterVol=()=>MUTED?0:VOL;
 function volUi(){volEl.value=Math.round(VOL*100);volBtn.textContent=MUTED||VOL===0?'🔇':VOL<.4?'🔈':VOL<.75?'🔉':'🔊';const l=(MUTED?'Zapnout':'Ztlumit')+' zvuk (M)';volBtn.title=l;volBtn.setAttribute('aria-label',l);volEl.title='Hlasitost '+volEl.value+' %';try{localStorage.setItem('kryptaVol',JSON.stringify({v:VOL,m:MUTED}))}catch(_){}}
-function applyVol(){for(const e of enemies)if(e.snd&&e.snd._v!==undefined)e.snd.volume=e.snd._v*masterVol()}
+function applyVol(){try{DSFX.updateMusic()}catch(_){}for(const e of enemies)if(e.snd&&e.snd._v!==undefined)e.snd.volume=e.snd._v*masterVol()}
 volEl.addEventListener('input',()=>{VOL=volEl.value/100;MUTED=false;volUi();applyVol()});
 volEl.addEventListener('change',()=>{volEl.blur();try{cv.focus()}catch(_){}});
 volBtn.addEventListener('click',()=>{MUTED=!MUTED;volUi();applyVol();volBtn.blur()});
 volUi();
+DSFX.setVol(masterVol);DSFX.startMusic('hudba_krypta'); // hudba na pozadí (sfx.js)
 /* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
 // co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
 const CULL=48,culled=[],cs=new THREE.Vector3(),_bx=new THREE.Box3();
