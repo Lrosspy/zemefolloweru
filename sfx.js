@@ -13,7 +13,7 @@
   function tryMusic(){if(music&&!musicOn&&!document.hidden){musicOn=true;music.play().catch(()=>{musicOn=false})}}
   function startMusic(name){
     if(!music){music=new Audio('snd/'+name+'.mp3'+V);music.loop=true}
-    music.volume=.32*vol();tryMusic();
+    music.volume=.55*vol();tryMusic();
     // prohlížeč pustí zvuk až po první akci hráče – zachytává se už ve fázi capture (hra si události může zastavit)
     for(const ev of ['pointerdown','mousedown','touchstart','keydown','click'])addEventListener(ev,tryMusic,{capture:true,passive:true});
     document.addEventListener('visibilitychange',()=>{if(!music)return;if(document.hidden)music.pause();else if(musicOn)music.play().catch(()=>{})});
@@ -30,7 +30,7 @@
   }
   window.DSFX={play,startMusic,voice,get music(){return music},
     setVol(fn){vol=fn;this.updateMusic()},
-    updateMusic(){if(music)music.volume=.32*vol()},
+    updateMusic(){if(music)music.volume=.55*vol()},
     aggro(e,d){const v=voice(e.d);if(v)play(v+'_aggro',gain(d),.6)},
     swing(e,d){play(e.d.boss||voice(e.d)==='golem'?'swing_heavy':'swing',gain(d)*.8,.05)},
     hurt(e,d){const v=voice(e.d);play(v==='golem'?'golem_hit':v==='boss'?'boss_hit':'kost_hit',gain(d)*.8,.05)},
