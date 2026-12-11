@@ -13,7 +13,7 @@
   const lv=(sk,k)=>Math.max(0,Math.min(MAX,Math.floor(+(sk&&sk[k])||0)));
   const bonus=sk=>({dmg:lv(sk,'s'),hp:lv(sk,'v')*5,dodge:dodge(lv(sk,'o')),crit:crit(lv(sk,'l'))});
   const table=()=>{const t={};for(let n=1;n<=MAX;n++)t[n]=cost(n);return t}; // pro zápis /skillcost adminem
-  const FROM=1796990400000; // vydání: pátek 11. 12. 2026 13:00 Praha (admin lubikosuch dřív)
+  const FROM=1797076800000; // vydání: sobota 12. 12. 2026 13:00 Praha (admin lubikosuch dřív)
   const open=nick=>Date.now()>=FROM||String(nick||'').replace(/^@+/,'')==='lubikosuch';
   window.SKILLS={FROM,open,MAX,cost,lv,bonus,DEF,table,HP_CAP:250+MAX*5};
 })();
