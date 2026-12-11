@@ -177,6 +177,15 @@ Object.assign(PROPS,{
     const bl=M({color:0xd8dde4,metalness:.9,roughness:.2});P_(g,new THREE.BoxGeometry(.09,1.1,.02),bl,0,1.05);P_(g,new THREE.BoxGeometry(.45,.07,.07),goldM,0,1.6);P_(g,new THREE.CylinderGeometry(.035,.035,.32,8),M({color:0x3a2416,roughness:1}),0,1.8);P_(g,new THREE.SphereGeometry(.06,8,6),goldM,0,1.98);
     const glow=P_(g,new THREE.SphereGeometry(.05,8,6),M({color:0x9ad8ff,emissive:0x5ab0ff,emissiveIntensity:2}),0,1.6,.05)}},
 });
+
+// ---------- 3D modely z Blenderu (tools/veci_blender.py) → models/veci/<id>.glb; načítají se až při použití ----------
+const VECI={"bedna_lahvi":["Bedna s láhvemi",0.72,0.52],"bedna_piratu":["Pirátská bedna",1.09,0.73],"dalekohled":["Dalekohled na stojanu",0.52,0.99],"delove_koule":["Dělové koule",0.59,0.6],"erb_stit":["Štít se zkříženými meči",0.73,0.19],"globus":["Globus",0.54,0.54],"hrob_kriz":["Hrob s křížem",0.6,0.9],"hromada_zlata":["Hromada zlata",1.31,1.42],"kladka_lano":["Kladka s lanem",0.9,0.57],"kostky_stul":["Stolek s kostkami",0.78,0.8],"kostlivec_lezici":["Ležící kostlivec",1.44,1.06],"kostlivec_v_retezech":["Kostlivec v řetězech",1.0,0.39],"kreslo_kapitana":["Křeslo kapitána",0.61,0.58],"lahve_rumu":["Láhve rumu",0.37,0.45],"lebka_svicka":["Lebka se svíčkou",0.29,0.33],"lodni_lucerna":["Lodní lucerna",0.62,0.44],"lodni_okno":["Lodní okno",0.9,0.18],"lodni_zvon":["Lodní zvon",0.8,0.46],"obri_pavouk":["Obří pavouk",1.56,1.07],"papousek_bidlo":["Papoušek na bidle",0.5,0.5],"presypaci_hodiny":["Přesýpací hodiny",0.34,0.34],"pult_s_knihou":["Pult s knihou",0.55,0.39],"stojan_harpun":["Stojan s harpunami",0.9,0.35],"stojan_mecu":["Stojan s meči",1.0,0.3],"stul_s_mapou":["Stůl s mapou",1.4,0.9],"sud_prachu":["Sud střelného prachu",0.54,0.55],"sud_rumu":["Sud rumu na stojanu",1.02,0.68],"sud_vody_kbelik":["Sud vody s kbelíkem",0.97,0.68],"susene_ryby":["Sušené ryby",1.1,0.12],"truhla_otevrena":["Otevřená truhla s pokladem",0.82,0.73],"vitrina_mec":["Vitrína s mečem",0.94,0.44],"zlomeny_stozar":["Zlomený stožár",1.56,1.08]};
+const veciCache={};
+const veciLoad=id=>veciCache[id]||(veciCache[id]=new Promise((ok,bad)=>{if(!THREE.GLTFLoader){bad(new Error('GLTFLoader chybí'));return}new THREE.GLTFLoader().load('models/veci/'+id+'.glb?v=1',g=>{g.scene.traverse(o=>{if(o.isMesh)o.userData.keep=true});ok(g.scene)},undefined,bad)}));
+const veciPh=M({color:0x8a6a4a,transparent:true,opacity:.35,depthWrite:false});
+for(const [id,[name,w,d]] of Object.entries(VECI))PROPS['v_'+id]={name,hb:[Math.max(.15,w/2),Math.max(.15,d/2)],glb:'models/veci/'+id+'.glb',build(g){
+  const ph=P_(g,new THREE.BoxGeometry(w,.5,d),veciPh,0,.25);ph.userData.keep=true; // dokud se model nenačte
+  veciLoad(id).then(sc=>{g.remove(ph);const m=sc.clone(true);g.add(m)}).catch(e=>console.warn('Model',id,'se nenačetl',e))}};
 const CATS=[
   ['Bedny a poklady',['crate','crates','crate_open','barrel','barrels','sack','chest','chest_gold','gold','coin_bags','urn','amphora']],
   ['Nábytek',['table','chair','stool','bench','bed','shelf','bookshelf','wardrobe','rack','throne','cage','cauldron','potion_table']],
@@ -185,7 +194,8 @@ const CATS=[
   ['Ozdoby',['banner','rug','bones','skull_pile','skeleton_sit','skullpole','coffin','sword_stone','web','chains','roots','weapon_pile']],
   ['Pasti',['spikes','saw_trap','pendulum','pressure_plate']],
   ['Piráti',['cannon','anchor','ship_wheel','rope_coil','map_stand','rowboat','fishnet']],
-  ['Jeskyně',['stalagmite','moss_rock','puddle','lava_pool']]
+  ['Jeskyně',['stalagmite','moss_rock','puddle','lava_pool']],
+  ['3D modely (Blender)',Object.keys(VECI).map(k=>'v_'+k)]
 ];
 function build(t,sd){const P=PROPS[t];if(!P)return null;seed=(sd|0)||7;const g=new THREE.Group();P.build(g);
   if(P.fire){const [fx,fy,fz,fs]=P.fire;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:flameT,color:0xff9a40,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}));s.scale.set(fs,fs*1.3,1);s.position.set(fx,fy+fs*.35,fz);g.add(s)}
