@@ -988,7 +988,9 @@ async function boot(){
     st.user=u;const a=await api('GET','accounts/'+u.uid);
     if(!a||!a.nick){st.user=null;gate('Vyber si postavu','Na planetě si nejdřív vyber svou postavu (nick). Pak můžeš do hrobky.',[['Na planetu',()=>location.href='./']]);return}
     st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
-    if(now()<DUNGEON_FROM&&!st.isAdmin){st.user=null;gate('Hrobka je zatím zavřená','Na otevření se teprve chystá. 🏴‍☠️',[['Na planetu',()=>location.href='./']]);return}
+    st.tester=st.isAdmin||(!!u.emailVerified&&u.email==='kuricreel@gmail.com')||String(a.nick).toLowerCase()==='j.kuric_'; // admin + moderátor smí Hrobku zkoušet před otevřením
+    st.noLoot=now()<DUNGEON_FROM; // zkušební výprava před otevřením: bez pokladu a bez kořisti
+    if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Hrobka je zatím zavřená','Na otevření se teprve chystá. 🏴‍☠️',[['Na planetu',()=>location.href='./']]);return}
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
@@ -1250,6 +1252,7 @@ function monsterSound(e,dist){
 }
 // kořist: d.drop = {chance, rarity} → náhodná věc dané rarity (jen obchodní výbava s koncovkou _r/_u), uloží se do /dungeondrop
 async function monsterDrop(e){
+  if(st.noLoot)return; // zkušební výprava admina před otevřením
   const dr=e.d.drop;if(!dr||Math.random()>=(dr.chance||0))return;
   const suf={rare:'_r',uncommon:'_u'}[dr.rarity||'rare']||'_r',have=new Set(owned());
   let pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rarity===(dr.rarity||'rare')&&k.endsWith(suf));
@@ -1540,6 +1543,7 @@ function chestModel(c){
 async function openBossChest(){
   const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
   const runs=st.runs||0,first=!st.hwin;
+  if(st.noLoot){gate('🏴‍☠️ Zkušební výprava','Hrobka ještě není otevřená, takže jako admin poklad <b>nedostáváš</b>.<br>Všechno ostatní funguje jako ve hře.',[['Rozumím',()=>{gateEl.hidden=true;cv.focus()}]]);return}
   if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky. Odpočiň si do zítra, nové ráno v 6:00.`);return}
   if(!st.demo&&st.user){
     const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay();

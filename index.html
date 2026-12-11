@@ -1498,7 +1498,7 @@ function dungeonGo(){
   location.href='dungeon.html'+digLook();
 }
 const HROBKA_FROM=Date.UTC(2026,11,12,12); // dungeon č. 2 Hrobka vládce pirátů: sobota 12. 12. 2026 13:00 Praha, admin dřív
-const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||meId==='lubikosuch';
+const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase()); // admin a moderátor můžou zkoušet dřív (bez pokladu)
 function hrobkaGo(){
   if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}
   if(!hrobkaOpen()){toast('🏴‍☠️ Hrobka vládce pirátů se teprve chystá.');return}
