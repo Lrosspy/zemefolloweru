@@ -758,7 +758,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="sekery.js"></script>
-<script src="skills.js?v=1"></script>
+<script src="skills.js?v=2"></script>
 <script>
 (() => {
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="fallback">3D zobrazení se nenačetlo. Obnov stránku.</div>');return}
@@ -1497,7 +1497,7 @@ function dungeonGo(){
   if(hp.dead){toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.');return}
   location.href='dungeon.html'+digLook();
 }
-const HROBKA_FROM=Date.UTC(2026,11,12,12); // dungeon č. 2 Hrobka vládce pirátů: sobota 12. 12. 2026 13:00 Praha, admin dřív
+const HROBKA_FROM=Date.UTC(2026,11,11,12); // dungeon č. 2 Hrobka vládce pirátů: pátek 11. 12. 2026 13:00 Praha, admin dřív
 const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase()); // admin a moderátor můžou zkoušet dřív (bez pokladu)
 function hrobkaGo(){
   if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}

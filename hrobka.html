@@ -85,7 +85,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
-<script src="skills.js?v=1"></script>
+<script src="skills.js?v=2"></script>
 <script src="sfx.js?v=3"></script>
 </head>
 <body>
@@ -787,7 +787,7 @@ const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedataba
 const FB_API_KEY='AIzaSyALYbgJBfpRJSw2UHdCbFxwz5hHkiIiS_E';
 const SESSION_MS=60*60*1000,LOGIN_AT='planeta-login-at',H_MS=3600000,REVIVE_MS=2*H_MS;
 const liveKey=id=>id.replace(/\./g,'-');
-const DUNGEON_FROM=Date.UTC(2026,11,12,12),ADMIN='lubikosuch'; // Hrobka se otevírá v sobotu 12. 12. 2026 ve 13:00 Praha, do té doby jen admin
+const DUNGEON_FROM=Date.UTC(2026,11,11,12),ADMIN='lubikosuch'; // Hrobka se otevírá v pátek 11. 12. 2026 ve 13:00 Praha, do té doby jen admin
 const qs=new URLSearchParams(location.search);
 const ONSITE=/zemefolloweru\.cz$/.test(location.hostname);
 const st={ddrop:{},keys:new Set(),user:null,nick:'',demo:true,items:{},equip:null,buys:{},gifts:{},sold:{},fightF:1,heart:null,money:0,dia:0,
