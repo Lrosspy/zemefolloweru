@@ -1524,7 +1524,18 @@ function bossChest(x,z){
   const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:softT,color:0xffc84a,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));glow.scale.set(2.2,2.2,1);glow.position.y=.6;g.add(glow);
   const lt={s:glow,p:new THREE.Vector3(x,1.5,z),ph:0,k:1,nof:1,col:0xffc84a,big:1};torches.push(lt);
   bChest={g,lid,lt,opened:false};
+  chestModel(bChest); // 3D model pirátské bedny (models/bedna_piratu.glb), dokud se nenačte, je vidět jednoduchá truhla
   bChest.spot={x,z:z+1.2,get txt(){return bChest&&bChest.opened?'Truhla kapitána (prázdná)':'Otevřít truhlu kapitána 🎁'},act(){openBossChest()}};spots.push(bChest.spot);
+}
+const CHEST_GLB='models/bedna_piratu.glb?v=1';let chestGl=null;
+function chestModel(c){
+  (chestGl||(chestGl=new Promise((ok,bad)=>new THREE.GLTFLoader().load(CHEST_GLB,ok,undefined,bad)))).then(gl=>{
+    if(bChest!==c)return;const m=gl.scene.clone(true),lidN=m.getObjectByName('Bedna_Viko');if(!lidN)return;
+    for(const o of [...c.g.children])if(!o.isSprite)c.g.remove(o);
+    c.g.scale.setScalar(1);m.scale.setScalar(1.35);m.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(m);
+    m.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);c.g.add(m);
+    lidN.rotation.x=c.lid.rotation.x;c.lid=lidN;
+  }).catch(err=>console.warn('Model bedny se nenačetl',err));
 }
 async function openBossChest(){
   const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
