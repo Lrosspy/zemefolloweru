@@ -35,7 +35,7 @@
       new THREE.MeshBasicMaterial({color:0x8866ff,transparent:true,opacity:.25,depthWrite:false}));
     tmp.position.y=H/2;g.add(tmp);
     load(L.model).then(gl=>{
-      const m=cloneScene(gl.scene),wrap=new THREE.Group();wrap.rotation.y=L.faceZ?0:Math.PI; // look.faceZ: model už kouká do +Z (Meshy) → neotáčetwrap.add(m);
+      const m=cloneScene(gl.scene),wrap=new THREE.Group();wrap.rotation.y=L.faceZ?0:Math.PI;wrap.add(m); // look.faceZ: model už kouká do +Z (Meshy) → neotáčet
       // vlastní kopie materiálů (kvůli červenému bliknutí při zásahu)
       m.traverse(o=>{if(!o.isMesh||!o.material)return;
         const one=x=>{const c=x.clone();h.mats.push({m:c,e:c.emissive?c.emissive.clone():null,i:c.emissiveIntensity||0});return c};
