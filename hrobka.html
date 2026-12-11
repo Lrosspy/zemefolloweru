@@ -313,7 +313,16 @@ const jollyC=canv(128,256,(x,w,h)=>{
 const banM=new THREE.MeshStandardMaterial({map:T(jollyC),transparent:true,alphaTest:.4,side:THREE.DoubleSide,roughness:.9});
 const banners=[];
 function flag(x,y,z,ry){const p=add(new THREE.Group(),x,y,z);p.rotation.y=ry;add(new THREE.Mesh(new THREE.PlaneGeometry(1.3,2.6),banM),0,-1.3,.08,p);box(1.6,.08,.08,woodM,0,0,.08,p);banners.push({p,ph:banners.length*1.7})}
-function crate(x,z,s=.9,top){const c=box(s,s,s,woodM,x,top?1.35+s/2-.45:s/2,z);c.rotation.y=rr(-.3,.3);if(!top)rects.push({x,z,w:s/2+.3,d:s/2+.3})}
+/* ---------- 3D model pirátské bedny (models/bedna_piratu.glb) – nahrazuje všechny bedny a truhly ---------- */
+var bednaGl=null; // var: volá se už při stavbě světa (žádná TDZ)
+function bednaLoad(){return bednaGl||(bednaGl=new Promise((ok,bad)=>new THREE.GLTFLoader().load('models/bedna_piratu.glb?v=1',ok,undefined,bad)))}
+function bednaInto(g,w,opt){opt=opt||{};bednaLoad().then(gl=>{ // obsah skupiny g nahradí bednou širokou w m; do té doby zůstane původní jednoduchá bedna
+  const m=gl.scene.clone(true);if(!opt.loot){const p=m.getObjectByName('Bedna_Poklad');if(p&&p.parent)p.parent.remove(p)}
+  for(const o of[...g.children])g.remove(o);
+  m.updateMatrixWorld(true);let bb=new THREE.Box3().setFromObject(m);m.scale.setScalar(w/Math.max(.01,bb.max.x-bb.min.x));m.updateMatrixWorld(true);bb=new THREE.Box3().setFromObject(m);
+  m.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);g.add(m);g.userData.cr=undefined;if(opt.open){const v=m.getObjectByName('Bedna_Viko');if(v)v.rotation.x=-opt.open}if(opt.done)opt.done(m);
+}).catch(err=>console.warn('Model bedny se nenačetl',err))}
+function crate(x,z,s=.9,top){const g=add(new THREE.Group(),x,top?.9:0,z);g.rotation.y=rr(-.3,.3);box(s,s,s,woodM,0,s/2,0,g);bednaInto(g,s*1.15);if(!top)rects.push({x,z,w:s/2+.3,d:s/2+.3})}
 function barrel(x,z){cyl(.4,.36,1,woodM,x,.5,z,14);for(const y of[.2,.8])cyl(.41,.41,.06,ironM,x,y,z,14);circles.push({x,z,r:.7})}
 function sack(x,z){const m=add(new THREE.Mesh(new THREE.SphereGeometry(.38,10,8),M({color:0x9a8358,roughness:1})),x,.3,z);m.scale.set(1,.8,.85);m.rotation.y=R()*3;circles.push({x,z,r:.55})}
 function cannon(x,z,ry){const g=add(new THREE.Group(),x,0,z);g.rotation.y=ry;
@@ -336,7 +345,7 @@ function goldPile(x,z,s=1,glow){const g=add(new THREE.Group(),x,0,z);g.scale.set
 function treasureChest(x,z,ry){const g=add(new THREE.Group(),x,0,z);g.rotation.y=ry;
   box(.95,.55,.6,woodM,0,.275,0,g);for(const xx of[-.35,.35])box(.06,.57,.62,goldM,xx,.28,0,g);
   const l=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM),0,.62,-.42,g);l.rotation.set(-1.2,0,Math.PI/2);
-  box(.8,.14,.45,coinM,0,.58,0,g);spr(softT,0xffc040,1.4,x,.8,z,.25);
+  box(.8,.14,.45,coinM,0,.58,0,g);spr(softT,0xffc040,1.4,x,.8,z,.25);bednaInto(g,1.1,{loot:true,open:1.1});
   const c=Math.cos(ry),s=Math.sin(ry);rects.push({x,z,w:Math.abs(c)*.5+Math.abs(s)*.35+.05,d:Math.abs(s)*.5+Math.abs(c)*.35+.05})}
 function rowboat(x,y,z,ry,tilt){const g=add(new THREE.Group(),x,y,z);g.rotation.set(0,ry,tilt);
   const hull=add(new THREE.Mesh(new THREE.CylinderGeometry(.75,.75,3.6,14,1,true,-Math.PI/2,Math.PI),darkWoodM),0,.6,0,g);hull.rotation.x=Math.PI/2;
@@ -502,6 +511,7 @@ const lidP=add(new THREE.Group(),0,.55,-.3,chest);
 const lid=add(new THREE.Mesh(new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM),0,0,.3,lidP);lid.rotation.z=Math.PI/2;
 const gold=box(.7,.12,.4,M({color:0xffc24a,emissive:0xb07810,emissiveIntensity:.9,metalness:.9,roughness:.3}),0,.5,0,chest);gold.visible=false;
 rects.push({x:-3,z:8.6,w:.75,d:.55});
+bednaInto(chest,1.1,{loot:true,done:m=>{chest.userData.viko=m.getObjectByName('Bedna_Viko')}});
 let chestOpen=false,lidA=0;
 
 /* pavučiny */
@@ -1334,10 +1344,11 @@ function enemyStep(e,dt,t){
 // Uloženo ve Firebase /dungeon/map (zapisuje jen admin, čte každý); v náhledu v prohlížeči.
 const P_=(g,geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
 const PROPS={
-  crate:{name:'Bedna',hb:[.5,.5],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,0,.45);for(const y of[.05,.85])P_(g,new THREE.BoxGeometry(.94,.08,.94),ironM,0,y)}},
-  crates:{name:'Hromada beden',hb:[1,.6],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,-.5,.45);P_(g,new THREE.BoxGeometry(.8,.8,.8),woodM,.45,.4,.05).rotation.y=.3;P_(g,new THREE.BoxGeometry(.7,.7,.7),woodM,-.35,1.25).rotation.y=-.2}},
+  crate:{name:'Bedna',hb:[.5,.5],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,0,.45);for(const y of[.05,.85])P_(g,new THREE.BoxGeometry(.94,.08,.94),ironM,0,y);bednaInto(g,1.05)}},
+  crates:{name:'Hromada beden',hb:[1,.6],build(g){P_(g,new THREE.BoxGeometry(.9,.9,.9),woodM,-.5,.45);P_(g,new THREE.BoxGeometry(.8,.8,.8),woodM,.45,.4,.05).rotation.y=.3;P_(g,new THREE.BoxGeometry(.7,.7,.7),woodM,-.35,1.25).rotation.y=-.2;
+    bednaLoad().then(()=>{for(const o of[...g.children])g.remove(o);for(const [x,y,z,r,w] of[[-.5,0,0,0,1.05],[.5,0,.1,.3,.95],[-.35,.78,0,-.2,.85]]){const s=new THREE.Group();s.position.set(x,y,z);s.rotation.y=r;g.add(s);bednaInto(s,w)}}).catch(()=>{})}},
   barrel:{name:'Sud',hb:[.42,.42],build(g){P_(g,new THREE.CylinderGeometry(.4,.36,1,14),woodM,0,.5);for(const y of[.2,.8])P_(g,new THREE.CylinderGeometry(.41,.41,.06,14),ironM,0,y)}},
-  chest:{name:'Truhla',hb:[.5,.35],build(g){P_(g,new THREE.BoxGeometry(.95,.55,.6),woodM,0,.275);P_(g,new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM,0,.55).rotation.z=Math.PI/2;for(const x of[-.35,.35])P_(g,new THREE.BoxGeometry(.06,.57,.62),ironM,x,.28)}},
+  chest:{name:'Truhla',hb:[.5,.35],build(g){P_(g,new THREE.BoxGeometry(.95,.55,.6),woodM,0,.275);P_(g,new THREE.CylinderGeometry(.3,.3,.95,14,1,false,0,Math.PI),woodM,0,.55).rotation.z=Math.PI/2;for(const x of[-.35,.35])P_(g,new THREE.BoxGeometry(.06,.57,.62),ironM,x,.28);bednaInto(g,1.05)}},
   table:{name:'Stůl',hb:[.8,.5],build(g){P_(g,new THREE.BoxGeometry(1.6,.1,1),woodM,0,.85);for(const x of[-.7,.7])for(const z of[-.4,.4])P_(g,new THREE.BoxGeometry(.1,.8,.1),woodM,x,.4,z)}},
   sarcophagus:{name:'Sarkofág',hb:[.6,1.2],build(g){P_(g,new THREE.BoxGeometry(1.1,.8,2.3),M({color:0x6f6a62,roughness:.95}),0,.4);P_(g,new THREE.BoxGeometry(1.25,.18,2.45),stone(.5,.5),0,.89)}},
   pillar:{name:'Sloup',hb:[.7,.7],build(g){P_(g,new THREE.BoxGeometry(1.4,.5,1.4),stone(.5,.5),0,.25);P_(g,new THREE.CylinderGeometry(.5,.55,6,14),stone(1,2),0,3.5);P_(g,new THREE.BoxGeometry(1.4,.4,1.4),stone(.5,.5),0,6.7)}},
@@ -1729,7 +1740,7 @@ function loop(){
   for(const b of banners)b.p.rotation.x=Math.sin(t*.8+b.ph)*.04;
   for(let i=0;i<DN;i++){dpos[i*3+1]+=dt*.08;dpos[i*3]+=Math.sin(t*.5+i)*dt*.05;if(dpos[i*3+1]>11)dpos[i*3+1]=0}
   dGeo.attributes.position.needsUpdate=true;
-  lidA+=((chestOpen?-1.25:0)-lidA)*Math.min(1,dt*5);lidP.rotation.x=lidA;
+  lidA+=((chestOpen?-1.25:0)-lidA)*Math.min(1,dt*5);lidP.rotation.x=lidA;if(chest.userData.viko)chest.userData.viko.rotation.x=lidA;
   for(let i=pops.length-1;i>=0;i--){const o=pops[i];o.t+=dt;pv.copy(o.p).project(cam);
     o.el.style.left=((pv.x+1)/2*innerWidth)+'px';o.el.style.top=((1-pv.y)/2*innerHeight-o.t*50)+'px';o.el.style.opacity=Math.max(0,1-o.t/.9);
     if(o.t>.9||pv.z>1){o.el.remove();pops.splice(i,1)}}
