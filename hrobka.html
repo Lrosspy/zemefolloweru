@@ -231,6 +231,13 @@ const AREAS=[]; // podlahy, kde se dá chodit (místnosti, chodby, dveře)
 const GROUND=[]; // vyvýšená místa (stupně), kam se dá vyjít
 const LOCKS=[];let EDITING=false; // zamčené dveře (při stavění jdou projít)
 const groundAt=(x,z)=>{let y=0;for(const g of GROUND)if(x>=g.x0&&x<=g.x1&&z>=g.z0&&z<=g.z1&&g.y>y)y=g.y;return y};
+// je mezi dvěma body volný výhled? (zeď nebo zamčené dveře = ne) – aby nešlo zabíjet ani dostat ránu skrz dveře
+function seeThrough(x0,z0,x1,z1){
+  const n=Math.max(2,Math.ceil(Math.hypot(x1-x0,z1-z0)/.2));
+  for(let i=1;i<n;i++){const t=i/n,x=x0+(x1-x0)*t,z=z0+(z1-z0)*t;
+    if(!AREAS.some(a=>x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;
+    if(!EDITING)for(const L of LOCKS)if(L.locked&&Math.abs(x-L.gx)<DW/2+.2&&Math.abs(z-L.z)<.35)return false}
+  return true}
 function free(x,z){
   if(!AREAS.some(a=>x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;
   if(!EDITING)for(const L of LOCKS)if(L.locked&&Math.abs(x-L.gx)<DW/2+.2&&Math.abs(z-L.z)<.8)return false;
@@ -1047,6 +1054,7 @@ function doHits(c){
   for(const e of enemies){
     if(e.dead||(e.d.rise&&!e.risen))continue;const dx=e.g.position.x-p.x,dz=e.g.position.z-p.z,d=Math.hypot(dx,dz);
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
+    if(!seeThrough(p.x,p.z,e.g.position.x,e.g.position.z))continue; // skrz zeď ani zavřené dveře se netrefíš
     const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
     const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
     e.hp-=n;e.flash=.18;any=true;DSFX.hurt(e,d);
@@ -1309,7 +1317,7 @@ function enemyStep(e,dt,t){
   e.cd-=dt;let want=0,tx=null,tz=null;
   if(e.state==='wind'){ // rozběhnutý útok se vždy dokončí, zásah hráče ho nepřeruší
     e.t+=dt;if(e.t<d.windup)g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
-    if(e.t>=d.windup&&!e.struck){e.struck=true;if(d.boss)shake=Math.max(shake,.5);if(dist_<(d.reach||1.9)*(d.scale||1))hurtPlayer(d.dmg,e)}
+    if(e.t>=d.windup&&!e.struck){e.struck=true;if(d.boss)shake=Math.max(shake,.5);if(dist_<(d.reach||1.9)*(d.scale||1)&&seeThrough(g.position.x,g.position.z,p.x,p.z))hurtPlayer(d.dmg,e)}
     if(e.t>=d.atkDur){e.state='chase';e.cd=d.cooldown}
   }else if(e.stag>0){e.stag-=dt}
   else if(!st.dead&&dist_<d.aggro&&fromHome<d.leash){
@@ -1650,7 +1658,7 @@ if(touch){
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 
 
-if(qs.has('debug')&&!ONSITE)window.__krypta={spawnEnemy,hero,enemies,groundAt,monsterDrop}; // jen pro testování (?debug)
+if(qs.has('debug')&&!ONSITE)window.__krypta={spawnEnemy,hero,enemies,groundAt,monsterDrop,LOCKS,seeThrough}; // jen pro testování (?debug)
 
 /* ---------- hlasitost (🔊 vpravo nahoře, M = ztlumit), pamatuje si ji prohlížeč ---------- */
 let VOL=.8,MUTED=false;try{const v=JSON.parse(localStorage.getItem('kryptaVol')||'null');if(v){VOL=Math.max(0,Math.min(1,+v.v||0));MUTED=!!v.m}}catch(_){}
