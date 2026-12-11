@@ -94,6 +94,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
   <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
 <nav class="tools">
   <button id="flyBtn" type="button" hidden>✈️ Létání (V)</button>
+  <button id="healBtn" type="button" hidden>❤️ Uzdravit</button>
   <button id="edBtn" type="button" hidden>🔨 Stavění (B)</button>
   <button id="invBtn" type="button">🎒 Inventář (I)</button>
   <button id="modeBtn" type="button"></button>
@@ -971,7 +972,7 @@ function startDemo(){
   st.demo=true;st.user=null;st.nick='zkouška';
   const g=(qs.get('g')||'wood_sword_2_u,wood_shield_1,cloth_pants_2,cloth_gloves_3,cloth_pack_2,repair_hat,earth_heart_1,founder_cape,arena_boots,basic_sword_g,boss_sword,wood_sword_3_r,arena_shield,wood_shield_4_r,cloth_pants_1_u,cloth_pack_1').split(',');
   st.items=Object.fromEntries(g.filter(k=>ITEMS[k]).map(k=>[k,true]));st.equip=null;st.counts={herbs:3,meds:1,grain:5,bread:2};st.money=245;st.dia=0;
-  st.hp=999;refreshGear();st.hp=st.hpMax;st.dead=false;$('demo').hidden=false;$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();$('who').textContent='zkušební postava';gateEl.hidden=true;hud();
+  st.hp=999;refreshGear();st.hp=st.hpMax;st.dead=false;$('demo').hidden=false;$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();$('healBtn').hidden=!canEdit();$('who').textContent='zkušební postava';gateEl.hidden=true;hud();
 }
 const loadJs=src=>new Promise((ok,bad)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=bad;document.head.append(s)});
 const preRelease=()=>ONSITE&&now()<DUNGEON_FROM; // do pátku 4. 12. 12:00 na webu jen admin, žádná zkušební hra
@@ -1014,7 +1015,7 @@ async function boot(){
     st.hp=999;refreshGear();st.health=hlEff(health,now());
     if(st.health.dead){const left=Math.max(1,Math.ceil((st.health.dAt+REVIVE_MS-now())/60000));
       gate('Jsi mrtvý 💀',`Tvoje postava leží u hrobu. Oživí tě jiný hráč, nebo se sám probudíš asi za <b>${left>=60?Math.floor(left/60)+' h '+left%60+' min':left+' min'}</b>.`,[['Na planetu',()=>location.href='./']]);return}
-    st.hp=Math.min(st.hpMax,Math.max(1,st.health.hp));hpSaved=Math.round(st.hp);gateEl.hidden=true;if(st.isAdmin){$('who').textContent='@'+st.nick+' · 👑 admin';setTimeout(()=>toast('👑 Admin: B = stavění, V = létání'),600)}document.body.classList.remove('locked');hud();$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();mapBoot();
+    st.hp=Math.min(st.hpMax,Math.max(1,st.health.hp));hpSaved=Math.round(st.hp);gateEl.hidden=true;if(st.isAdmin){$('who').textContent='@'+st.nick+' · 👑 admin';setTimeout(()=>toast('👑 Admin: B = stavění, V = létání'),600)}document.body.classList.remove('locked');hud();$('edBtn').hidden=!canEdit();$('flyBtn').hidden=!canEdit();$('healBtn').hidden=!canEdit();mapBoot();
     if(st.health.sick)toast('🤒 Jsi nemocný. Antibiotika najdeš v inventáři (I).');
   }catch(e){console.warn(e);gate('Něco se pokazilo','Nepodařilo se načíst tvou postavu. Zkus to znovu z planety.',[['Na planetu',()=>location.href='./'],...demoBtn()])}
 }
@@ -1527,6 +1528,7 @@ function toggleFly(){
   toast('🚶 Létání vypnuto.');
 }
 $('flyBtn').onclick=toggleFly;
+$('healBtn').onclick=()=>{$('healBtn').blur();if(!canEdit())return;if(st.dead){toast('Mrtvého uzdravit nejde – počkej na oživení.');return}st.hp=st.hpMax;hud();saveHp(true);toast('❤️ Uzdraveno: '+st.hpMax+' HP');try{cv.focus()}catch(_){}}; // admin: doplnit životy
 // truhla kapitána: 3 zlaté (300 stříbrných), max 10× denně (/hrobkaday); první porážka se zapíše do /hrobkawin (pro budoucí legendární talisman)
 const HROB_GOLD=300,RUNS_MAX=10,runDay=()=>Math.floor((now()-18000000)/86400000);
 let bChest=null;
