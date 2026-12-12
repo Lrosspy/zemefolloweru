@@ -4033,7 +4033,7 @@ function hlRemote(){ // someone revived or healed me while I'm playing → take 
   if(!hp.loaded||!meId||!acct.user)return;
   const st=hl.all[liveKey(meId)];if(!st||!st.rev||st.dead||st.sick||!(hp.dead||hp.sick||hp.cur<(+st.hp||0)))return;
   const wasDead=hp.dead,by=st.rev;hlSet(hlEff(st,hlNow()));
-  toast(wasDead?(by==='admin'?'✨ Admin tě oživil! Máš zase 100 HP.':`✨ @${by} tě oživil! Máš zase 100 HP.`):(by==='admin'?'💊 Admin tě uzdravil! Máš 100 HP.':`💊 @${by} tě uzdravil!`));
+  toast(wasDead?(by==='admin'?`✨ Admin tě oživil! Máš ${hp.cur} HP.`:`✨ @${by} tě oživil! Máš ${hp.cur} HP.`):(by==='admin'?`💊 Admin tě uzdravil! Máš ${hp.cur}/${hp.max} HP.`:`💊 @${by} tě uzdravil!`));
   hlSave();
 }
 deadLoad();setInterval(deadLoad,60000);
@@ -5876,15 +5876,15 @@ $id('giftHeal').addEventListener('submit',async e=>{
   e.preventDefault();const msg=$id('giftMsg'),revive=e.submitter&&e.submitter.value==='revive';if(!gift.id)return;
   if(admRole()==='mod'&&gift.uid===admWho().uid){msg.textContent='Svou vlastní postavu jako moderátor upravovat nemůžeš.';return}
   try{gift.hp=await fetch(LIVE_DB+'/health/'+gift.key+'.json').then(x=>x.json())}catch(_){}
-  const cur=hlEff(gift.hp,hlNow());
-  if(revive&&!cur.dead){giftShow();msg.textContent=`@${gift.id} není mrtvý, není koho oživovat.`+(cur.sick||cur.hp<100?' Použij Uzdravit.':'');return}
+  const cur=hlEff(gift.hp,hlNow());let mx=100;try{mx=Math.max(1,hpMaxOf(gift.id)||100)}catch(_){} // plné životy = jeho vlastní maximum (skilly, výbava)
+  if(revive&&!cur.dead){giftShow();msg.textContent=`@${gift.id} není mrtvý, není koho oživovat.`+(cur.sick||cur.hp<mx?' Použij Uzdravit.':'');return}
   if(!revive&&cur.dead){giftShow();msg.textContent=`@${gift.id} je mrtvý – nejdřív ho oživ.`;return}
-  if(!revive&&!cur.sick&&cur.hp>=100){giftShow();msg.textContent=`@${gift.id} je zdravý a má plné životy.`;return}
-  const v={hp:100,sick:false,tk:{'.sv':'timestamp'},dead:false,dAt:0,imm:Math.max(+cur.imm||0,hlNow()+H_MS),t:{'.sv':'timestamp'},rev:'admin'};
+  if(!revive&&!cur.sick&&cur.hp>=mx){giftShow();msg.textContent=`@${gift.id} je zdravý a má plné životy.`;return}
+  const v={hp:mx,sick:false,tk:{'.sv':'timestamp'},dead:false,dAt:0,imm:Math.max(+cur.imm||0,hlNow()+H_MS),t:{'.sv':'timestamp'},rev:'admin'};
   if(!await giftPut('health',v))return;
   gift.hp={...v,tk:hlNow(),t:Date.now()};hl.all[gift.key]=gift.hp;deadSync();giftShow();if(gift.id===meId)try{hlRemote()}catch(_){} // oživil/uzdravil sám sebe → hned to převezmi
   modLog(revive?`✨ oživil hráče **@${gift.id}**`:`💊 uzdravil hráče **@${gift.id}** (měl ${cur.hp} HP${cur.sick?', nemocný':''})`);
-  msg.textContent=revive?`✨ @${gift.id} je oživený a má 100 HP.`:`💊 @${gift.id} je uzdravený: 100/100 HP, hodinu nemůže onemocnět.`;
+  msg.textContent=revive?`✨ @${gift.id} je oživený a má ${mx} HP.`:`💊 @${gift.id} je uzdravený: ${mx}/${mx} HP, hodinu nemůže onemocnět.`;
 });
 // Google login uses the official Firebase Auth library, loaded only when needed
 const FB_SDK='https://www.gstatic.com/firebasejs/10.12.2/';
