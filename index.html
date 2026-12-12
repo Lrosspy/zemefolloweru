@@ -5007,24 +5007,7 @@ const GRAV=1.76,JUMP_V=.44;
 function stepJump(a,dt){if(a.jy>0||a.jv>0){a.jv-=GRAV*dt;a.jy=Math.max(0,a.jy+a.jv*dt);if(a.jy===0)a.jv=0}return a.jy}
 function poseJump(a){const p=a.parts;if(p.legL){p.legL.rotation.x=-.55;p.legR.rotation.x=-.3}if(p.armL)p.armL.rotation.set(0,0,-2.5);if(p.armR)p.armR.rotation.set(0,0,p.armUp?-.6:2.5)}
 function startJump(){if(play&&play.jy===0&&play.jv===0){play.jv=JUMP_V;play.jn++;liveSend(performance.now(),true)}}
-// budovy a stromy mezi kamerou a postavou se NESCHOVÁVAJÍ (přání: baráky nemají mizet) – kamera se místo toho přiblíží před překážku
-const cutHidden=new Set(),_seg=new THREE.Line3(),_cp=new THREE.Vector3(),_hc=new THREE.Vector3();
-function cutaway(cam,target){ // vrátí, jakou část vzdálenosti kamera–postava nechat (1 = nic nepřekáží)
-  _seg.set(cam,target);const len=cam.distanceTo(target);if(len<1e-4)return 1;
-  const pd=target.clone().normalize();let k=1;
-  const test=(dir,h,rad)=>{
-    if(dir.angleTo(pd)>.35)return;
-    _hc.copy(dir).multiplyScalar(R+terrain(dir)+h*.5);
-    const t=_seg.closestPointToPointParameter(_hc,true);if(t<.0||t>.97)return;
-    _seg.at(t,_cp);
-    const up=dir,d=_cp.clone().sub(_hc),vert=d.dot(up),hor=d.sub(up.clone().multiplyScalar(vert)).length();
-    if(hor<rad+.06&&Math.abs(vert)<h*.5+.08)k=Math.min(k,Math.max(.12,(1-t)-(rad+.08)/len)); // kamera těsně před překážku
-  };
-  for(const [,h] of houses)test(h.v,h.g.userData.height||.5,.26);
-  for(const g of siteGroup.children){const S=SITES[g.userData.site];if(S)test(S.dir,g.userData.height||.6,.45)}
-  for(const t of extraTrees.children){const dir=t.position.clone().normalize();test(dir,.5,.12)}
-  return k;
-}
+const cutHidden=new Set(); // (dřív schovávání budov před kamerou – zrušeno 12. 12. na přání)
 function tangentize(v,n){v.sub(n.clone().multiplyScalar(v.dot(n)));if(v.lengthSq()<1e-10)v.copy(tangentOf(n));return v.normalize()}
 
 // ---------- alien pet: walk into the UFO's beam and a little alien follows you ----------
@@ -5297,9 +5280,8 @@ function updatePlay(now){
   const base=P.p.clone().multiplyScalar(R+terrain(P.p)+.13);
   const want=base.clone().add(P.f.clone().multiplyScalar(-Math.cos(P.pitch)).add(P.p.clone().multiplyScalar(Math.sin(P.pitch))).multiplyScalar(P.camDist));
   const cd=want.clone().normalize(),floor=R+terrain(cd)+.08;if(want.length()<floor)want.setLength(floor);
-  const ck=cutaway(want,base);if(ck<1)want.sub(base).multiplyScalar(ck).add(base); // překážka → kamera blíž k postavě
-  const cd2=want.clone().normalize(),fl2=R+terrain(cd2)+.08;if(want.length()<fl2)want.setLength(fl2);
-  if(!P.camInit){camera.position.copy(want);P.camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*(want.distanceTo(base)<camera.position.distanceTo(base)?22:9)));
+  // baráky mezi kamerou a postavou se neschovávají a kamera se nepřibližuje – hráč si kameru otočí sám
+  if(!P.camInit){camera.position.copy(want);P.camInit=true}else camera.position.lerp(want,1-Math.exp(-dt*9));
   camera.up.copy(P.p);camera.lookAt(base);
   liveSend(now,false);
 }
