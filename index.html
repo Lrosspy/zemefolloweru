@@ -1490,7 +1490,7 @@ const arena={near:false};
 function arenaGo(){
   if(!meId){toast('⚔️ Do arény se dostaneš po přihlášení přes Google.');return}
   if(!arenaOpen()){toast('⚔️ Aréna se otevírá ve středu 25. 11. ve 12:00.');return}
-  if(hp.dead){toast('🪦 Jsi mrtvý. Do arény můžeš, až tě někdo oživí.');return}
+  if(hp.dead){hlCheckAlive().then(ok=>{if(ok)arenaGo();else toast('🪦 Jsi mrtvý. Do arény můžeš, až tě někdo oživí (nebo admin v Úpravě hráče).')});return}
   location.href='arena.html'+digLook();
 }
 const DUNGEON_FROM=Date.UTC(2026,11,4,11); // 3D dungeon Krypta pod planetou: pátek 4. 12. 2026 12:00 Praha, admin dřív
@@ -1498,7 +1498,7 @@ const dungeonOpen=()=>Date.now()>=DUNGEON_FROM||meId==='lubikosuch';
 function dungeonGo(){
   if(!meId){toast('💀 Do krypty se dostaneš po přihlášení přes Google.');return}
   if(!dungeonOpen()){toast('💀 Krypta se otevírá v pátek 4. 12. ve 12:00.');return}
-  if(hp.dead){toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.');return}
+  if(hp.dead){hlCheckAlive().then(ok=>{if(ok)dungeonGo();else toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí (nebo admin v Úpravě hráče).')});return}
   location.href='dungeon.html'+digLook();
 }
 const HROBKA_FROM=Date.UTC(2026,11,12,12); // dungeon č. 2 Hrobka vládce pirátů: sobota 12. 12. 2026 13:00 Praha, admin dřív
@@ -1506,7 +1506,7 @@ const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||['lubikosuch','j.kuric_'].includes
 function hrobkaGo(){
   if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}
   if(!hrobkaOpen()){toast('🏴‍☠️ Hrobka vládce pirátů se teprve chystá.');return}
-  if(hp.dead){toast('🪦 Jsi mrtvý. Do hrobky můžeš, až tě někdo oživí.');return}
+  if(hp.dead){hlCheckAlive().then(ok=>{if(ok)hrobkaGo();else toast('🪦 Jsi mrtvý. Do hrobky můžeš, až tě někdo oživí (nebo admin v Úpravě hráče).')});return}
   location.href='hrobka.html'+digLook();
 }
 function arenaVis(){const d=dungeonOpen();for(const id of['dungeonBtn','playDungeon']){const b=document.getElementById(id);if(b)b.hidden=!(meId&&d)}const o=arenaOpen();portal.visible=o;const b=document.getElementById('arenaBtn');if(b)b.hidden=!(meId&&o);const pb=document.getElementById('playArena');if(pb)pb.hidden=!(meId&&o);mapVis()}
@@ -3968,6 +3968,9 @@ function deadSync(){
   for(const id of dead){if(deadGraves.has(id))continue;const dir=graveDir(id);if(!dir)continue;const g=graveMesh(residentById.get(id));placeOn(g,dir,0,0);faceToward(g,dir,START.clone().sub(dir));g.userData.dir=dir;deadGroup.add(g);deadGraves.set(id,g)}
 }
 async function deadLoad(){try{const r=await fetch(LIVE_DB+'/health.json');if(r.ok){hl.all=await r.json()||{};hlRemote();deadSync()}}catch(_){}}
+async function hlCheckAlive(){ // před odmítnutím „jsi mrtvý“ se zeptej serveru – mohl tě mezitím někdo oživit
+  if(!meId)return false;try{const st=await fetch(LIVE_DB+'/health/'+liveKey(meId)+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.json());if(!st)return false;
+    hl.all[liveKey(meId)]=st;const e=hlEff(st,hlNow());if(e.dead)return false;hlSet(e);deadSync();toast('✨ Jsi zase živý! Máš '+e.hp+' HP.');return true}catch(_){return false}}
 function hlRemote(){ // someone revived or healed me while I'm playing → take it over
   if(!hp.loaded||!meId||!acct.user)return;
   const st=hl.all[liveKey(meId)];if(!st||!st.rev||st.dead||st.sick||!(hp.dead||hp.sick||hp.cur<(+st.hp||0)))return;
@@ -5094,7 +5097,7 @@ function updateAbduct(P,now,dt){ // near the black hole (where the boss used to 
 // ---------- my own character ----------
 function startPlay(){
   const r=residentById.get(meId);if(!r||r.left||play)return;
-  if(hp.dead){toast(`🪦 Jsi mrtvý. Oživení za ${fmtLeft(hp.dAt+REVIVE_MS-hlNow())}, nebo ať tě oživí jiný hráč u tvého hrobečku.`);return}
+  if(hp.dead){hlCheckAlive().then(ok=>{if(ok)startPlay();else toast(`🪦 Jsi mrtvý. Oživení za ${fmtLeft(hp.dAt+REVIVE_MS-hlNow())}, nebo ať tě oživí jiný hráč u tvého hrobečku.`)});return}
   finishFly();controls.autoRotate=false;controls.enabled=false;
   sheet.hidden=true;bar.hidden=false;
   const av=makeAvatar(r);playerGroup.add(av.fig);
@@ -5774,7 +5777,7 @@ $id('giftHeal').addEventListener('submit',async e=>{
   if(!revive&&!cur.sick&&cur.hp>=100){giftShow();msg.textContent=`@${gift.id} je zdravý a má plné životy.`;return}
   const v={hp:100,sick:false,tk:{'.sv':'timestamp'},dead:false,dAt:0,imm:Math.max(+cur.imm||0,hlNow()+H_MS),t:{'.sv':'timestamp'},rev:'admin'};
   if(!await giftPut('health',v))return;
-  gift.hp={...v,tk:hlNow(),t:Date.now()};hl.all[gift.key]=gift.hp;deadSync();giftShow();
+  gift.hp={...v,tk:hlNow(),t:Date.now()};hl.all[gift.key]=gift.hp;deadSync();giftShow();if(gift.id===meId)try{hlRemote()}catch(_){} // oživil/uzdravil sám sebe → hned to převezmi
   msg.textContent=revive?`✨ @${gift.id} je oživený a má 100 HP.`:`💊 @${gift.id} je uzdravený: 100/100 HP, hodinu nemůže onemocnět.`;
 });
 // Google login uses the official Firebase Auth library, loaded only when needed
