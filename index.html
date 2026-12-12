@@ -215,6 +215,7 @@ body.hide-board .lvl-board{display:none!important}
 #mapBtn,#playMap{border-color:#ffc300;color:#ffd84a;font-weight:900}
 .inv-card{width:min(460px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#15122b;border:1px solid var(--panel-line);border-radius:18px;padding:18px 18px 20px;box-sizing:border-box;color:var(--ink)}
 .inv-card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}
+#invLook{margin-left:auto;background:#ffc300;color:#1a1400;border:0;border-radius:8px;padding:7px 11px;font-weight:800;cursor:pointer;font:inherit;font-weight:800}
 .inv-card h2{margin:0;font-size:18px}
 .inv-who{margin:0 0 12px;font-size:13px;color:var(--ink-dim)}
 .inv-main{display:flex;gap:18px;align-items:flex-start}
@@ -455,7 +456,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 </section>
 <section class="inv" id="inv" hidden aria-labelledby="invTitle">
   <div class="inv-card">
-    <header><h2 id="invTitle">🎒 Inventář</h2><button type="button" id="invClose">Zavřít</button></header>
+    <header><h2 id="invTitle">🎒 Inventář</h2><button type="button" id="invLook" hidden>👤 Vzhled postavy</button><button type="button" id="invClose">Zavřít</button></header>
     <p class="inv-who" id="invWho"></p>
     <div class="inv-cols">
     <div class="inv-main">
@@ -759,6 +760,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script src="sekery.js"></script>
 <script src="skills.js?v=3"></script>
+<script src="avatar.js?v=20261212a"></script>
 <script>
 (() => {
 if(!window.THREE){document.body.insertAdjacentHTML('beforeend','<div class="fallback">3D zobrazení se nenačetlo. Obnov stránku.</div>');return}
@@ -1087,6 +1089,7 @@ function makeHouse(home){
     const ra=new THREE.Mesh(armGeo,shirt.material);ra.position.y=.022;right.add(ra);
     const hand=new THREE.Mesh(new THREE.SphereGeometry(.008,6,4),skin);hand.position.y=.048;right.add(hand);
     fig.add(right);
+    try{const L=AV.of(m.id);if(L)AV.planet(fig,L,{mat,shirt:true})}catch(_){} // vlastní vzhled postavy
     waveArms.push({arm:right,ph:pr()*6.28,sp:6+pr()*3});
     const n=living.length;
     fig.position.set((k-(n-1)/2)*.08,0,d/2+.09+(k%2)*.04);
@@ -1125,7 +1128,7 @@ function syncHouses(animate){
   const now=performance.now();
   homes.forEach(home=>{
     const P=PLOTS[home.i];if(!P)return;
-    const sig=home.members.map(m=>m.id+(m.left?'x':'')).join('|');
+    const sig=home.members.map(m=>m.id+(m.left?'x':'')+AV.sig(m.id)).join('|');
     let h=houses.get(home.key);
     if(h&&h.sig===sig)return;
     const isNew=!h;
@@ -1675,7 +1678,7 @@ function makeBossSword(){
   for(let i=0;i<14;i++){const w=new THREE.Sprite(wm);const t=i/14,a=i*2.4;w.position.set(Math.cos(a)*.012*(1+t),.02+t*.11,Math.sin(a)*.012*(1+t));w.scale.setScalar(.008+.006*(1-t));s.add(w)}
   s.scale.setScalar(.85);return s;
 }
-function makePerson(m,shirtColor,hat,skinColor){
+function makePerson(m,shirtColor,hat,skinColor,own){
   const pr=rnd(hash(m.id));
   const fig=new THREE.Group();fig.userData.memberId=m.id;
   const shirt=new THREE.Mesh(new THREE.CylinderGeometry(.025,.035,.08,6),mat(shirtColor));shirt.position.y=.04;fig.add(shirt);
@@ -1716,6 +1719,7 @@ function makePerson(m,shirtColor,hat,skinColor){
   const hand=new THREE.Mesh(new THREE.SphereGeometry(.008,6,4),skin);hand.position.y=.048;right.add(hand);fig.add(right);
   siteArms.push({arm:right,ph:pr()*6.28,sp:6+pr()*3});
   if(SWORD_OWNER&&m.id===SWORD_OWNER){const sword=makeBossSword();sword.name='bossSword';sword.position.y=.05;sword.rotation.x=1.9;sword.visible=invWears(m.id,'boss_sword');right.add(sword)}
+  try{const L=AV.of(m.id);if(L)AV.planet(fig,L,{mat,shirt:!!own,hat:!!hat})}catch(_){} // vlastní vzhled postavy (update 19. 12.)
   return fig;
 }
 function windowsOn(g,w,h,z,rows,cols,lit,y0=.1){
@@ -2836,7 +2840,7 @@ function buildMagicLab(){ // kamenná chatka se břidlicovou střechou, kouzeln�
 const SITE_BUILD={castle:buildCastle,doctor:buildHospital,farmer:buildFarm,builder:buildConstruction,tennis:buildTennis,gardener:buildGreenhouse,
   football:buildStadium,scientist:buildObservatory,cafe:buildCafe,barber:buildBarber,kebab:buildKebab,firefighter:buildFireStation,mechanic:buildGarage,mlab:buildMagicLab,sheriff:buildSheriff,studio:buildStudio,burger:buildBurger,temple:buildTemple,post:buildPost,radio:buildRadio,mayor:buildTownHall,kfc:buildKfc,pharmacy:buildPharmacy,shop:buildShop};
 function syncSites(animate){
-  const sig=(mlabOn()?'L|':'')+Object.keys(SITES).map(k=>k+':'+siteMembers(k).map(m=>m.id+':'+(m.role||'')+(m.left?'x':'')).join(',')).join('|');
+  const sig=(mlabOn()?'L|':'')+Object.keys(SITES).map(k=>k+':'+siteMembers(k).map(m=>m.id+':'+(m.role||'')+(m.left?'x':'')+AV.sig(m.id)).join(',')).join('|');
   if(sig===siteSig)return;siteSig=sig;
   siteGroup.clear();siteArms.length=0;
   for(const k of activeSites()){
@@ -3481,7 +3485,7 @@ async function acctFetch(path,opt){
 }
 async function acctGet(path){const r=await acctFetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
 function acctPut(path,val){return acctFetch(path,{method:'PUT',body:JSON.stringify(val)}).then(r=>r.ok)}
-function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{joinGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}},1500)}
+function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{joinGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}try{lookFirst()}catch(_){}},1500)}
 async function acctLogout(msg){
   try{questDrop()}catch(_){}
   clearTimeout(acct.timer);try{localStorage.removeItem(LOGIN_AT)}catch(_){}
@@ -4878,7 +4882,7 @@ async function invClick(key){
   det.replaceChildren();const b=document.createElement('b');b.textContent=it.name;const ry=RARITY[it.rarity||'common'],rb=document.createElement('b');rb.textContent=ry.name;rb.style.color=ry.color;det.append(b,' · ',rb,' · '+it.desc+(invWears(meId,item)?' Máš ho na sobě.':' Je v batohu.'));
   if(!await invSave(next)){if(saved)inv.equip[invKey(meId)]=saved;else delete inv.equip[invKey(meId)];invRender();invRefreshFigs(meId);det.textContent='Nepodařilo se uložit. Zkus to znovu.'}
 }
-function openInv(){if(!meId)return;keys.clear();inv.sel=null;if(!inv.loaded)invLoad();document.getElementById('invDetail').textContent='Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.';invRender();document.getElementById('inv').hidden=false;document.getElementById('invClose').focus()}
+function openInv(){if(!meId)return;document.getElementById('invLook').hidden=!AV.on();keys.clear();inv.sel=null;if(!inv.loaded)invLoad();document.getElementById('invDetail').textContent='Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.';invRender();document.getElementById('inv').hidden=false;document.getElementById('invClose').focus()}
 document.getElementById('invBtn').onclick=openInv;
 document.getElementById('arenaBtn').onclick=arenaGo;
 document.getElementById('playInv').onclick=openInv;
@@ -4886,6 +4890,37 @@ document.getElementById('playArena').onclick=arenaGo;
 document.getElementById('dungeonBtn').onclick=dungeonGo;
 document.getElementById('playDungeon').onclick=dungeonGo;
 document.getElementById('invClose').onclick=()=>{document.getElementById('inv').hidden=true};
+// ---------- vzhled postavy (update so 19. 12. 2026 13:00, admin a moderátor dřív) ----------
+AV.meFn=()=>meId;
+let lookTry=0;
+async function lookLoad(){ // všechny vzhledy (veřejně čitelné), při chybě zkusí znovu a nic nemaže
+  try{const r=await fetch(LIVE_DB+'/look.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw 0;AV.looks=(await r.json())||{};lookTry=0;lookApply();return true}
+  catch(_){setTimeout(lookLoad,Math.min(60000,3000*++lookTry));return false}
+}
+function lookApply(){ // přestaví postavičky, jejichž vzhled se změnil (domy, budovy, chodící hráči)
+  if(!dataLoaded)return;
+  try{syncHouses(false);syncWanderers();syncSites(false);figDirty=true}catch(_){}
+  try{for(const [,a] of live.avatars)playerGroup.remove(a.fig);live.avatars.clear()}catch(_){}
+  try{if(play&&play.av){const r=residentById.get(meId);if(r){const fig=play.av.fig,nv=makeAvatar(r);nv.fig.position.copy(fig.position);nv.fig.quaternion.copy(fig.quaternion);playerGroup.remove(fig);playerGroup.add(nv.fig);play.av=nv}}}catch(_){}
+  try{if(inv.loaded)hatRefresh()}catch(_){}
+  try{document.getElementById('invLook').hidden=!(meId&&AV.on())}catch(_){}
+}
+async function lookSave(L){
+  if(!meId||!acct.user)return false;const k=liveKey(meId),v={...AV.clean(L),t:{'.sv':'timestamp'}};
+  if(!await acctPut('/look/'+k,v))return false;
+  AV.looks[k]={...AV.clean(L),t:Date.now()};lookApply();toast('👤 Postava uložená! Takhle tě teď uvidí všichni.');return true;
+}
+function lookOpen(first){if(!meId||!AV.on())return;AV.openCreator({first,look:AV.looks[liveKey(meId)]||null,onSave:lookSave})}
+async function lookFirst(){ // při 1. přihlášení po updatu vyskočí tvorba postavy
+  if(!meId||!acct.user||!AV.on())return;
+  if(!await lookLoad())return;
+  document.getElementById('invLook').hidden=false;
+  if(!AV.looks[liveKey(meId)])lookOpen(true);
+}
+document.getElementById('invLook').onclick=()=>lookOpen(false);
+setTimeout(lookLoad,0);
+setInterval(()=>{if(document.visibilityState==='visible')lookLoad()},180000);
+{const wait=AV.FROM-Date.now();if(wait>0&&wait<864e5)setTimeout(()=>{lookApply();lookFirst()},wait+2000)} // ve 13:00 se samo zapne i hráčům, kteří už hru mají otevřenou
 document.getElementById('inv').addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('inv').hidden=true;e.stopPropagation()});
 document.getElementById('inv').addEventListener('click',e=>{if(e.target.id==='inv')e.target.hidden=true});
 
@@ -4917,7 +4952,7 @@ function makeAvatar(r){ // looks like the resident's own figure, but walks
     let shirt,hat=null,skin=null;
     if(ROLE_LOOK[r.role])[shirt,hat]=ROLE_LOOK[r.role];
     else{const pr=rnd(hash(r.id));shirt=ROOFS[Math.floor(pr()*ROOFS.length)];skin=SKINS[Math.floor(pr()*4)]}
-    fig=makePerson(r,shirt,hat,skin);siteArms.pop(); // it walks, it doesn't wave
+    fig=makePerson(r,shirt,hat,skin,true);siteArms.pop(); // it walks, it doesn't wave
     parts={armL:fig.getObjectByName('armL'),armR:fig.getObjectByName('armR'),legL:fig.getObjectByName('legL'),legR:fig.getObjectByName('legR'),armUp:true};
   }
   delete fig.userData.memberId;
@@ -5038,7 +5073,8 @@ function digLook(){ // colours of my character for the 2D game
   if(r.role==='gardener'){shirt='#3f9a6a';hat='straw';skin=SKINS[Math.floor(pr()*4)]}
   else if(ROLE_LOOK[r.role]){[shirt,hat]=ROLE_LOOK[r.role];hat=hat||'';skin=SKINS[Math.floor(pr()*4)]}
   else{shirt=ROOFS[Math.floor(pr()*ROOFS.length)];skin=SKINS[Math.floor(pr()*4)]}
-  return '?'+new URLSearchParams({s:shirt,k:skin,h:hat}).toString();
+  const L=AV.of(meId),q={s:shirt,k:skin,h:hat};if(L){const c=AV.colors(L);q.s=c.shirt;q.k=c.skin;q.a=AV.enc(L)}
+  return '?'+new URLSearchParams(q).toString();
 }
 function digOpen(){
   if(play&&dig.near){location.href='kopani.html'+digLook();return}

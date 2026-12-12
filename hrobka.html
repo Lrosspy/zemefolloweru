@@ -86,6 +86,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
 <script src="skills.js?v=3"></script>
+<script src="avatar.js?v=20261212a"></script>
 <script src="sfx.js?v=3"></script>
 </head>
 <body>
@@ -740,8 +741,8 @@ function dressHero(h,gear){
   const tint=id=>M({color:rcol(id),emissive:rcol(id),emissiveIntensity:.35,roughness:.5});
   // kalhoty
   const pb=baseOf(gear.pants);
-  h.m.pants.color.set({cloth_pants_1:0x8a7b62,cloth_pants_2:0x56677a,cloth_pants_3:0x9b9585}[pb]||0x3a3128);
-  h.m.shin.color.copy(pb==='cloth_pants_1'?h.m.skin.color:h.m.pants.color);
+  h.m.pants.color.set({cloth_pants_1:0x8a7b62,cloth_pants_2:0x56677a,cloth_pants_3:0x9b9585}[pb]||(h.avPants??0x3a3128));
+  h.m.shin.color.copy(pb==='cloth_pants_1'?h.m.skin.color:h.m.pants.color);if(!gear.pants&&h.avShin!=null)h.m.shin.color.set(h.avShin);
   if(gear.pants){
     for(const th of[h.at.thighL,h.at.thighR])A(th,new THREE.TorusGeometry(.082,.012,5,14),tint(gear.pants),0,-.06).rotation.x=Math.PI/2;
     if(pb==='cloth_pants_2')A(h.at.kneeL,new THREE.BoxGeometry(.1,.1,.02),M({color:0x8a5a3a}),0,-.02,.07);
@@ -754,10 +755,11 @@ function dressHero(h,gear){
   h.bracers.forEach(b=>b.visible=!!gear.gloves);
   if(gb==='cloth_gloves_3')A(h.at.wristR,new THREE.BoxGeometry(.03,.03,.02),M({color:0xb9bec6,metalness:.8}),0,.02,.065);
   // boty
-  h.m.boot.color.set(gear.boots==='arena_boots'?0x1b1424:gear.boots?0x5a3b22:0x3b2a1c);
+  h.m.boot.color.set(gear.boots==='arena_boots'?0x1b1424:gear.boots?0x5a3b22:(h.avBoot??0x3b2a1c));
   if(gear.boots==='arena_boots')for(const b of[h.at.bootL,h.at.bootR]){A(b,new THREE.TorusGeometry(.088,.014,5,14),M({color:0xffc300,emissive:0xc77d00,emissiveIntensity:1.2}),0,-.24).rotation.x=Math.PI/2;
     A(b,new THREE.ConeGeometry(.02,.07,5),M({color:0x111111,metalness:.8}),0,-.3,-.09).rotation.x=-Math.PI/2}
   // hlava
+  if(h.avHairTop)h.avHairTop.visible=!gear.helmet;
   if(gear.helmet==='repair_hat'){const o=M({color:0xe08a1e,roughness:.7});A(h.at.head,new THREE.SphereGeometry(.148,16,8,0,Math.PI*2,0,Math.PI/2),o,0,.04);A(h.at.head,new THREE.BoxGeometry(.2,.018,.13),o,0,.045,.13);
     A(h.at.head,new THREE.BoxGeometry(.06,.035,.01),M({color:0xffffff}),0,.1,.14)}
   else if(gear.helmet){A(h.at.head,new THREE.SphereGeometry(.152,16,10,0,Math.PI*2,0,Math.PI*.55),M({color:0x9aa0a8,metalness:.85,roughness:.3}),0,.03);A(h.at.head,new THREE.TorusGeometry(.15,.012,5,18),tint(gear.helmet),0,.03).rotation.x=Math.PI/2}
@@ -892,6 +894,7 @@ mergeStatic();
 
 /* ---------- hráč ---------- */
 const hero=makeHero(null,{shirt:qs.get('s')||null,skin:qs.get('k')||null});scene.add(hero.g);
+try{const L=window.AV&&AV.dec(qs.get('a'));if(L)AV.hero(hero,L)}catch(_){} // vzhled postavy z planety (update 19. 12.)
 const START=new THREE.Vector3(4,0,6);hero.g.position.copy(START);hero.g.rotation.y=Math.PI;
 const blob=add(new THREE.Mesh(new THREE.PlaneGeometry(1.1,1.1),new THREE.MeshBasicMaterial({map:softT,color:0,transparent:true,opacity:.55,depthWrite:false})),0,.02,0);
 blob.rotation.x=-Math.PI/2;
