@@ -1,0 +1,53 @@
+# Každá změna na webu (nové assety, úpravy, smazání) → zpráva do Discord roomky.
+# Webhook je v tajném klíči repa DISCORD_ZMENY (Settings → Secrets and variables → Actions), ne v kódu.
+name: Změny na serveru → Discord
+on:
+  push:
+    branches: [main]
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Poslat přehled změn
+        env:
+          HOOK: ${{ secrets.DISCORD_ZMENY }}
+          EVENT: ${{ toJson(github.event) }}
+        run: |
+          if [ -z "$HOOK" ]; then echo "Chybí secret DISCORD_ZMENY, nic neposílám"; exit 0; fi
+          echo "$EVENT" > ev.json
+          python3 - <<'PY'
+          import json, os, urllib.request
+          ev = json.load(open('ev.json'))
+          commits = ev.get('commits') or []
+          if not commits: raise SystemExit
+          add, mod, rem = [], [], []
+          for c in commits:
+              add += c.get('added', []); mod += c.get('modified', []); rem += c.get('removed', [])
+          def uniq(l): return list(dict.fromkeys(l))
+          add, rem = uniq(add), uniq(rem)
+          mod = [f for f in uniq(mod) if f not in add and f not in rem]
+          ASSET = ('.glb','.gltf','.png','.jpg','.jpeg','.webp','.gif','.svg','.mp3','.ogg','.wav','.mp4','.webm','.json')
+          def ikona(f):
+              x = f.lower()
+              if x.endswith(('.glb','.gltf')): return '🧊'
+              if x.endswith(('.png','.jpg','.jpeg','.webp','.gif','.svg')): return '🖼️'
+              if x.endswith(('.mp3','.ogg','.wav')): return '🔊'
+              if x.endswith(('.mp4','.webm')): return '🎬'
+              if x.endswith(('.html','.js','.css')): return '📄'
+              return '📁'
+          def blok(nadpis, l):
+              if not l: return ''
+              rad = [f'{ikona(f)} `{f}`' for f in l[:15]]
+              if len(l) > 15: rad.append(f'… a dalších {len(l)-15}')
+              return f'\n**{nadpis} ({len(l)}):**\n' + '\n'.join(rad)
+              
+          nove_assety = [f for f in add if f.lower().endswith(ASSET)]
+          hlav = '🆕 **Nové assety na serveru!**' if nove_assety else '🛠️ **Úprava serveru**'
+          popis = '\n'.join('• ' + (c.get('message') or '').split('\n')[0][:180] for c in commits[-8:])
+          if len(commits) > 8: popis = f'• … a {len(commits)-8} starších změn\n' + popis
+          txt = f"{hlav}\n{popis}" + blok('➕ Přidáno', add) + blok('✏️ Upraveno', mod) + blok('🗑️ Smazáno', rem)
+          txt += f"\n🔗 {ev.get('compare','')}"
+          if len(txt) > 1990: txt = txt[:1985] + '…'
+          req = urllib.request.Request(os.environ['HOOK'], data=json.dumps({'username':'Změny · Planeta followerů','content':txt,'allowed_mentions':{'parse':[]}}).encode(), headers={'Content-Type':'application/json','User-Agent':'zemefolloweru-actions'})
+          urllib.request.urlopen(req)
+          PY
