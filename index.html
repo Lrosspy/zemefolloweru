@@ -587,7 +587,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
       <p class="admin-msg" id="adminMsg" role="status"></p>
     </form>
     <div id="adminStats" hidden>
-      <button type="button" id="adminEditor" onclick="location.href='editor.html'" style="width:100%;margin-bottom:12px;padding:12px;font-weight:700;font-size:15px;background:#ffc300;color:#1a1400;border:0;border-radius:10px;cursor:pointer">⚒️ Editor dungeonů</button>
+      <button type="button" id="adminEditor" onclick="modLog('⚒️ otevřel editor dungeonů');setTimeout(()=>location.href='editor.html',300)" style="width:100%;margin-bottom:12px;padding:12px;font-weight:700;font-size:15px;background:#ffc300;color:#1a1400;border:0;border-radius:10px;cursor:pointer">⚒️ Editor dungeonů</button>
       <div class="admin-grid">
         <div class="admin-tile"><span>Návštěvy stránky dnes</span><b id="stViewsToday">–</b><small id="stViewsMore"></small></div>
         <div class="admin-tile"><span>Online právě teď</span><b id="stNow">–</b><small>lidí má hru otevřenou</small></div>
@@ -5602,11 +5602,21 @@ const $id=id=>document.getElementById(id);
 const OWNER_MAIL='sepijakzubiks@gmail.com',MOD_MAILS=['kuricreel@gmail.com','vrbkova.lenicka@seznam.cz'];
 function admWho(){try{const p=JSON.parse(atob(adm.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return{mail:p.email||'',uid:p.user_id||p.sub||''}}catch(_){return{mail:'',uid:''}}}
 const admRole=()=>{if(!adm.token)return '';const m=admWho().mail;return m===OWNER_MAIL?'owner':MOD_MAILS.includes(m)?'mod':''};
+// Admin log: každá akce moderátora jde do Discord roomky (webhook je v /adminhook, číst ho smí jen admin a moderátoři)
+let modHook=null,modLast={};
+async function modLog(txt,key){if(admRole()!=='mod')return;
+  if(key){if(Date.now()-(modLast[key]||0)<60000)return;modLast[key]=Date.now()} // stejná akce max. 1× za minutu
+  try{const tok=await adminToken();if(!tok)return;
+    if(modHook==null)modHook=(await fetch(LIVE_DB+'/adminhook.json?auth='+encodeURIComponent(tok)).then(r=>r.json()))||'';
+    if(typeof modHook!=='string'||!modHook.startsWith('https://discord.com/api/webhooks/'))return;
+    const who='🛡️ **'+admWho().mail+'**'+(meId?' (@'+meId+')':'');
+    fetch(modHook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Admin log · Planeta',content:(who+' '+txt).slice(0,1900),allowed_mentions:{parse:[]}})}).catch(()=>{});
+  }catch(_){}}
 function admMode(){const mod=admRole()==='mod';
   document.querySelectorAll('#adminStats .admin-grid,#adminStats .admin-split,#adminStats .admin-days').forEach(e=>{e.style.display=mod?'none':''});
   ['giftDia','giftMoney','giftXp','giftItem'].forEach(i=>{$id(i).style.display=mod?'none':''});
   $id('adminTitle').textContent=mod?'🛡️ Moderátor':'Admin'}
-function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad()}else setTimeout(()=>$id('adminEmail').focus(),0)}
+function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad();modLog('🔑 otevřel moderátorský panel','panel')}else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
 const setv={players:true,nicks:true,sites:true,chat:true,board:true,quality:'auto'};
@@ -5675,7 +5685,8 @@ async function giftLookup(){
     giftShow();
     const st=$id('giftState');$id('giftPlayer').hidden=false;
     if(uid){st.className='gift-ok';st.textContent='✓ Přihlášený přes Google';gift.id=id;gift.key=key;gift.uid=uid;giftShow();
-      if(admRole()==='mod'&&uid===admWho().uid)msg.textContent='Svou vlastní postavu jako moderátor upravovat nemůžeš.';else $id('giftRows').hidden=false}
+      if(admRole()==='mod'&&uid===admWho().uid)msg.textContent='Svou vlastní postavu jako moderátor upravovat nemůžeš.';else $id('giftRows').hidden=false;
+      modLog('👁️ zobrazil hráče **@'+id+'**','see-'+id)}
     else{st.className='gift-no';st.textContent='Zatím se nepřihlásil přes Google';msg.textContent='Upravovat jde jen hráče, kteří se přihlásili.'}
   }catch(_){msg.textContent='Nepodařilo se načíst hráče.'}
 }
@@ -5778,6 +5789,7 @@ $id('giftHeal').addEventListener('submit',async e=>{
   const v={hp:100,sick:false,tk:{'.sv':'timestamp'},dead:false,dAt:0,imm:Math.max(+cur.imm||0,hlNow()+H_MS),t:{'.sv':'timestamp'},rev:'admin'};
   if(!await giftPut('health',v))return;
   gift.hp={...v,tk:hlNow(),t:Date.now()};hl.all[gift.key]=gift.hp;deadSync();giftShow();if(gift.id===meId)try{hlRemote()}catch(_){} // oživil/uzdravil sám sebe → hned to převezmi
+  modLog(revive?`✨ oživil hráče **@${gift.id}**`:`💊 uzdravil hráče **@${gift.id}** (měl ${cur.hp} HP${cur.sick?', nemocný':''})`);
   msg.textContent=revive?`✨ @${gift.id} je oživený a má 100 HP.`:`💊 @${gift.id} je uzdravený: 100/100 HP, hodinu nemůže onemocnět.`;
 });
 // Google login uses the official Firebase Auth library, loaded only when needed

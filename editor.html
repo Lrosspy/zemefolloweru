@@ -141,6 +141,14 @@ const slug=s=>String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').re
 
 /* ---------- stav ---------- */
 let D=null,curId=null,user=null,online=false,dirty=false,serverT=0;
+// Admin log: akce moderátora jdou do Discord roomky (webhook v /adminhook)
+let modHook=null;
+async function modLog(txt){if(role!=='mod'||!online)return;
+  try{if(modHook==null)modHook=(await api('GET','adminhook'))||'';
+    if(typeof modHook!=='string'||!modHook.startsWith('https://discord.com/api/webhooks/'))return;
+    fetch(modHook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Admin log · Planeta',content:('🛡️ **'+user.email+'** ⚒️ editor: '+txt).slice(0,1900),allowed_mentions:{parse:[]}})}).catch(()=>{});
+  }catch(_){}}
+const mapName=id=>'**'+(DL[id]&&DL[id].n||id)+'**'+(DL[id]&&DL[id].o!==user.uid?(DL[id].o==='admin'?' (mapa admina)':' (mapa jiného moderátora '+(DL[id].m||'')+')'):'');
 let role='owner',DL={}; // DL = /dlist: {id:{o: uid moderátora | 'admin', n: název}}
 const unlockUntil=()=>{const u=LS.get('ed-unl');return u&&user&&u.uid===user.uid?+u.until||0:0};
 const locked=id=>role==='mod'&&(!DL[id]||DL[id].o!==user.uid)&&Date.now()>unlockUntil();
@@ -149,7 +157,8 @@ function unlock(){return new Promise(res=>{ // heslo ověří server (pravidla /
   const inp=$('mPw');inp.focus();
   const go=async()=>{const pw=inp.value;if(!pw)return;$('mOk').disabled=true;
     const ok=await api('PUT','modunlock/'+user.uid,{p:pw,t:{'.sv':'timestamp'}});
-    if(!ok){$('mOk').disabled=false;inp.value='';toast('❌ Špatné heslo');return}
+    if(!ok){$('mOk').disabled=false;inp.value='';toast('❌ Špatné heslo');modLog('❌ zadal špatné heslo k zamčené mapě');return}
+    modLog('🔓 odemkl heslem cizí mapy na hodinu');
     LS.set('ed-unl',{uid:user.uid,until:Date.now()+55*60*1000});closeModal();toast('🔓 Odemčeno na hodinu');res(true)};
   $('mOk').onclick=go;$('mNo').onclick=()=>{closeModal();res(false)};inp.onkeydown=e=>{if(e.key==='Enter')go()};
 })}
@@ -214,7 +223,7 @@ async function boot(){
       $('mSign').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>location.reload(),e=>toast('Přihlášení se nepovedlo: '+(e&&e.code||'zkus to znovu')));
       return;
     }
-    user=u;online=true;role=u.email===ADMIN_MAIL?'owner':'mod';$('who').textContent=(role==='mod'?'🛡️ moderátor ':'👑 ')+u.email;closeModal();loadLib();
+    user=u;online=true;role=u.email===ADMIN_MAIL?'owner':'mod';$('who').textContent=(role==='mod'?'🛡️ moderátor ':'👑 ')+u.email;closeModal();loadLib();if(role==='mod'&&!sessionStorage.getItem('ed-modlog')){sessionStorage.setItem('ed-modlog','1');modLog('otevřel editor')}
   }catch(e){console.warn(e);modal('<h2>Něco se pokazilo</h2><p>Nepodařilo se načíst přihlášení. Zkus stránku obnovit.</p>');return}
   await refreshList();
 }
@@ -238,6 +247,7 @@ async function refreshList(){
 async function openDungeon(id){
   if(dirty&&!await ask('Neuložené změny','V aktuálním dungeonu máš neuložené změny. Opravdu přepnout?','Přepnout'))return;
   if(online&&locked(id)&&!await unlock())return;
+  modLog('📂 otevřel mapu '+mapName(id));
   let srv=null;if(online)srv=await api('GET',`dungeons/${id}/map`);
   const loc=LS.get('ed-d-'+id);
   curId=id;LS.set('ed-last',id);undoS.length=0;redoS.length=0;sel=null;hallFirst=null;
@@ -290,6 +300,7 @@ async function save(){
   if(!ok){D.hs--;LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:data});toast('⚠️ Na server se neuložilo (pravidla /dungeons?). Záloha je v prohlížeči.',4500);return}
   await api('PUT',`dungeons/${curId}/hist/${slot}`,{...data,t:{'.sv':'timestamp'}});
   serverT=Date.now();setDirty(false);toast('💾 Uloženo');refreshList();
+  modLog((D.hs===1?'🆕 založil a uložil novou mapu ':'💾 uložil mapu ')+mapName(curId)+` – ${arr(D.rooms).length} místností, ${arr(D.items).length} věcí`);
 }
 setInterval(()=>{if(D&&dirty)LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:D})},30000);
 addEventListener('beforeunload',e=>{if(dirty){LS.set('ed-d-'+curId,{at:Date.now(),unsaved:true,d:D});e.preventDefault();e.returnValue=''}});
