@@ -20,9 +20,13 @@ jobs:
           ev = json.load(open('ev.json'))
           commits = ev.get('commits') or []
           if not commits: raise SystemExit
+          # kontrola followerů (followers.json) se do novinek nepíše
+          SKIP = ('followers.json',)
+          commits = [c for c in commits if any(f not in SKIP for f in c.get('added', []) + c.get('modified', []) + c.get('removed', []))]
+          if not commits: raise SystemExit
           add, mod, rem = [], [], []
           for c in commits:
-              add += c.get('added', []); mod += c.get('modified', []); rem += c.get('removed', [])
+              add += [f for f in c.get('added', []) if f not in SKIP]; mod += [f for f in c.get('modified', []) if f not in SKIP]; rem += [f for f in c.get('removed', []) if f not in SKIP]
           def uniq(l): return list(dict.fromkeys(l))
           add, rem = uniq(add), uniq(rem)
           mod = [f for f in uniq(mod) if f not in add and f not in rem]
