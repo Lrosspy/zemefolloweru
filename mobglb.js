@@ -37,6 +37,7 @@
     load(L.model).then(gl=>{
       const m=cloneScene(gl.scene),wrap=new THREE.Group();wrap.rotation.y=L.faceZ?0:Math.PI;wrap.add(m); // look.faceZ: model už kouká do +Z (Meshy) → neotáčet
       // vlastní kopie materiálů (kvůli červenému bliknutí při zásahu)
+      m.traverse(o=>{if(o.isMesh)o.frustumCulled=false;}); // animovaný model se jinak při otáčení kamery schovával (počítá se z klidové pózy)
       m.traverse(o=>{if(!o.isMesh||!o.material)return;
         const one=x=>{const c=x.clone();h.mats.push({m:c,e:c.emissive?c.emissive.clone():null,i:c.emissiveIntensity||0});return c};
         o.material=Array.isArray(o.material)?o.material.map(one):one(o.material)});

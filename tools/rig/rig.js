@@ -69,11 +69,12 @@ async function build(){
   return {out,B,bones};
 }
 // ---------- animace ----------
-function makeClips(B){
+function makeClips(B,opt){opt=opt||{};
   const rest={},pwq={},pws={};
   for(const n in B){const b=B[n];rest[n]={q:b.quaternion.clone(),p:b.position.clone()};
     pwq[n]=b.parent?b.parent.getWorldQuaternion(new THREE.Quaternion()):new THREE.Quaternion();
     pws[n]=b.parent?b.parent.getWorldScale(new THREE.Vector3()).x:1}
+  const restW={};for(const n in B)restW[n]=B[n].getWorldQuaternion(new THREE.Quaternion());
   const qa=new THREE.Quaternion(),qt=new THREE.Quaternion();
   // rotace kolem světových os (postava kouká do +Z, levá ruka = +X), vztažené ke klidové poloze rodiče
   const localQ=(n,rots)=>{qt.identity();for(const [ax,deg] of rots)qt.premultiply(qa.setFromAxisAngle(ax,deg*D2R));
@@ -83,7 +84,13 @@ function makeClips(B){
   function clip(name,dur,pose,loop){
     const N=Math.round(dur*FPS)+1,times=[...Array(N).keys()].map(i=>i/FPS*(dur/((N-1)/FPS)));
     const qs={},ps={};
-    times.forEach((t,fi)=>{const P=pose(t/dur,t);for(const n in P.r||{}){if(!B[n])continue;(qs[n]=qs[n]||[]).push(...localQ(n,P.r[n]).toArray())}
+    times.forEach((t,fi)=>{const P=pose(t/dur,t);const LQ={};for(const n in P.r||{}){if(!B[n])continue;LQ[n]=localQ(n,P.r[n])}
+      if(P.aim&&B[P.aim.bone]){ // natoč zbraň v ruce na směr P.aim.dir (světové osy), přes dopřednou kinematiku
+        for(const n in B)B[n].quaternion.copy(LQ[n]||rest[n].q);const rootB=B[Object.keys(B)[0]];let top=rootB;while(top.parent)top=top.parent;top.updateMatrixWorld(true);
+        const hb=B[P.aim.bone],R=new THREE.Quaternion().setFromUnitVectors(P.aim.d0.clone().normalize(),P.aim.dir.clone().normalize());
+        const want=R.multiply(restW[P.aim.bone]),pw=hb.parent.getWorldQuaternion(new THREE.Quaternion());LQ[P.aim.bone]=pw.invert().multiply(want);
+        for(const n in B)B[n].quaternion.copy(rest[n].q)}
+      for(const n in LQ)(qs[n]=qs[n]||[]).push(...LQ[n].toArray());
       for(const n in P.p||{}){if(!B[n])continue;(ps[n]=ps[n]||[]).push(...localP(n,P.p[n]).toArray())}});
     const tracks=[];for(const n in qs)tracks.push(new THREE.QuaternionKeyframeTrack(B[n].name+'.quaternion',times,qs[n]));
     for(const n in ps)tracks.push(new THREE.VectorKeyframeTrack(B[n].name+'.position',times,ps[n]));
@@ -106,6 +113,22 @@ function makeClips(B){
     return {r:base({tL:-26*sL,tR:-26*sR,kL:knee(a),kR:knee(a+Math.PI),ftL:-10*sL+(-.3*knee(a))+10,ftR:-10*sR+(-.3*knee(a+Math.PI))+10,
       aRx:18*sL,aLx:9*sR,fR:-10*Math.max(0,sL),s1:6,s3:3,tw1:7*sL,tw3:-4*sL,rl:3*S(a*1),hz:-4*sL,hy0:-6*sL,hd:-4}),
       p:{spine:new THREE.Vector3(0,-.35-.25*Math.abs(C(a)),0)}}},true));
+  if(opt.spear){const d0=opt.spear,AIM=dir=>({bone:'handL',d0,dir});
+    // Attack 1,1 s: bodnutí – stažení kopí k boku, výpad a bod čepelí dopředu (úder v 50 %)
+    clips.push(clip('Attack',1.1,k=>{const w=ease(k/.4),th=ease((k-.42)/.12),back=ease((k-.6)/.4);const up=w*(1-th),hit=th*(1-back),aimK=Math.min(1,k/.25)*(1-back);
+      const dir=new THREE.Vector3(lerp(d0.x,.1,aimK),lerp(d0.y,-.12,aimK),lerp(d0.z,1,aimK));
+      return {r:base({aLx:28*up-70*hit,aLz:-6*up,fL:-65*up-10*hit,aRx:-20*up-40*hit,aRz:-10*up,fR:-40*up-30*hit,
+        s1:-6*up+16*hit,s3:-4*up+10*hit,tw1:18*up-14*hit,tw3:8*up-6*hit,hd:-4*up+6*hit,
+        tL:8*up-34*hit,kL:6+10*up+26*hit,ftL:-6*hit,tR:-6*up+22*hit,kR:6+8*up+14*hit,ftR:8*hit}),
+        p:{spine:new THREE.Vector3(0,-.25*up-.7*hit,-.6*up+1.6*hit)},aim:AIM(dir)}},false));
+    // Attack2 1,2 s: široký švih kopím zleva doprava (úder v 50 %)
+    clips.push(clip('Attack2',1.2,k=>{const w=ease(k/.38),sw=ease((k-.4)/.16),back=ease((k-.62)/.38);const up=w*(1-sw),hit=sw*(1-back),aimK=Math.min(1,k/.3)*(1-back);
+      const a=lerp(1.25,-1.1,ease((k-.36)/.26)),dir=new THREE.Vector3(Math.sin(a)*aimK+d0.x*(1-aimK),-.15*aimK+d0.y*(1-aimK),Math.cos(a)*aimK+d0.z*(1-aimK));
+      return {r:base({aLz:40*up+20*hit,aLx:-20*up-55*hit,fL:-35*up-10*hit,aRx:-25*hit,aRz:-6*up,fR:-30*up-20*hit,
+        tw1:34*up-40*hit,tw3:18*up-24*hit,s1:3*up+10*hit,hy:-8*up+12*hit,hy0:10*up-12*hit,
+        tL:-6*up+10*hit,tR:8*up-16*hit,kL:6+10*hit,kR:6+12*up}),
+        p:{spine:new THREE.Vector3(0,-.2-.35*hit,.3*hit)},aim:AIM(dir)}},false));
+  }else{
   // Attack 1,2 s: nápřah nad hlavu a drtivý úder shora (úder v 50 %)
   clips.push(clip('Attack',1.2,k=>{const w=ease(k/.38),sm=ease((k-.4)/.12),back=ease((k-.62)/.38);
     const up=w*(1-sm),hit=sm*(1-back);
@@ -122,6 +145,7 @@ function makeClips(B){
       tw1:38*up-46*hit,tw3:22*up-28*hit,s1:4*up+12*hit,hy:-10*up+14*hit,
       tL:-8*up+6*hit,tR:8*up-14*hit,kL:6+12*hit,kR:6+12*up}),
       p:{spine:new THREE.Vector3(0,-.15-.4*hit,0)}}},false));
+  }
   // Hit 0,55 s: zakolísání dozadu
   clips.push(clip('Hit',.55,k=>{const h=k<.22?ease(k/.22):1-ease((k-.22)/.78);
     return {r:base({s1:-16*h,s3:-10*h,hd:-14*h,aLz:6*h,aLx:12*h,aRz:-20*h,fL:-15*h,fR:-15*h,tL:6*h,kL:6+10*h,tR:-8*h,kR:6+14*h,tw1:-6*h}),

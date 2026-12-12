@@ -6,9 +6,9 @@ const MOD={
   zombie:{f:'ca531e9d-zombie.glb',ry:-Math.PI/2,mx:1,cx:-2.9,hips:5.5,chest:10,neck:12.3,head:13,top:16,
     L:{sh:[-1.9,11.9],el:[1.1,8.9],ha:[2.7,8.3],hip:[-2,5.5],kn:[-1.8,3],ft:[-1.6,.8]},R:{sh:[-5.5,11.9],el:[-5.2,9.3],ha:[-2.6,8.3,1.5],hip:[-4.5,5.5],kn:[-4.8,3],ft:[-5.6,.8]},
     rule:i=>i.c.x>1.8?'handL':(i.c.z>1&&i.c.x<0&&i.c.y>4&&i.c.y<12&&i.d>3)?'handR':null},
-  lancer:{f:'bloodlancer_zena_souboj.s.glb',cx:-.4,hips:7.5,chest:10.5,neck:12.3,head:13,top:16,
+  lancer:{f:'lancer60.glb',cx:-.4,hips:7.5,chest:10.5,neck:12.3,head:13,top:16,
     L:{sh:[.9,11.5],el:[1.2,9.7],ha:[1.3,7.9],hip:[.3,7.5],kn:[.4,4],ft:[.6,.5]},R:{sh:[-1.7,11.5],el:[-2,9.7],ha:[-2.2,7.9],hip:[-1,7.5],kn:[-1.1,4],ft:[-1.2,.5]},
-    rule:i=>i.h>7&&i.c.x>.7?'handL':null},
+    spear:[[-1,15.9,-4],[2.7,.3,1.8]],rule:i=>(i.c.z<-.6&&Math.abs(i.c.x+.3)<1.6&&i.c.y>6)?'spine003':null},
   reaper:{f:'chain_reaper_-_rusted_chain-scythe.s.glb',cx:-2.4,hips:7.9,chest:11,neck:13.4,head:14,top:16,
     L:{sh:[-.9,12.5],el:[-.2,9.9],ha:[.4,8.3],hip:[-1.6,7.9],kn:[-1.6,4],ft:[-1.6,.4]},R:{sh:[-4.2,12.5],el:[-4.4,9.5],ha:[-4,7.1],hip:[-3.2,7.9],kn:[-3.2,4],ft:[-3.2,.4]},
     rule:i=>i.c.x>.9&&i.c.y<9.5?'handL':null},
@@ -66,10 +66,13 @@ async function build2(key){
     for(const ids of isl.values()){
       const b=new T.Box3();for(const i of ids)b.expandByPoint(v.fromBufferAttribute(pos,i));
       const c=b.getCenter(new T.Vector3()),s=b.getSize(new T.Vector3()),info={c,h:s.y,d:s.length(),bb:b};
-      const forced=C.rule&&C.rule(info);
+      (window.ISL=window.ISL||[]).push([o.name,ids.length,...c.toArray().map(v=>+v.toFixed(1)),...s.toArray().map(v=>+v.toFixed(1)),C.spear?(()=>{const L3=new T.Line3(V(C.spear[0]),V(C.spear[1]));let sm=0,mx=0;for(const i of ids){v.fromBufferAttribute(pos,i);L3.closestPointToPoint(v,true,_p);const dd=_p.distanceTo(v);sm+=dd;mx=Math.max(mx,dd)}return [+(sm/ids.length).toFixed(2),+mx.toFixed(2)]})():0]);
+      let forced=C.rule&&C.rule(info);
+      if(C.spear){const L3=new T.Line3(V(C.spear[0]),V(C.spear[1]));let near=0;for(const i of ids){v.fromBufferAttribute(pos,i);L3.closestPointToPoint(v,true,_p);if(_p.distanceTo(v)<.55)near++}
+        if(near>=ids.length*.7||(c.x>1.25&&c.y<7.5))forced='handL'}
       if(forced&&B[forced]){const sg=segBy(forced);for(const i of ids){si[i*4]=sg.i;sw[i*4]=1}continue}
       if(info.d<2.2){const sg=nearest(c);for(const i of ids){si[i*4]=sg.i;sw[i*4]=1}continue}
-      for(const i of ids){v.fromBufferAttribute(pos,i);let ds=seg.map(s=>[dist(v,s),s.i,s.n]).sort((a,b)=>a[0]-b[0]);
+      for(const i of ids){v.fromBufferAttribute(pos,i);let ds=seg.map(s=>[dist(v,s),s.i,s.n]).filter(d=>!/arm|hand/.test(d[2])||d[0]<.8).sort((a,b)=>a[0]-b[0]);if(!ds.length)ds=seg.map(s=>[dist(v,s),s.i,s.n]).sort((a,b)=>a[0]-b[0]);
         const nb=ADJ[ds[0][2]]||[],sec=ds.slice(1).find(d=>nb.includes(d[2]));
         const w1=1/Math.pow(ds[0][0]+.08,4),w2=sec?1/Math.pow(sec[0]+.08,4):0,W=w1+w2;
         si[i*4]=ds[0][1];sw[i*4]=w1/W;si[i*4+1]=sec?sec[1]:ds[0][1];sw[i*4+1]=w2/W}

@@ -135,12 +135,12 @@ window.MONSTERS={
   bloodlancer:{ // rytířka ve stříbrné zbroji s kopím
     name:'Bloodlancer',hp:320,dmg:22,speed:2.6,walk:.7,aggro:9,leash:18,range:2.5,reach:3.2,
     windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
-    look:{body:'glb',model:'models/mob-bloodlancer.glb',faceZ:true,height:2.3,barY:2.7}
+    look:{body:'glb',model:'models/mob-bloodlancer.glb?v=2',faceZ:true,height:2.3,barY:2.7}
   },
   bloodlancer_boss:{ // BOSS: velitelka Bloodlancerů
     name:'Bloodlancer – Krvavá královna',hp:2000,dmg:33,speed:2.8,walk:.7,aggro:11,leash:22,range:3.1,reach:3.8,
     windup:0.65,atkDur:1.3,cooldown:1.1,respawn:1e9,scale:1,radius:0.8,boss:true,dropFrom:'Krvavé královny',
-    look:{body:'glb',model:'models/mob-bloodlancer.glb',faceZ:true,height:3.3,barY:3.7}
+    look:{body:'glb',model:'models/mob-bloodlancer.glb?v=2',faceZ:true,height:3.3,barY:3.7}
   },
   chain_reaper:{ // postava v kápi s rezavou kosou na řetězu
     name:'Řetězový žnec',hp:350,dmg:21,speed:2.0,walk:.7,aggro:9,leash:18,range:2.7,reach:3.4,
