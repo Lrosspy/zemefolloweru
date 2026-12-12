@@ -1377,7 +1377,7 @@ const inArea=(x,z)=>AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3
 function edMsg(s){edInfo.textContent=s}
 function edHint(){const n=ed.sel?(ed.sel.startsWith('m:')?'👾 '+(MON[ed.sel.slice(2)]||{}).name:PROPS[ed.sel].name):null;
   edMsg(n?`Vybráno: ${n} · otočení ${Math.round(ed.rot*180/Math.PI)}° · velikost ${ed.scale.toFixed(1)}×. Klik = položit, R = otočit, + / − = velikost, Esc = zrušit výběr.`
-    :'Vyber věc vlevo. Pravým tlačítkem na věc nebo příšeru ji smažeš. Ctrl+Z vrátí poslední krok.'+(ed.dirty?' · Máš neuložené změny.':''))}
+    :'Vyber věc vlevo. Najeď myší na věc nebo příšeru (pod ní se ukáže červený kroužek) a smaž ji pravým tlačítkem nebo klávesou Delete. Ctrl+Z vrátí poslední krok.'+(ed.dirty?' · Máš neuložené změny.':''))}
 function edCatalog(){
   const list=[...Object.entries(PROPS).map(([k,p])=>[k,p.name]),...Object.entries(MON).map(([k,d])=>['m:'+k,'👾 '+d.name])];
   $('edCat').replaceChildren(...list.map(([k,n])=>{const b=document.createElement('button');b.type='button';b.textContent=n;b.className='edb'+(ed.sel===k?' on':'');b.onclick=()=>edSelect(ed.sel===k?null:k);return b}));
@@ -1400,7 +1400,7 @@ function edToggle(){
 function edPoint(){if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
   if(!ray.ray.intersectPlane(gPlane,gHit))return null;return {x:Math.round(gHit.x*4)/4,z:Math.round(gHit.z*4)/4}}
 function edUpdate(){
-  if(!ed.on)return;const q=edPoint(),ok=q&&inArea(q.x,q.z);
+  if(!ed.on){if(ed.hov)ed.hov.visible=false;return}edHover();const q=edPoint(),ok=q&&inArea(q.x,q.z);
   if(ed.ring){ed.ring.visible=!!q;if(q){ed.ring.position.set(q.x,.04,q.z);ed.ring.material.color.set(ok?0x7ff2dc:0xff5a4a)}}
   if(ed.ghost){ed.ghost.visible=!!q;if(q){ed.ghost.position.set(q.x,groundAt(q.x,q.z),q.z);ed.ghost.rotation.y=ed.rot;ed.ghost.scale.setScalar(ed.sel.startsWith('m:')?1:ed.scale)}}
 }
@@ -1411,12 +1411,31 @@ function edClick(){
   const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale});
   if(it){ed.hist.push(['add',it]);ed.dirty=true;edHint()}
 }
+// co je pod myší: zásah do modelu (i do dílů načtených později) nebo nejbližší věc/příšera u kurzoru na zemi
+function edPick(){
+  if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
+  const objs=mapItems.map(i=>i.obj||(i.enemy&&i.enemy.g)).filter(Boolean);
+  for(const h of ray.intersectObjects(objs,true)){for(let o=h.object;o;o=o.parent)if(o.userData&&o.userData.pid&&mapItems.includes(o.userData.pid))return o.userData.pid}
+  if(!ray.ray.intersectPlane(gPlane,gHit))return null;let best=null,bd=1e9;
+  for(const it of mapItems){const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z};
+    const r=it.enemy?Math.max(.9,(it.enemy.rad||.4)*2.2):Math.max(.6,it.hb?Math.max(it.hb[0],it.hb[1]):.5);
+    const d=Math.hypot(P.x-gHit.x,P.z-gHit.z);if(d<r&&d<bd){bd=d;best=it}}
+  return best}
+function edHover(){ // bez vybrané věci: červený kroužek pod tím, co se smaže
+  const now=performance.now();if(now-(ed.hovT||0)<90)return;ed.hovT=now;
+  const it=ed.sel?null:edPick();
+  if(!ed.hov){ed.hov=add(new THREE.Mesh(new THREE.RingGeometry(.75,.95,36),new THREE.MeshBasicMaterial({color:0xff4a3a,transparent:true,opacity:.9,depthWrite:false,depthTest:false})));ed.hov.rotation.x=-Math.PI/2;ed.hov.renderOrder=20}
+  ed.hov.visible=!!it;
+  if(it){const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z},r=it.enemy?Math.max(.8,(it.enemy.rad||.4)*2):Math.max(.6,it.hb?Math.max(it.hb[0],it.hb[1]):.5);
+    ed.hov.position.set(P.x,groundAt(P.x,P.z)+.06,P.z);ed.hov.scale.setScalar(r/.85)}
+  if(it!==ed.hovIt){ed.hovIt=it;if(it){const n=it.t.startsWith('m:')?'👾 '+((MON[it.t.slice(2)]||{}).name||'příšera'):((PROPS[it.t]||{}).name||it.t);edMsg('🗑 '+n+' – smažeš pravým tlačítkem nebo klávesou Delete.')}else edHint()}
+}
+addEventListener('keydown',e=>{if(!ed.on||e.key!=='Delete'||(e.target&&e.target.closest&&e.target.closest('input,textarea')))return;e.preventDefault();edDelete()});
 function edDelete(){
   if(ed.mx<0)return;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
-  const objs=mapItems.map(i=>i.obj||(i.enemy&&i.enemy.g)).filter(Boolean);
-  const hit=ray.intersectObjects(objs,true).find(h=>h.object.userData.pid);
-  if(!hit){edMsg('Tady není nic k smazání.');return}
-  const it=hit.object.userData.pid;removeItem(it);ed.hist.push(['del',{t:it.t,x:it.x,z:it.z,r:it.r,s:it.s}]);ed.dirty=true;edHint();
+  const it=edPick();
+  if(!it){edMsg('Tady není nic k smazání. Najeď myší na věc nebo příšeru (zčervená kroužek pod ní).');return}
+  ed.hovIt=null;removeItem(it);ed.hist.push(['del',{t:it.t,x:it.x,z:it.z,r:it.r,s:it.s}]);ed.dirty=true;edHint();
 }
 function edUndo(){const h=ed.hist.pop();if(!h){edMsg('Není co vrátit.');return}
   if(h[0]==='add')removeItem(h[1]);else placeItem({...h[1]});ed.dirty=true;edHint()}
