@@ -843,6 +843,7 @@ SITES.shop={title:'Obchod planety',dir:ringDir(170,.95),r:.11,always:true}; // p
 SITES.mlab={title:'Laboratoř',dir:ringDir(250,1.06),r:.12,always:true}; // tajemná laboratoř za městem: zamčená, hráči ji společně opravují klikáním na kladivo (od středy 25. 11. 12:00)
 SITES.pharmacy={title:'Lékárna planety',dir:ringDir(280,.97),r:.1}; // pharmacy for @turtle.9884488 (also the planet's doctor)
 SITES.gym={title:'GYM',dir:ringDir(90,.98),r:.12,always:true}; // posilovna: vchod otevře gym.html (update 19. 12.)
+const GYM_VER='20261212c'; // zvyš po každé změně gym.html, ať prohlížeč nebere starou verzi z mezipaměti
 const GYM_FROM=Date.UTC(2026,11,19,12); // sobota 19. 12. 2026 13:00 Praha, admin a moderátor dřív
 const gymOpen=()=>{if(Date.now()>=GYM_FROM)return true;try{return ['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase())}catch(_){return false}}; // try: volá se i před deklarací meId (TDZ)
 SITES.castle={title:'Hrad 500. obyvatele',dir:ringDir(240,.95),r:.11}; // goes to the 500th resident ("Starosta mrzne" challenge) // town hall next to the barbershop; the mayor (role 'mayor') won the election in the comments // next to the stadium, beams radio waves into space; belongs to the whole planet
@@ -4752,7 +4753,7 @@ function updateGym(){
 }
 function gymGo(){
   if(!gymOpen()){toast('🏋️ GYM se otevírá v sobotu 19. 12. ve 13:00.');return}
-  location.href='gym.html'+(digLook()||'?x=1')+(Date.now()<GYM_FROM?'&adm=1':'');
+  location.href='gym.html'+(digLook()||'?x=1')+(Date.now()<GYM_FROM?'&adm=1':'')+'&v='+GYM_VER;
 }
 document.getElementById('gymBtn').onclick=gymGo;
 document.getElementById('shopClose').onclick=()=>{document.getElementById('shopBox').hidden=true};
