@@ -52,5 +52,6 @@ jobs:
           txt = f"{hlav}\n{popis}" + blok('➕ Přidáno', add) + blok('✏️ Upraveno', mod) + blok('🗑️ Smazáno', rem)
           if len(txt) > 1990: txt = txt[:1985] + '…'
           req = urllib.request.Request(os.environ['HOOK'], data=json.dumps({'username':'Změny · Planeta followerů','content':txt,'allowed_mentions':{'parse':[]}}).encode(), headers={'Content-Type':'application/json','User-Agent':'zemefolloweru-actions'})
-          urllib.request.urlopen(req)
+          r = urllib.request.urlopen(req)
+          print('Odesláno, HTTP', r.status, '– webhook id', os.environ['HOOK'].split('/')[5])
           PY
