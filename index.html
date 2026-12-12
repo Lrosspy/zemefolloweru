@@ -759,7 +759,9 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 
 <script src="lib/three/build/three.min.js"></script>
 <script src="lib/three/examples/js/controls/OrbitControls.js"></script>
+<script src="lib/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="sekery.js"></script>
+<script src="zbrane.js?v=1"></script>
 <script src="skills.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
@@ -4444,6 +4446,8 @@ function bootMesh(){ // chunky stone boot with a gold band, slipped over the sho
 }
 const BURLAP=new THREE.MeshLambertMaterial({color:'#b59a6e',flatShading:true});
 const WOODM=new THREE.MeshLambertMaterial({color:'#8a5a32',flatShading:true}),IRONM=new THREE.MeshLambertMaterial({color:'#9aa0a8',flatShading:true});
+function zbrShieldPlanet(id){ // 3D štít (zbrane.js) zmenšený na postavičku, líc ven jako dřevěný štít
+  const g=new THREE.Group();g.name='woodShield';const f=ZBR.make(id,.07);f.rotation.y=Math.PI;g.add(f);g.rotation.y=-1.0;g.position.set(-.01,-.03,.01);return g}
 function woodShieldMesh(){ // dřevěný štít s kovovým lemem a puklicí na levé ruce
   const g=new THREE.Group();g.name='woodShield';
   const sh=new THREE.Shape();sh.moveTo(0,-.02);sh.lineTo(-.014,-.006);sh.lineTo(-.014,.014);sh.lineTo(.014,.014);sh.lineTo(.014,-.006);sh.closePath();
@@ -4470,7 +4474,7 @@ function makeWoodSword(id){ // dřevěný meč z obchodu: světlé dřevo, tmav�
 function weaponRefresh(o,w){ // meč v pravé ruce (Zubatý meč má vlastní model, ten se jen ukazuje / skrývá)
   const a=o.getObjectByName('armR');if(!a)return;let m=a.getObjectByName('handWeapon');const want=w&&w!=='boss_sword'?w:null;
   if(m&&m.userData.w!==want){a.remove(m);m=null}
-  if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
+  if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):(window.ZBR&&ZBR.has(want))?ZBR.make(want,.15):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
   o.userData.twoHand=!!(want&&(AXE_ITEMS[want]||{}).twoHand);
 }
 // Železný hněv v klidu na planetě: topůrko šikmo dolů, dopředu a přes tělo, ostří k zemi
@@ -4484,7 +4488,8 @@ function clothRefresh(o,pants,gloves,shield,pack,weapon){ // plátěné kalhoty 
     if(pants&&!m){const c=new THREE.Mesh(new THREE.BoxGeometry(.0145,.026,.0155),BURLAP);c.name='clothPants';c.position.y=-.013;lg.add(c)}else if(!pants&&m)lg.remove(m)}
   for(const n of ['armL','armR']){const a=o.getObjectByName(n);if(!a)continue;const m=a.getObjectByName('clothGlove');
     if(gloves&&!m){const c=new THREE.Mesh(new THREE.SphereGeometry(.0092,6,4),BURLAP);c.name='clothGlove';c.position.y=-.048;a.add(c)}else if(!gloves&&m)a.remove(m)}
-  {const al=o.getObjectByName('armL');if(al){const m=al.getObjectByName('woodShield');if(shield&&!m)al.add(woodShieldMesh());else if(!shield&&m)al.remove(m)}}
+  {const al=o.getObjectByName('armL');if(al){let m=al.getObjectByName('woodShield');if(m&&shield&&m.userData.s!==shield){al.remove(m);m=null}
+    if(shield&&!m){m=shield==='wood'||shield===true?woodShieldMesh():zbrShieldPlanet(shield);m.userData.s=shield;al.add(m)}else if(!shield&&m)al.remove(m)}}
   {const m=o.getObjectByName('clothPack');if(pack&&!m)o.add(packMesh());else if(!pack&&m)m.parent.remove(m)}
   weaponRefresh(o,weapon);
 }
@@ -4495,7 +4500,7 @@ function arenaGearRefresh(){ // show the shield / boots on every figure whose ow
   scene.traverse(o=>{const id=o.userData&&o.userData.memberId;if(!id||!o.isGroup||!o.getObjectByName('legL'))return;
     if(!seen.has(id))seen.set(id,[wearsShield(id),wearsBoots(id)]);const [s,b]=seen.get(id);if(s||b||o.getObjectByName('arenaShield')||o.getObjectByName('arenaBoot'))put(o,s,b)});
   if(play&&play.av&&play.av.fig&&meId)put(play.av.fig,wearsShield(meId),wearsBoots(meId));
-  const cl=new Map(),of=id=>{if(!cl.has(id)){let p=false,g=false,w=false,k=false,wp=null;try{const st=invState(id);p=!!(ITEMS[st.pants]||{}).hp;g=!!(ITEMS[st.gloves]||{}).hp;w=/^wood_shield/.test(st.shield||'');k=!!st.backpack;wp=st.weapon||null}catch(_){}cl.set(id,[p,g,w,k,wp])}return cl.get(id)};
+  const cl=new Map(),of=id=>{if(!cl.has(id)){let p=false,g=false,w=false,k=false,wp=null;try{const st=invState(id);p=!!(ITEMS[st.pants]||{}).hp;g=!!(ITEMS[st.gloves]||{}).hp;w=/^wood_shield/.test(st.shield||'')?'wood':(window.ZBR&&ZBR.has(st.shield)?st.shield:false);k=!!st.backpack;wp=st.weapon||null}catch(_){}cl.set(id,[p,g,w,k,wp])}return cl.get(id)};
   scene.traverse(o=>{const id=o.userData&&o.userData.memberId;if(!id||!o.isGroup||!o.getObjectByName('legL'))return;const [p,g,w,k,wp]=of(id);if(p||g||w||k||(wp&&wp!=='boss_sword')||o.getObjectByName('clothPants')||o.getObjectByName('clothGlove')||o.getObjectByName('woodShield')||o.getObjectByName('clothPack')||o.getObjectByName('handWeapon'))clothRefresh(o,p,g,w,k,wp)});
   if(play&&play.av&&play.av.fig&&meId){const [p,g,w,k,wp]=of(meId);clothRefresh(play.av.fig,p,g,w,k,wp)}
 }
@@ -4709,6 +4714,10 @@ const INV_BAG=Array.from({length:20},(_,i)=>'bag'+(i+1)); // 10 políček pro ka
 const packOf=id=>{const sv=inv.equip[invKey(id)];if(sv)return sv.backpack&&invOwned(id).includes(sv.backpack)?sv.backpack:null;return invOwned(id).find(k=>(ITEMS[k]||{}).slot==='backpack')||null}; // stejně jako invState (bez uloženého vybavení se nasadí první batoh)
 const invBagN=id=>{try{return 10+((ITEMS[packOf(id)]||{}).slots||0)}catch(_){return 10}}; // 10 políček + políčka z batohu
 const ITEMS={
+  light_sword:{name:'Světlý meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · zářící čepel',desc:'Zářící zlatobílý meč. V dungeonech 3× DMG.'},
+  dark_sword:{name:'Temný meč',slot:'weapon',icon:'⚔️',img:'img/temny-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · modrý kouř',desc:'Černý meč s modrým kouřem. V dungeonech 3× DMG.'},
+  light_shield:{name:'Světlý štít',slot:'shield',icon:'🛡️',img:'img/svetly-stit.png',rarity:'legend',block:.35,stats:'35 % šance zablokovat úder v dungeonech',desc:'Zlatobílý štít se září. V dungeonech 35 % šance zablokovat úder.'},
+  dark_shield:{name:'Temný štít',slot:'shield',icon:'🛡️',img:'img/temny-stit.png',rarity:'legend',block:.35,stats:'35 % šance zablokovat úder v dungeonech',desc:'Černý štít s modrou září. V dungeonech 35 % šance zablokovat úder.'},
   boss_sword:{name:'Zubatý meč ze záhrobí',slot:'weapon',icon:'🗡️',rarity:'rare',dmg:2,desc:'Ukovaný z bossova zobáku. 2× DMG v každé klikačce na příšery a 2× rychlejší kopání v Cestě do středu země.'},
   repair_hat:{name:'Klobouk opraváře',slot:'helmet',icon:'🧢',img:'img/klobouk-opravare.png',rarity:'rare',desc:'Dárek pro každého, kdo se připojil 19. 11. V Cestě do středu země kopeš o 1 m rychleji (každé kliknutí +1 m navíc).'},
   basic_sword:{name:'Obyčejný meč',slot:'weapon',icon:'⚔️',rarity:'common',dmg:1.2,desc:'Klasický ocelový meč. 1,2× DMG v klikačkách na příšery.'},
