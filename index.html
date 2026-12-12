@@ -4530,9 +4530,10 @@ function makeWoodSword(id){ // dřevěný meč z obchodu: světlé dřevo, tmav�
 function weaponRefresh(o,w){ // meč v pravé ruce (Zubatý meč má vlastní model, ten se jen ukazuje / skrývá)
   const a=o.getObjectByName('armR');if(!a)return;let m=a.getObjectByName('handWeapon');const want=w&&w!=='boss_sword'?w:null;
   if(m&&m.userData.w!==want){a.remove(m);m=null}
-  if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):(window.ZBR&&ZBR.has(want))?ZBR.make(want,.15):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
+  if(want&&!m){m=AXE_ITEMS[want]?axeHand(want):(window.ZBR&&ZBR.has(want))?zbrHand(want):want.startsWith('basic_sword')?makeBasicSword(want==='basic_sword_g'?'uncommon':'common'):makeWoodSword(want);m.name='handWeapon';m.userData.w=want;if(!AXE_ITEMS[want]){m.position.y=.05;m.rotation.x=1.9}a.add(m)}
   o.userData.twoHand=!!(want&&(AXE_ITEMS[want]||{}).twoHand);
 }
+function zbrHand(id){const g=new THREE.Group(),f=ZBR.make(id,.15);f.rotation.y=Math.PI/2;g.add(f);return g} // 3D meč otočený o 90° kolem čepele: ostří míří dolů
 // Železný hněv v klidu na planetě: topůrko šikmo dolů, dopředu a přes tělo, ostří k zemi
 const AXE_LOW_P=(()=>{const Y=new THREE.Vector3(.5,.78,.38).normalize(),X=new THREE.Vector3(0,0,1).addScaledVector(Y,-Y.z).normalize(),Z=new THREE.Vector3().crossVectors(X,Y);return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X,Y,Z))})(),_axQ1=new THREE.Quaternion(),_axQ2=new THREE.Quaternion();
 function axeHand(id){ // sekera v ruce postavy (model ze sekery.js, v metrech -> zmenšený na postavičku); Železný hněv nízko oběma rukama
@@ -4791,7 +4792,7 @@ const ITEMS={
   pet_cerny:{name:'Černé štěně',slot:'pet',icon:'🐾',img:'img/mazlicek-cerne-stene.png',rarity:'legend',pet:{f:'models/pets/cerne-stene.glb',s:0.1},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
   pet_krysa:{name:'Krysa',slot:'pet',icon:'🐾',img:'img/mazlicek-krysa.png',rarity:'legend',pet:{f:'models/pets/krysa.glb',s:0.085},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
   pet_ptak:{name:'Červený pták',slot:'pet',icon:'🐾',img:'img/mazlicek-cerveny-ptak.png',rarity:'legend',pet:{f:'models/pets/cerveny-ptak.glb',s:0.09,fly:1},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
-  pet_hyena:{name:'Hyena',slot:'pet',icon:'🐾',img:'img/mazlicek-hyena.png',rarity:'legend',pet:{f:'models/pets/hyena.glb',s:.08},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
+  pet_hyena:{name:'Hyena',slot:'pet',icon:'🐾',img:'img/mazlicek-hyena.png',rarity:'legend',pet:{f:'models/pets/hyena.glb?v=2',s:.08},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
   pet_alien:{name:'Mimozemšťan',slot:'pet',icon:'👽',rarity:'epic',stats:'Mazlíček · chodí za tebou po planetě',desc:'Malý zelený mimozemšťan z UFA. Když ho máš nasazeného, cupitá za tebou a mává.'},
   light_sword:{name:'Světlý meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · zářící čepel',desc:'Zářící zlatobílý meč. V dungeonech 3× DMG.'},
   dark_sword:{name:'Temný meč',slot:'weapon',icon:'⚔️',img:'img/temny-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · modrý kouř',desc:'Černý meč s modrým kouřem. V dungeonech 3× DMG.'},
