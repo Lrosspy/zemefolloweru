@@ -102,6 +102,56 @@ window.MONSTERS={
     windup:.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:.6,
     look:{body:'glb',model:'models/mob-brutalni-rytir.glb',faceZ:true,height:2.6,barY:3}
   },
+  heavy_knight:{ // rytíř v těžké zbroji s obouruční sekerou (model od uživatele, 12. 12. 2026, kostra a animace z tools/rig)
+    name:'Těžký rytíř',hp:380,dmg:20,speed:1.8,walk:.7,aggro:9,leash:18,range:2.3,reach:3.0,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-tezky-rytir.glb',faceZ:true,height:2.7,barY:3.1}
+  },
+  bone_warrior:{ // kostlivec se sekerou a štítem (model „zombie“ od uživatele)
+    name:'Kostěný válečník',hp:140,dmg:12,speed:2.2,walk:.7,aggro:9,leash:18,range:1.9,reach:2.6,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-kosteny-valecnik.glb',faceZ:true,height:2.0,barY:2.4}
+  },
+  lava_elemental:{ // balvany s lávou uvnitř
+    name:'Lávový elementál',hp:450,dmg:22,speed:1.6,walk:.7,aggro:9,leash:18,range:2.3,reach:3.0,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-lavovy-elemental.glb',faceZ:true,height:2.8,barY:3.2}
+  },
+  lava_elemental_boss:{ // BOSS: obří lávový elementál
+    name:'Lávový titán',hp:2200,dmg:34,speed:1.7,walk:.7,aggro:11,leash:22,range:3.1,reach:3.8,
+    windup:0.65,atkDur:1.3,cooldown:1.1,respawn:1e9,scale:1,radius:0.8,boss:true,dropFrom:'lávového titána',
+    look:{body:'glb',model:'models/mob-lavovy-elemental.glb',faceZ:true,height:4.2,barY:4.6}
+  },
+  bodyhighjacker:{ // vznášející se trup s chapadly na hlavě (nemá nohy)
+    name:'Bodyhighjacker',hp:300,dmg:20,speed:1.7,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-bodyhighjacker.glb',faceZ:true,height:2.2,barY:2.6}
+  },
+  bodyhighjacker_boss:{ // BOSS: obří Bodyhighjacker
+    name:'Bodyhighjacker – Pán těl',hp:2000,dmg:32,speed:1.8,walk:.7,aggro:11,leash:22,range:2.9,reach:3.6,
+    windup:0.65,atkDur:1.3,cooldown:1.1,respawn:1e9,scale:1,radius:0.8,boss:true,dropFrom:'Pána těl',
+    look:{body:'glb',model:'models/mob-bodyhighjacker.glb',faceZ:true,height:3.6,barY:4.0}
+  },
+  bloodlancer:{ // rytířka ve stříbrné zbroji s kopím
+    name:'Bloodlancer',hp:320,dmg:22,speed:2.6,walk:.7,aggro:9,leash:18,range:2.5,reach:3.2,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-bloodlancer.glb',faceZ:true,height:2.3,barY:2.7}
+  },
+  bloodlancer_boss:{ // BOSS: velitelka Bloodlancerů
+    name:'Bloodlancer – Krvavá královna',hp:2000,dmg:33,speed:2.8,walk:.7,aggro:11,leash:22,range:3.1,reach:3.8,
+    windup:0.65,atkDur:1.3,cooldown:1.1,respawn:1e9,scale:1,radius:0.8,boss:true,dropFrom:'Krvavé královny',
+    look:{body:'glb',model:'models/mob-bloodlancer.glb',faceZ:true,height:3.3,barY:3.7}
+  },
+  chain_reaper:{ // postava v kápi s rezavou kosou na řetězu
+    name:'Řetězový žnec',hp:350,dmg:21,speed:2.0,walk:.7,aggro:9,leash:18,range:2.7,reach:3.4,
+    windup:0.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:0.6,
+    look:{body:'glb',model:'models/mob-retezovy-zenec.glb',faceZ:true,height:2.6,barY:3.0}
+  },
+  chain_reaper_boss:{ // BOSS: obří Řetězový žnec
+    name:'Řetězový žnec – Pán řetězů',hp:2400,dmg:35,speed:2.1,walk:.7,aggro:11,leash:22,range:3.3,reach:4.0,
+    windup:0.65,atkDur:1.3,cooldown:1.1,respawn:1e9,scale:1,radius:0.8,boss:true,dropFrom:'Pána řetězů',
+    look:{body:'glb',model:'models/mob-retezovy-zenec.glb',faceZ:true,height:3.8,barY:4.2}
+  },
   pirate_captain:{ // BOSS: přízračný kapitán „Černá vdova“ – vstane ze svého hrobu, dvě šavle, přivolává posádku
     name:'Kapitán Černá vdova',hp:1400,dmg:24,speed:2.4,walk:.8,aggro:11,leash:22,range:1.9,reach:2.6,
     windup:.75,atkDur:1.15,cooldown:1.2,respawn:1e9,scale:1,radius:.7,boss:true,dropFrom:'kapitána',

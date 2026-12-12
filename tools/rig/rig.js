@@ -83,8 +83,8 @@ function makeClips(B){
   function clip(name,dur,pose,loop){
     const N=Math.round(dur*FPS)+1,times=[...Array(N).keys()].map(i=>i/FPS*(dur/((N-1)/FPS)));
     const qs={},ps={};
-    times.forEach((t,fi)=>{const P=pose(t/dur,t);for(const n in P.r||{}){(qs[n]=qs[n]||[]).push(...localQ(n,P.r[n]).toArray())}
-      for(const n in P.p||{}){(ps[n]=ps[n]||[]).push(...localP(n,P.p[n]).toArray())}});
+    times.forEach((t,fi)=>{const P=pose(t/dur,t);for(const n in P.r||{}){if(!B[n])continue;(qs[n]=qs[n]||[]).push(...localQ(n,P.r[n]).toArray())}
+      for(const n in P.p||{}){if(!B[n])continue;(ps[n]=ps[n]||[]).push(...localP(n,P.p[n]).toArray())}});
     const tracks=[];for(const n in qs)tracks.push(new THREE.QuaternionKeyframeTrack(B[n].name+'.quaternion',times,qs[n]));
     for(const n in ps)tracks.push(new THREE.VectorKeyframeTrack(B[n].name+'.position',times,ps[n]));
     return new THREE.AnimationClip(name,dur,tracks);

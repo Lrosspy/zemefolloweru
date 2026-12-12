@@ -1,0 +1,12 @@
+import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
+import {weld,simplify,dedup,prune,textureCompress,resample} from '@gltf-transform/functions';
+import {MeshoptSimplifier} from 'meshoptimizer';import sharp from 'sharp';
+const [,,src,dst,target,texSize]=process.argv;
+const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);const doc=await io.read(src);const r=doc.getRoot();
+const tri=()=>r.listMeshes().reduce((a,m)=>a+m.listPrimitives().reduce((b,p)=>b+((p.getIndices()?p.getIndices().getCount():p.getAttribute('POSITION').getCount())/3),0),0);
+const t0=tri();await MeshoptSimplifier.ready;
+const ratio=Math.min(1,(+target)/t0);
+const tf=[weld()];if(ratio<.98)tf.push(simplify({simplifier:MeshoptSimplifier,ratio,error:+(process.env.ERR||.03)}));
+tf.push(textureCompress({encoder:sharp,targetFormat:'webp',resize:[+texSize||1024,+texSize||1024]}),dedup(),prune());
+await doc.transform(...tf);
+await io.write(dst,doc);console.log(src.split('/').pop().slice(0,30),t0,'->',tri());
