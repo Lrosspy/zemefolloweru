@@ -484,7 +484,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
     <header><h2 id="labTitle">⚗️ Lékárnický stůl</h2><button type="button" id="labClose">Zavřít</button></header>
     <div class="lab-recipe"><span class="lab-in">🌿🌿🌿<small>3× léčivá bylina</small></span><span class="lab-arrow" aria-hidden="true">→</span><span class="lab-out">💊<small>Antibiotika · hodnota 1 zlatý</small></span></div>
     <p class="inv-who" id="labHave"></p>
-    <button class="primary" type="button" id="labBrew">Uvařit antibiotika (1 min)</button>
+    <button class="primary" type="button" id="labBrew">Uvařit antibiotika (15 s)</button>
     <p class="inv-detail" id="labNote"></p>
   </div>
 </section>
@@ -4051,8 +4051,8 @@ function updateGrave(){
 }
 document.getElementById('reviveBtn').onclick=()=>{if(deadNear.id)graveRevive(deadNear.id)};
 
-// ---------- the pharmacy's lab table: 3 herbs → 1 antibiotics, brewing takes a minute and you have to stay by the table ----------
-const MED_HERBS=3,MED_TIME=60000;
+// ---------- the pharmacy's lab table: 3 herbs → 1 antibiotics, brewing takes 15 s and you have to stay by the table ----------
+const MED_HERBS=3,MED_TIME=15000; // 15 s (pravidla /meds: odstup 12 s)
 const lab={near:false,job:null};
 function labGroup(){const g=siteGroup.children.find(c=>c.userData.site==='pharmacy');return g&&g.userData.lab?g:null}
 function labPos(){const g=labGroup();if(!g)return null;const w=new THREE.Vector3();g.userData.lab.lab.getWorldPosition(w);return w.normalize()}
@@ -4061,14 +4061,14 @@ function labOpen(){
   const h=herbCount(meId),box=document.getElementById('labBox');
   document.getElementById('labHave').textContent=`Máš ${h}× 🌿 léčivou bylinu · ${medCount(meId)}× 💊 antibiotika`;
   const b=document.getElementById('labBrew');b.disabled=h<MED_HERBS||!!lab.job;
-  document.getElementById('labNote').textContent=h<MED_HERBS?`Potřebuješ aspoň ${MED_HERBS} byliny. Najdeš je při zalévání kytek.`:'Vaření trvá 1 minutu a musíš u stolu zůstat. Když odejdeš, byliny ti zůstanou a nic se neuvaří.';
+  document.getElementById('labNote').textContent=h<MED_HERBS?`Potřebuješ aspoň ${MED_HERBS} byliny. Najdeš je při zalévání kytek.`:'Vaření trvá 15 sekund a musíš u stolu zůstat. Když odejdeš, byliny ti zůstanou a nic se neuvaří.';
   keys.clear();box.hidden=false;document.getElementById('labClose').focus();
 }
 function labStart(){
   if(herbCount(meId)<MED_HERBS||lab.job)return;
   document.getElementById('labBox').hidden=true;
   lab.job={t0:performance.now(),d:MED_TIME*workMul()};const g=labGroup();if(g)g.userData.lab.bubbles.visible=true;
-  toast('⚗️ Vaříš antibiotika. Zůstaň u stolu 1 minutu.');
+  toast('⚗️ Vaříš antibiotika. Zůstaň u stolu 15 sekund.');
 }
 function labStop(msg){lab.job=null;const g=labGroup();if(g)g.userData.lab.bubbles.visible=false;lab.near=undefined;if(msg)waterSay(msg)}
 const freshC=async path=>{try{const r=await fetch(LIVE_DB+'/'+path+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok){const d=await r.json();return +(d&&d.c)||0}}catch(_){}return null};
