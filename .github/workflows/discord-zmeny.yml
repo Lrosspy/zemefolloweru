@@ -37,7 +37,7 @@ jobs:
               return '📁'
           def blok(nadpis, l):
               if not l: return ''
-              rad = [f'{ikona(f)} `{f}`' for f in l[:15]]
+              rad = [f'{ikona(f)} ' + f.split('/')[-1] for f in l[:15]]
               if len(l) > 15: rad.append(f'… a dalších {len(l)-15}')
               return f'\n**{nadpis} ({len(l)}):**\n' + '\n'.join(rad)
               
@@ -46,7 +46,6 @@ jobs:
           popis = '\n'.join('• ' + (c.get('message') or '').split('\n')[0][:180] for c in commits[-8:])
           if len(commits) > 8: popis = f'• … a {len(commits)-8} starších změn\n' + popis
           txt = f"{hlav}\n{popis}" + blok('➕ Přidáno', add) + blok('✏️ Upraveno', mod) + blok('🗑️ Smazáno', rem)
-          txt += f"\n🔗 {ev.get('compare','')}"
           if len(txt) > 1990: txt = txt[:1985] + '…'
           req = urllib.request.Request(os.environ['HOOK'], data=json.dumps({'username':'Změny · Planeta followerů','content':txt,'allowed_mentions':{'parse':[]}}).encode(), headers={'Content-Type':'application/json','User-Agent':'zemefolloweru-actions'})
           urllib.request.urlopen(req)
