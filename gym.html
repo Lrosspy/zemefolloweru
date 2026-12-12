@@ -56,14 +56,25 @@ const wood=(()=>{const c=document.createElement('canvas');c.width=c.height=512;c
 const floorW=new THREE.Mesh(new THREE.PlaneGeometry(RW,RD),new THREE.MeshStandardMaterial({map:wood,roughness:.6}));floorW.rotation.x=-Math.PI/2;floorW.receiveShadow=true;scene.add(floorW);
 const tiles=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#2b2d31';x.fillRect(0,0,256,256);for(let i=0;i<4;i++)for(let j=0;j<4;j++){x.fillStyle=(i+j)%2?'#303237':'#272a2e';x.fillRect(i*64+1,j*64+1,62,62)}const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(4,3);t.encoding=THREE.sRGBEncoding;return t})();
 const mat=new THREE.Mesh(new THREE.PlaneGeometry(9.5,7.5),new THREE.MeshStandardMaterial({map:tiles,roughness:.95}));mat.rotation.x=-Math.PI/2;mat.position.set(2.8,.012,-2.2);mat.receiveShadow=true;scene.add(mat);
-const navy=M(0x2c3445),concrete=M(0x9a9a98,{r:.95}),trim=M(0xb07a45),white=M(0xe9e7e2);
-box(.3,WH,RD+.3,navy,-hw-.15,WH/2,0); // levá vysoká zeď (okna)
-box(RW+.3,WH,.3,navy,-RW/4,WH/2,-hd-.15); // zadní zeď vlevo (tmavá)
-box(RW/2+.3,WH,.3,concrete,RW/4,WH/2,-hd-.15); // zadní zeď vpravo (beton)
-box(.3,WH,RD+.3,concrete,hw+.15,WH/2,0); // pravá vysoká zeď (beton)
+// textury stěn kreslené v kódu (canvas): beton s otvory po bednění, tmavé obkladové panely, omítka
+const ctex=(w,h,draw,rx=1,ry=1)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=THREE.sRGBEncoding;t.anisotropy=4;return t};
+const noise=(x,w,h,n,a)=>{for(let i=0;i<n;i++){const v=Math.random()*255|0;x.fillStyle=`rgba(${v},${v},${v},${a*Math.random()})`;x.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3)}};
+const concTex=ctex(512,512,(x,w,h)=>{x.fillStyle='#a3a29e';x.fillRect(0,0,w,h);
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++){x.fillStyle=`hsl(40,3%,${60+Math.random()*6}%)`;x.fillRect(i*256+2,j*256+2,252,252)}
+  noise(x,w,h,9000,.12);x.strokeStyle='rgba(60,60,58,.45)';x.lineWidth=3;for(let i=0;i<=2;i++){x.beginPath();x.moveTo(i*256,0);x.lineTo(i*256,h);x.stroke();x.beginPath();x.moveTo(0,i*256);x.lineTo(w,i*256);x.stroke()}
+  for(let i=0;i<2;i++)for(let j=0;j<2;j++)for(const [a,b] of[[.18,.18],[.82,.18],[.18,.82],[.82,.82]]){const cx=i*256+a*256,cy=j*256+b*256;x.fillStyle='#6f6e6a';x.beginPath();x.arc(cx,cy,7,0,7);x.fill();x.fillStyle='#55544f';x.beginPath();x.arc(cx,cy,4,0,7);x.fill()}},4,2);
+const navyTex=ctex(512,512,(x,w,h)=>{x.fillStyle='#2c3445';x.fillRect(0,0,w,h);for(let i=0;i<4;i++){x.fillStyle=`hsl(220,22%,${20+Math.random()*4}%)`;x.fillRect(i*128+3,3,122,w-6)}
+  noise(x,w,h,3000,.06);x.fillStyle='rgba(0,0,0,.35)';for(let i=0;i<=4;i++)x.fillRect(i*128-2,0,4,h)},3,1);
+const plasterTex=ctex(256,256,(x,w,h)=>{x.fillStyle='#e9e7e2';x.fillRect(0,0,w,h);noise(x,w,h,4000,.07)},4,1);
+const navy=new THREE.MeshStandardMaterial({map:navyTex,roughness:.7}),concrete=new THREE.MeshStandardMaterial({map:concTex,roughness:.95}),trim=M(0xb07a45),white=new THREE.MeshStandardMaterial({map:plasterTex,roughness:.9});
+box(.3,WH,RD+.6,navy,-hw-.15,WH/2,0); // levá vysoká zeď (okna)
+box(hw+.3,WH,.3,navy,-(hw+.3)/2,WH/2,-hd-.15); // zadní zeď vlevo (tmavá), končí přesně v x=0
+box(hw+.3,WH,.3,concrete,(hw+.3)/2,WH/2,-hd-.15); // zadní zeď vpravo (beton), začíná v x=0 – už se nepřekrývají
+box(.06,WH,.34,trim,0,WH/2,-hd-.15); // lišta na spoji
+box(.3,WH,RD+.6,concrete,hw+.15,WH/2,0); // pravá vysoká zeď (beton)
 box(RW+.6,.12,.36,trim,0,WH,-hd-.15);box(.36,.12,RD+.6,trim,-hw-.15,WH,0);box(.36,.12,RD+.6,trim,hw+.15,WH,0);
 // nízké zdi vpředu s průchodem (pohled dovnitř jako na obrázku)
-box(RW*.55,.7,.3,white,-hw+RW*.275,.35,hd+.15);box(RW*.3,.7,.3,white,hw-RW*.15,.35,hd+.15);box(RW+.3,.08,.36,trim,0,.74,hd+.15);
+box(RW*.55,.7,.3,white,-hw+RW*.275,.35,hd+.15);box(RW*.3,.7,.3,white,hw-RW*.15,.35,hd+.15); // boční zdi jsou delší, takže rohy lícujíbox(RW*.55,.08,.36,trim,-hw+RW*.275,.74,hd+.15);box(RW*.3,.08,.36,trim,hw-RW*.15,.74,hd+.15);
 // okna v levé zdi
 const glass=M(0xcfe6ff,{e:0xbfd8ff,ei:.35,r:.1,m:.1});
 for(const z of[-3.4,1.6]){const g=new THREE.Group();g.position.set(-hw+.02,2.2,z);scene.add(g);box(.05,2.8,2.6,glass,0,0,0,g,false);
@@ -75,17 +86,19 @@ box(4.2,2.2,.05,mirror,2.4,1.7,-hd+.03);box(.05,1.8,2.2,mirror,hw-.03,1.6,-2.6);
 {const g=new THREE.Group();g.position.set(4.6,3.2,-hd+.05);scene.add(g);const f=cyl(.32,.32,.05,white,0,0,0,g,24);f.rotation.x=Math.PI/2;const r=new THREE.Mesh(new THREE.TorusGeometry(.32,.03,6,24),dark);g.add(r);
   const hand=(l,a)=>{const m=box(.03,l,.02,black,0,l/2,.04,new THREE.Group());m.parent.rotation.z=a;g.add(m.parent)};hand(.2,-.6);hand(.26,1.9)}
 // strop: příhradové nosníky, vzduchotechnika, lampy
-for(const z of[-3,1.5]){const g=new THREE.Group();g.position.set(-1,WH-.25,z);scene.add(g);box(RW-.4,.08,.08,steel,0,.18,0,g);box(RW-.4,.08,.08,steel,0,-.18,0,g);
+for(const z of[-3,1.5]){const g=new THREE.Group();g.position.set(0,WH-.25,z);scene.add(g);box(RW-.1,.08,.08,steel,0,.18,0,g);box(RW-.1,.08,.08,steel,0,-.18,0,g);
   for(let i=0;i<20;i++){const b=box(.05,.42,.05,steel,-RW/2+.4+i*.8,0,0,g);b.rotation.z=i%2?.8:-.8}}
-{const d=cyl(.32,.32,RW-2,M(0xd0d4d8,{m:.4,r:.4}),-1,WH-.8,-.6);d.rotation.z=Math.PI/2}
+{const d=cyl(.32,.32,RW-.1,M(0xd0d4d8,{m:.4,r:.4}),0,WH-.8,-.6);d.rotation.z=Math.PI/2} // vzduchotechnika od zdi ke zdi
 for(const [x,z] of[[-4,-3],[0,-3],[3.5,-3],[-4,1.5],[0,1.5],[3.5,1.5]]){cyl(.01,.01,.6,dark,x,WH-.55,z);const sh=new THREE.Mesh(new THREE.ConeGeometry(.28,.25,14,1,true),M(0x9aa0a8,{m:.6,r:.4}));sh.position.set(x,WH-.95,z);scene.add(sh);
   const bulb=new THREE.Mesh(new THREE.SphereGeometry(.08,8,6),M(0xfff3d0,{e:0xffe6a8,ei:1.5}));bulb.position.set(x,WH-1.05,z);scene.add(bulb)}
 const lamp1=new THREE.PointLight(0xffe7c4,.6,14,2);lamp1.position.set(-1,WH-1.2,-1);scene.add(lamp1);
 
 // ---------- vybavení (kolize: AABB [x1,x2,z1,z2]) ----------
 const SOLID=[];const solid=(x,z,w,d)=>SOLID.push([x-w/2,x+w/2,z-d/2,z+d/2]);
+const beltTex=ctex(64,256,(x,w,h)=>{x.fillStyle='#1c1d21';x.fillRect(0,0,w,h);x.fillStyle='#34363c';for(let i=0;i<h;i+=16)x.fillRect(0,i,w,5);noise(x,w,h,400,.15)},1,3);
+const beltMat=new THREE.MeshStandardMaterial({map:beltTex,roughness:.9});
 function treadmill(x,z){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.PI*.5;scene.add(g);
-  box(.9,.18,2,dark,0,.12,0,g);box(.75,.03,1.8,black,0,.22,0,g);for(const s of[-1,1]){const p=box(.07,1.2,.07,steel,s*.42,.75,-.85,g);p.rotation.x=-.15;box(.07,.07,.5,steel,s*.42,1.12,-.62,g)}
+  box(.9,.18,2,dark,0,.12,0,g);box(.75,.03,1.8,beltMat,0,.22,0,g);for(const s of[-1,1]){const p=box(.07,1.2,.07,steel,s*.42,.75,-.85,g);p.rotation.x=-.15;box(.07,.07,.5,steel,s*.42,1.12,-.62,g)}
   box(.95,.35,.18,dark,0,1.38,-.98,g).rotation.x=-.5;box(.55,.22,.02,M(0x3a8dff,{e:0x2a6aff,ei:.8}),0,1.42,-.92,g).rotation.x=-.5;solid(x,z,2.1,1)}
 treadmill(-6.3,-1.5);treadmill(-6.3,.8);
 {const g=new THREE.Group();g.position.set(-4.2,0,-4);g.rotation.y=.4;scene.add(g); // rotoped
@@ -153,6 +166,7 @@ function step(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;
   const a=Math.min(1,P.spd/2.4);P.ph+=dt*P.spd*2.8;const sw=Math.sin(P.ph)*.6*a;
   hero.legs[0].hip.rotation.x=sw;hero.legs[1].hip.rotation.x=-sw;hero.legs[0].knee.rotation.x=Math.max(0,-Math.cos(P.ph))*.8*a;hero.legs[1].knee.rotation.x=Math.max(0,Math.cos(P.ph))*.8*a;
   hero.arms[0].sp.rotation.x=-sw*.8;hero.arms[1].sp.rotation.x=sw*.8;hero.body.position.y=.95+Math.abs(Math.sin(P.ph))*.04*a+Math.sin(t*2)*.005;
+  beltTex.offset.y=(beltTex.offset.y+dt*1.6)%1; // pás se točí
   scene.traverse(o=>{if(o.userData.swing)o.rotation.z=Math.sin(t*1.3+o.userData.swing)*.04});
   cam.position.set(P.x+Math.sin(camYaw)*camDist*.75,camDist*.72,P.z+Math.cos(camYaw)*camDist*.75);cam.lookAt(P.x,1,P.z);
   ren.render(scene,cam);requestAnimationFrame(step)}
