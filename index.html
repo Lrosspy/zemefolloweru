@@ -5595,7 +5595,7 @@ const adm={el:document.getElementById('admin'),login:document.getElementById('ad
 try{const t=JSON.parse(sessionStorage.getItem('planeta-admin')||'null');if(t&&(t.exp>Date.now()||t.google)){adm.token=t.token;adm.exp=t.exp;adm.refresh=t.refresh;adm.google=!!t.google}}catch(_){}
 const $id=id=>document.getElementById(id);
 // Role v panelu: hlavní admin (vše) nebo moderátor (omezený panel). Skutečná omezení hlídají pravidla Firebase.
-const OWNER_MAIL='sepijakzubiks@gmail.com',MOD_MAILS=['kuricreel@gmail.com'];
+const OWNER_MAIL='sepijakzubiks@gmail.com',MOD_MAILS=['kuricreel@gmail.com','vrbkova.lenicka@seznam.cz'];
 function admWho(){try{const p=JSON.parse(atob(adm.token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));return{mail:p.email||'',uid:p.user_id||p.sub||''}}catch(_){return{mail:'',uid:''}}}
 const admRole=()=>{if(!adm.token)return '';const m=admWho().mail;return m===OWNER_MAIL?'owner':MOD_MAILS.includes(m)?'mod':''};
 function admMode(){const mod=admRole()==='mod';
