@@ -46,7 +46,7 @@
       h.body=body;
       if(gl.animations&&gl.animations.length){
         const A=gl.animations;h.mixer=new THREE.AnimationMixer(m);
-        h.clips={idle:findClip(A,['idle']),move:findClip(A,['move','walk','run']),attack:findClip(A,['attack']),
+        h.clips={idle:findClip(A,['idle']),move:findClip(A,['move','walk','run']),attack:findClip(A,['attack']),attacks:A.filter(c=>/attack/i.test(c.name)),
           hit:findClip(A,['hit']),death:findClip(A,['death','die'])};
       }else{
         h.parts={armL:pivot(m,n=>n==='Arm_L'),armR:pivot(m,n=>n==='Arm_R'),jaw:pivot(m,n=>n==='Jaw'),
@@ -83,8 +83,11 @@
     if(!h.ready)return;
     if(h.mixer){ // model s vlastními animacemi
       const C=h.clips;
+      if(e.state!=='wind')h.inWind=false;
       if(e.dead)play(h,C.death||C.hit||C.idle,{once:!!(C.death||C.hit),fade:.1});
-      else if(e.state==='wind'&&C.attack)play(h,C.attack,{once:true,fade:.1,ts:C.attack.duration/Math.max(.1,d.atkDur)});
+      else if(e.state==='wind'&&C.attack){ // víc útoků (Attack, Attack2…) se střídá náhodně
+        if(!h.inWind){h.inWind=true;h.atk=C.attacks.length>1?C.attacks[Math.floor(Math.random()*C.attacks.length)]:C.attack}
+        play(h,h.atk,{once:true,fade:.1,ts:h.atk.duration/Math.max(.1,d.atkDur)})}
       else if(f&&C.hit)play(h,C.hit,{once:true,fade:.08});
       else if(e.spd>.15&&C.move)play(h,C.move,{ts:clamp(e.spd/Math.max(.3,(d.walk||1)*1.5),.6,2.5)});
       else play(h,C.idle||C.move);

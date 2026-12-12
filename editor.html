@@ -104,7 +104,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/modifiers/SimplifyModifier.js"></script>
 <script src="dprops.js?v=20261211a"></script>
 <script src="dtex.js?v=20261205d"></script>
-<script src="monsters.js?v=20261211b"></script>
+<script src="monsters.js?v=20261212b"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -580,8 +580,8 @@ function mobObj(id){
   if(!M){g.add(new THREE.Mesh(new THREE.BoxGeometry(.6,.6,.6),mat(0xff00ff)));return out}
   const L=M.look||{},col=L.color||0xd8cfb6;
   if(L.body==='glb'){
-    if(MOBGLB[id]){const c=MOBGLB[id].clone();c.rotation.y=Math.PI;g.add(c)} // model kouká do −Z, ve hře se kouká do +Z
-    else{if(!MOBLOAD[id]){MOBLOAD[id]=1;new THREE.GLTFLoader().load(L.model,gl=>{gl.scene.traverse(o=>{if(o.isMesh)o.userData.keep=true});MOBGLB[id]=gl.scene;rebuild();makeGhost()},undefined,e=>{console.warn(e);toast('Model příšery „'+M.name+'“ se nenačetl')})}
+    if(MOBGLB[id]){const c=THREE.SkeletonUtils?THREE.SkeletonUtils.clone(MOBGLB[id]):MOBGLB[id].clone();c.rotation.y=L.faceZ?0:Math.PI;g.add(c)} // model kouká do −Z, ve hře se kouká do +Z
+    else{if(!MOBLOAD[id]){MOBLOAD[id]=1;new THREE.GLTFLoader().load(L.model,gl=>{gl.scene.traverse(o=>{if(o.isMesh)o.userData.keep=true});{const sc=gl.scene,bb=new THREE.Box3().setFromObject(sc),h=bb.max.y-bb.min.y;if(h>0){const k=(L.height||2)/h;sc.scale.setScalar(k);bb.setFromObject(sc);sc.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2)}}MOBGLB[id]=gl.scene;rebuild();makeGhost()},undefined,e=>{console.warn(e);toast('Model příšery „'+M.name+'“ se nenačetl')})}
       const m=new THREE.Mesh(new THREE.CylinderGeometry(.6,.6,L.height||2,12),mat(0x66ccff,{transparent:true,opacity:.4}));m.position.y=(L.height||2)/2;g.add(m)}
   }else{
     if(L.body==='slime'){const b=new THREE.Mesh(new THREE.BoxGeometry(1,.9,1),mat(col,{transparent:true,opacity:.7}));b.position.y=.45;g.add(b)}

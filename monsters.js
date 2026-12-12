@@ -97,6 +97,11 @@ window.MONSTERS={
     windup:1.0,atkDur:1.5,cooldown:1.8,respawn:120,scale:1.45,radius:.8,dropFrom:'strážce pokladu',
     look:{body:'golem',color:0x6b5a2a,lava:0xffc83a,light:true}
   },
+  brute_knight:{ // obrněný rytíř s mečem (model od uživatele, zmenšený na 32 tis. trojúhelníků; animace Idle/Walk/Attack/Attack2/Hit/Death z 12. 12. 2026)
+    name:'Brutální rytíř',hp:320,dmg:18,speed:1.9,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
+    windup:.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:.6,
+    look:{body:'glb',model:'models/mob-brutalni-rytir.glb',faceZ:true,height:2.6,barY:3}
+  },
   pirate_captain:{ // BOSS: přízračný kapitán „Černá vdova“ – vstane ze svého hrobu, dvě šavle, přivolává posádku
     name:'Kapitán Černá vdova',hp:1400,dmg:24,speed:2.4,walk:.8,aggro:11,leash:22,range:1.9,reach:2.6,
     windup:.75,atkDur:1.15,cooldown:1.2,respawn:1e9,scale:1,radius:.7,boss:true,dropFrom:'kapitána',
