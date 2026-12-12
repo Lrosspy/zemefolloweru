@@ -4,6 +4,11 @@ name: Změny na serveru → Discord
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'Commit, o kterém poslat zprávu dodatečně'
+        required: true
 jobs:
   discord:
     runs-on: ubuntu-latest
@@ -12,6 +17,8 @@ jobs:
         env:
           HOOK: ${{ secrets.DISCORD_ZMENY }}
           EVENT: ${{ toJson(github.event) }}
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
           if [ -z "$HOOK" ]; then echo "Chybí secret DISCORD_ZMENY, nic neposílám"; exit 0; fi
           echo "$EVENT" > ev.json
@@ -19,14 +26,30 @@ jobs:
           import json, os, urllib.request
           ev = json.load(open('ev.json'))
           commits = ev.get('commits') or []
+          sha = (ev.get('inputs') or {}).get('sha')
+          if sha: commits = [{'id': sha}]
           if not commits: raise SystemExit
-          # kontrola followerů (followers.json) se do novinek nepíše
+          # seznam souborů z GitHubu (v události push nebývá); kontrola followerů (followers.json) se do novinek nepíše
           SKIP = ('followers.json',)
-          commits = [c for c in commits if any(f not in SKIP for f in c.get('added', []) + c.get('modified', []) + c.get('removed', []))]
-          if not commits: raise SystemExit
+          def api(path):
+              rq = urllib.request.Request('https://api.github.com/repos/' + os.environ['REPO'] + path, headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'User-Agent': 'zemefolloweru-actions'})
+              return json.load(urllib.request.urlopen(rq))
           add, mod, rem = [], [], []
+          def files_of(sha):
+              out = []
+              for f in api('/commits/' + sha).get('files', []):
+                  st = f.get('status'); n = f['filename']
+                  if st == 'renamed': out += [('removed', f.get('previous_filename', '')), ('added', n)]
+                  else: out.append(({'added': 'added', 'removed': 'removed'}.get(st, 'modified'), n))
+              return out
+          keep = []
           for c in commits:
-              add += [f for f in c.get('added', []) if f not in SKIP]; mod += [f for f in c.get('modified', []) if f not in SKIP]; rem += [f for f in c.get('removed', []) if f not in SKIP]
+              fl = [(st, n) for st, n in files_of(c['id']) if n and n not in SKIP]
+              if not fl: continue
+              keep.append(c)
+              for st, n in fl: {'added': add, 'modified': mod, 'removed': rem}[st].append(n)
+          commits = keep
+          if not commits: print('Jen kontrola followerů – nic neposílám'); raise SystemExit
           def uniq(l): return list(dict.fromkeys(l))
           add, rem = uniq(add), uniq(rem)
           mod = [f for f in uniq(mod) if f not in add and f not in rem]
@@ -47,6 +70,8 @@ jobs:
               
           nove_assety = [f for f in add if f.lower().endswith(ASSET)]
           hlav = '🆕 **Nové assety na serveru!**' if nove_assety else '🛠️ **Úprava serveru**'
+          for c in commits:
+              if not c.get('message'): c['message'] = api('/commits/' + c['id'])['commit']['message']
           popis = '\n'.join('• ' + (c.get('message') or '').split('\n')[0][:180] for c in commits[-8:])
           if len(commits) > 8: popis = f'• … a {len(commits)-8} starších změn\n' + popis
           txt = f"{hlav}\n{popis}" + blok('➕ Přidáno', add) + blok('✏️ Upraveno', mod) + blok('🗑️ Smazáno', rem)
