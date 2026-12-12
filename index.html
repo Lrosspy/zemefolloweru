@@ -439,6 +439,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
   <label class="set-row"><input type="checkbox" id="setSites" checked><span>Ukazovat názvy staveb</span></label>
   <label class="set-row"><input type="checkbox" id="setChat" checked><span>Ukazovat chat</span></label>
   <label class="set-row"><input type="checkbox" id="setBoard" checked><span>Ukazovat žebříček levelů</span></label>
+  <label class="set-row" id="setGodRow" style="display:none"><input type="checkbox" id="setGod"><span>🛡️ Nesmrtelnost v dungeonech (jen admin)</span></label>
   <label class="set-row set-q"><span>Kvalita grafiky</span><select id="setQuality"><option value="auto">Automaticky</option><option value="high">Vysoká</option><option value="mid">Střední</option><option value="low">Nízká</option></select></label>
 </div>
 <section class="boss-mg" id="bossMg" hidden aria-labelledby="bossTitle">
@@ -5619,6 +5620,8 @@ $id('setNicks').onchange=e=>{setv.nicks=e.target.checked;setApply()};
 $id('setSites').onchange=e=>{setv.sites=e.target.checked;setApply()};
 $id('setChat').onchange=e=>{setv.chat=e.target.checked;setApply()};
 $id('setBoard').onchange=e=>{setv.board=e.target.checked;setApply()};
+{const g=$id('setGod'),row=$id('setGodRow'),K='planeta-nesmrtelnost';const sync=()=>{row.style.display=String(meId||'').toLowerCase()==='lubikosuch'?'':'none';try{g.checked=localStorage.getItem(K)==='1'}catch(_){}};
+  g.onchange=()=>{try{localStorage.setItem(K,g.checked?'1':'0')}catch(_){}toast(g.checked?'🛡️ Nesmrtelnost v dungeonech zapnutá.':'Nesmrtelnost v dungeonech vypnutá.')};sync();setInterval(sync,2000)}
 $id('setQuality').onchange=e=>{setv.quality=e.target.value;setApply()};
 $id('setBtn').onclick=()=>{const p=$id('setPanel'),open=p.hidden;p.hidden=!open;$id('setBtn').setAttribute('aria-expanded',String(open))};
 addEventListener('pointerdown',e=>{const p=$id('setPanel');if(!p.hidden&&!p.contains(e.target)&&!$id('setBtn').contains(e.target)){p.hidden=true;$id('setBtn').setAttribute('aria-expanded','false')}},true);

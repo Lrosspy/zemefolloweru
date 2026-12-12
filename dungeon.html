@@ -73,6 +73,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 .edb{min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid #6d5a2c;background:#1d160d;color:#f4e3b5;font:700 13px 'Nunito Sans',sans-serif;text-align:left;cursor:pointer}
 .edb.on{background:#e9c46a;color:#1d160d}.edb:focus-visible{outline:3px solid #7ff2dc}
 .edinfo{margin:0;font-size:13px;color:#d9cfb8;min-height:54px}.edrow{display:flex;gap:6px;flex-wrap:wrap}.edrow .btn{min-height:40px;padding:6px 10px;font-size:13px}
+#godBtn.on{background:#7ff2dc;color:#062a24}
 #edBtn.on{background:#e9c46a;color:#1d160d}
 @media (max-width:600px){.invg{grid-template-columns:minmax(0,1fr)}.tools{max-width:70vw}.tools button{padding:6px 10px;font-size:13px}}
 </style>
@@ -93,6 +94,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
   <div class="hpw" role="meter" aria-label="Životy"><i id="hpBar"></i><em id="hpTxt"></em></div>
   <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
 <nav class="tools">
+  <button id="godBtn" type="button" hidden>🛡️ Nesmrtelnost: vyp</button>
   <button id="flyBtn" type="button" hidden>✈️ Létání (V)</button>
   <button id="healBtn" type="button" hidden>❤️ Uzdravit</button>
   <button id="edBtn" type="button" hidden>🔨 Stavění (B)</button>
@@ -1047,6 +1049,7 @@ function doHits(c){
 }
 let blockAmt=0;
 function hurtPlayer(n,e){
+  if(godOn()){pop(hero.g.position.clone().setY(2),'🛡️','#7ff2dc');return} // nesmrtelnost jen pro admina (zapíná se tlačítkem nebo v nastavení na planetě)
   if(st.dead||paused()||ed.on||st.fly)return;
   const g=st.gear,bl=(ITEMS[g.shield]||{}).block||0,def=(ITEMS[g.gloves]||{}).def||0,ps=hero.g.position.clone().setY(2);
   if(blockAmt>.5&&e){ // pravé tlačítko: krytí funguje proti úderům zepředu
@@ -1480,6 +1483,13 @@ function toggleFly(){
   toast('🚶 Létání vypnuto.');
 }
 $('flyBtn').onclick=toggleFly;
+// ---------- nesmrtelnost jen pro admina (lubikosuch) – stejné nastavení jako na planetě ----------
+const GOD_KEY='planeta-nesmrtelnost';
+function godOn(){try{return !!st.isAdmin&&localStorage.getItem(GOD_KEY)==='1'}catch(_){return false}}
+function godSync(){const b=$('godBtn');if(!b)return;b.hidden=!st.isAdmin;const on=godOn();b.textContent='🛡️ Nesmrtelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
+$('godBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(GOD_KEY)!=='1';localStorage.setItem(GOD_KEY,on?'1':'0')}catch(_){}godSync();toast(on?'🛡️ Nesmrtelnost zapnutá – nic ti neubere HP.':'Nesmrtelnost vypnutá.')};
+setInterval(godSync,1000);
+
 $('healBtn').onclick=()=>{$('healBtn').blur();if(!canEdit())return;if(st.dead){toast('Mrtvého uzdravit nejde – počkej na oživení.');return}st.hp=st.hpMax;hud();saveHp(true);toast('❤️ Uzdraveno: '+st.hpMax+' HP');try{cv.focus()}catch(_){}}; // admin: doplnit životy
 // truhla z poraženého bosse: poprvé Lávová golemová vesta + 100 stříbrných (/dungeonwin/<nick>, zapisuje se jednou)
 const RUNS_MAX=5,runDay=()=>Math.floor((now()-18000000)/86400000);
