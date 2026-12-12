@@ -1181,6 +1181,15 @@ async function monsterDrop(e){
 }
 const RARITY_N={common:'Základní',uncommon:'Obyčejný',rare:'Vzácný',epic:'Epický',legend:'Legendární'};
 
+// příšery neprochází skrz sebe: nevkročí do jiné a překrývající se od sebe odtlačí → řadí se za sebou
+const mobLive=e=>!e.dead&&!(e.d.rise&&!e.risen)&&e.g&&e.g.visible!==false;
+function mobBlock(e,x,z){for(const o of enemies){if(o===e||!mobLive(o))continue;const r=(e.rad||.4)+(o.rad||.4),ox=o.g.position.x,oz=o.g.position.z,dn=Math.hypot(x-ox,z-oz);
+  if(dn<r&&dn<Math.hypot(e.g.position.x-ox,e.g.position.z-oz))return true}return false}
+function mobSeparate(){for(let i=0;i<enemies.length;i++){const a=enemies[i];if(!mobLive(a))continue;for(let j=i+1;j<enemies.length;j++){const b=enemies[j];if(!mobLive(b))continue;
+  const pa=a.g.position,pb=b.g.position;let dx=pb.x-pa.x,dz=pb.z-pa.z,d=Math.hypot(dx,dz);const r=(a.rad||.4)+(b.rad||.4);if(d>=r)continue;
+  if(d<1e-4){dx=Math.random()-.5;dz=Math.random()-.5;d=Math.hypot(dx,dz)}const push=Math.min(.08,(r-d)/2),ux=dx/d*push,uz=dz/d*push;
+  const wa=a.d.boss?.2:1,wb=b.d.boss?.2:1,k=wa+wb; // boss se odtlačí míň
+  if(free(pa.x-ux*2*wa/k,pa.z-uz*2*wa/k)){pa.x-=ux*2*wa/k;pa.z-=uz*2*wa/k}if(free(pb.x+ux*2*wb/k,pb.z+uz*2*wb/k)){pb.x+=ux*2*wb/k;pb.z+=uz*2*wb/k}}}}
 function enemyStep(e,dt,t){
   FY=(e.y0||0)+.4;if(!e.dead&&Math.abs((e.y0||0)-hero.g.position.y)>3.5)return;
   const g=e.g,d=e.d,p=hero.g.position;
@@ -1213,7 +1222,7 @@ function enemyStep(e,dt,t){
     const vx=w_.x-g.position.x,vz=w_.z-g.position.z,l=Math.hypot(vx,vz)||1,s=e.spd*dt;
     g.rotation.y=lerpA(g.rotation.y,Math.atan2(vx,vz),dt*8);
     const nx=g.position.x+vx/l*s,nz=g.position.z+vz/l*s;
-    const okE=(x,z)=>free(x,z)&&Math.hypot(x-p.x,z-p.z)>=Math.min((e.rad||.4)+.3,Math.hypot(g.position.x-p.x,g.position.z-p.z));
+    const okE=(x,z)=>free(x,z)&&Math.hypot(x-p.x,z-p.z)>=Math.min((e.rad||.4)+.3,Math.hypot(g.position.x-p.x,g.position.z-p.z))&&!mobBlock(e,x,z);
     if(okE(nx,nz)){g.position.x=nx;g.position.z=nz}else if(okE(nx,g.position.z))g.position.x=nx;else if(okE(g.position.x,nz))g.position.z=nz;else e.wt=0;
     if(Math.hypot(tx-g.position.x,tz-g.position.z)>(e.rad||.4)+1)MobNav.track(e,Math.hypot(g.position.x-ox,g.position.z-oz),s,dt);}
   g.position.y=groundAt(g.position.x,g.position.z);
@@ -1576,7 +1585,7 @@ function loop(){
   if(hero.blockShield){hero.blockShield.visible=blockAmt>.5;hero.armShield.visible=blockAmt<=.5}
   if(st.dead){st.deadT+=dt;hero.g.rotation.x=-Math.min(1.45,st.deadT*3)}
   trailT+=dt;trailMesh.material.opacity=Math.max(0,.75-trailT*3.4);const ts=1+trailT*.6;trailMesh.scale.set(trailMesh.scale.x<0?-ts:ts,ts,ts);
-  if(!pz&&!ed.on)for(const e of enemies)enemyStep(e,dt,t);
+  if(!pz&&!ed.on)for(const e of enemies)enemyStep(e,dt,t);mobSeparate();
   edUpdate();
   {const b=enemies.find(e=>e.d.boss&&!e.dead&&e.state!=='idle'&&Math.hypot(p.x-e.g.position.x,p.z-e.g.position.z)<e.d.aggro+4);$('boss').hidden=!b;
     if(b){$('bossN').textContent=b.d.name;$('bossBar').style.width=Math.max(0,b.hp/b.max*100)+'%'}}
