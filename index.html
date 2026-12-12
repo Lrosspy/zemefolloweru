@@ -220,6 +220,7 @@ body.hide-board .lvl-board{display:none!important}
 .inv-who{margin:0 0 12px;font-size:13px;color:var(--ink-dim)}
 .inv-main{display:flex;gap:18px;align-items:flex-start}
 .inv-doll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1;min-width:0}
+.inv-pets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px;margin-bottom:6px}
 .inv-side{width:88px;flex:none;display:flex;flex-direction:column;gap:8px}
 .inv-slot{position:relative;aspect-ratio:1;min-height:56px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.22);background:#1d1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;color:var(--ink);font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .inv-slot .ic{font-size:24px;line-height:1;opacity:.35;filter:grayscale(1)}
@@ -471,6 +472,8 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
     <div class="inv-bag" id="invBag" aria-label="Batoh"></div>
     </div>
     </div>
+    <h3 class="inv-sub">🐾 Mazlíčci <small class="sk-note">u sebe můžeš mít nejvýš 3</small></h3>
+    <div class="inv-pets" id="invPets" aria-label="Nasazení mazlíčci"></div>
     <h3 class="inv-sub" id="invSkillsH">⭐ Vlastnosti postavy <small class="sk-note">každý další bod je o 7 % dražší</small></h3>
     <div class="inv-skills" id="invSkills"></div>
     <p class="inv-detail" id="invDetail" role="status" aria-live="polite">Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.</p>
@@ -4599,7 +4602,7 @@ function shopOpen(){
 // Výkup v obchodě: jen výbava (ne byliny, léky, obilí, chleba). Cena náhodně podle rarity. Zápis: /sold/<nick>/<item>={t,p,c} + /sold/<nick>/last + money (c 's' stříbrné, 'g' zlaté = p*100) nebo diamonds (c 'd').
 const SELL={common:[1,2,'s'],uncommon:[2,4,'s'],rare:[3,6,'s'],epic:[6,12,'s'],legend:[1,2,'g'],divine:[1,2,'d']};
 const SELL_UNIT={s:['stříbrný','stříbrné','stříbrných'],g:['zlatý','zlaté','zlatých'],d:['diamant','diamanty','diamantů']};
-function isGear(k){return !!ITEMS[k]&&ITEMS[k].slot!=='bag'}
+function isGear(k){return !!ITEMS[k]&&ITEMS[k].slot!=='bag'&&ITEMS[k].slot!=='pet'} // mazlíčci se v obchodě neprodávají
 function soldOf(id){try{return (inv.sold||{})[liveKey(id||'')]||{}}catch(_){return {}}}
 const sellRange=k=>{const [a,b,c]=SELL[ITEMS[k].rarity]||SELL.common,u=SELL_UNIT[c];return `${a}–${b} ${b>=5?u[2]:u[1]}`};
 let sellBusy=false,sellArm=null;
@@ -4710,10 +4713,12 @@ const INV_SLOTS=[ // [key, label, empty icon, grid cell 1–12 (3 columns)]
   ['weapon','Zbraň','🗡️',4],['armor','Brnění / vesta','🦺',5],['shield','Štít','🛡️',6],
   ['gloves','Rukavice','🧤',7],['pants','Kalhoty','👖',8],['bracelet','Náramek','⌚',9],
   ['backpack','Batoh','🎒',10],['boots','Boty','🥾',11],['banner','Banner','🚩',12]];
-const INV_BAG=Array.from({length:20},(_,i)=>'bag'+(i+1)); // 10 políček pro každého + až 10 z batohu
+const INV_BAG=Array.from({length:20},(_,i)=>'bag'+(i+1));
+const PET_SLOTS=['pet1','pet2','pet3']; // mazlíčci: max. 3 nasazení (vzácný / epický / legendární) // 10 políček pro každého + až 10 z batohu
 const packOf=id=>{const sv=inv.equip[invKey(id)];if(sv)return sv.backpack&&invOwned(id).includes(sv.backpack)?sv.backpack:null;return invOwned(id).find(k=>(ITEMS[k]||{}).slot==='backpack')||null}; // stejně jako invState (bez uloženého vybavení se nasadí první batoh)
 const invBagN=id=>{try{return 10+((ITEMS[packOf(id)]||{}).slots||0)}catch(_){return 10}}; // 10 políček + políčka z batohu
 const ITEMS={
+  pet_alien:{name:'Mimozemšťan',slot:'pet',icon:'👽',rarity:'epic',stats:'Mazlíček · chodí za tebou po planetě',desc:'Malý zelený mimozemšťan z UFA. Když ho máš nasazeného, cupitá za tebou a mává.'},
   light_sword:{name:'Světlý meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · zářící čepel',desc:'Zářící zlatobílý meč. V dungeonech 3× DMG.'},
   dark_sword:{name:'Temný meč',slot:'weapon',icon:'⚔️',img:'img/temny-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · modrý kouř',desc:'Černý meč s modrým kouřem. V dungeonech 3× DMG.'},
   light_shield:{name:'Světlý štít',slot:'shield',icon:'🛡️',img:'img/svetly-stit.png',rarity:'legend',block:.35,stats:'35 % šance zablokovat úder v dungeonech',desc:'Zlatobílý štít se září. V dungeonech 35 % šance zablokovat úder.'},
@@ -4797,12 +4802,14 @@ function invOwned(id){
   if((inv.dungeonwin||{})[liveKey(id)]&&!own.includes('golem_vest'))own.push('golem_vest'); // výhra z Krypty (Magmový golem)
   for(const b of Object.keys((inv.buys||{})[liveKey(id)]||{}))if(ITEMS[b]&&!own.includes(b))own.push(b); // koupené v obchodě (/buys)
   const dd=(inv.dungeondrop||{})[liveKey(id)]||{};for(const d of Object.keys(dd))if(ITEMS[d]&&!own.includes(d))own.push(d); // kořist z příšer v Kryptě (/dungeondrop)
+  try{if(pets.owners.has(id)&&!own.includes('pet_alien'))own.push('pet_alien')}catch(_){} // mimozemšťan z UFA (/pets)
   const sd=soldOf(id);return own.filter(k=>!(sd[k]&&isGear(k)&&!(dd[k]&&+dd[k].t>+(sd[k].t||0)))); // prodané v obchodě (/sold) už hráč nemá – kromě věci, která znovu padla z příšery
 }
 function invState(id){ // {slot: itemId} with every owned item either worn or in the bag
   const own=invOwned(id),saved=inv.equip[invKey(id)],st={},used=new Set();
-  if(saved)for(const [sl,it] of Object.entries(saved))if(own.includes(it)&&!used.has(it)&&(INV_BAG.includes(sl)||ITEMS[it].slot===sl)){st[sl]=it;used.add(it)}
+  if(saved)for(const [sl,it] of Object.entries(saved))if(own.includes(it)&&!used.has(it)&&(INV_BAG.includes(sl)||ITEMS[it].slot===sl||(ITEMS[it].slot==='pet'&&PET_SLOTS.includes(sl)))){st[sl]=it;used.add(it)}
   for(const it of own){if(used.has(it))continue;const sl=ITEMS[it].slot;
+    if(sl==='pet'){const p=PET_SLOTS.find(x=>!st[x])||INV_BAG.slice(0,invBagN(id)).find(b=>!st[b]);if(p){st[p]=it;used.add(it)}continue} // nový mazlíček jde rovnou k tobě
     const free=!saved&&sl!=='bag'&&!st[sl]?sl:INV_BAG.slice(0,invBagN(id)).find(b=>!st[b]);if(free){st[free]=it;used.add(it)}}
   if(st.shield&&(ITEMS[st.weapon]||{}).twoHand){const sh=st.shield,b=INV_BAG.slice(0,invBagN(id)).find(x=>!st[x]);delete st.shield;if(b)st[b]=sh} // Železný hněv: obouruční, štít jde do batohu
   return st;
@@ -4819,6 +4826,7 @@ async function invLoad(){ // a failed read (network hiccup) must never look like
   const res=await Promise.all(keys.map(k=>fetch(LIVE_DB+'/'+k+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json().then(v=>({ok:true,v})):{ok:false}).catch(()=>({ok:false}))));
   let bad=0;res.forEach((r,i)=>{if(r.ok)inv[dst[i]]=r.v||{};else{bad++;inv[dst[i]]=inv[dst[i]]||{}}});
   if(!bad){inv.loaded=true;invTry=0}else setTimeout(invLoad,Math.min(30000,2000*++invTry));
+  try{petRefresh()}catch(_){}
   try{hatRefresh();heartToast();if(SWORD_OWNER)invRefreshFigs(SWORD_OWNER);if(meId){invRefreshFigs(meId);if(!document.getElementById('inv').hidden)invRender();lvlCard()}}catch(_){}
   return !bad;
 }
@@ -4874,6 +4882,7 @@ function invRender(){
     const [k,l,i]=cells[c];doll.append(invCell(k,l,i,st[k]));
   }
   INV_BAG.forEach((k,n)=>{if(n<invBagN(meId)||st[k])bag.append(invCell(k,'Slot '+(n+1),'＋',st[k]))});
+  {const pe=document.getElementById('invPets');pe.replaceChildren();PET_SLOTS.forEach((k,n)=>pe.append(invCell(k,'Mazlíček '+(n+1),'🐾',st[k])))}
   const m=wallet(meId);document.getElementById('invGold').textContent=m.gold.toLocaleString('cs-CZ');document.getElementById('invSilver').textContent=String(m.silver);document.getElementById('invDia').textContent=m.dia.toLocaleString('cs-CZ');
   skRender();
   document.getElementById('invWho').textContent='@'+meNick.replace(/^@+/,'')+(invOwned(meId).length?'':' · zatím nemáš žádné věci. Brzy je půjde získat ve hře.');
@@ -4884,14 +4893,16 @@ async function invSave(st){
 }
 async function invClick(key){
   const st=invState(meId),item=key.startsWith('mat:')?key.slice(4):st[key],det=document.getElementById('invDetail');
+  if(!item&&PET_SLOTS.includes(key)){det.textContent='Volné místo pro mazlíčka. Mazlíčka sem dáš klepnutím na něj v batohu.';return}
   if(!item){const lbl=(INV_SLOTS.find(x=>x[0]===key)||[0,'Slot v batohu'])[1];det.textContent=INV_BAG.includes(key)?'Volný slot v batohu.':`${lbl}: prázdné. Věc sem dáš klepnutím na ni v batohu.`;return}
   const it=ITEMS[item],next={...st};
   if(it.slot==='bag'){if(it.use==='heal'){medUse();return}if(it.use==='eat'){breadEat();return}det.replaceChildren();const bb=document.createElement('b');bb.textContent=it.name+(it.stack?' ×'+stackN(item):'');det.append(bb,' · '+it.desc);return}
   const nAfter=pack=>10+((ITEMS[pack]||{}).slots||0);
-  if(INV_BAG.includes(key)){const was=next[it.slot];next[it.slot]=item;if(was)next[key]=was;else delete next[key]}
+  if(INV_BAG.includes(key)&&it.slot==='pet'){const p=PET_SLOTS.find(x=>!next[x]);if(!p){det.textContent='🐾 U sebe můžeš mít nejvýš 3 mazlíčky. Nejdřív jednoho klepnutím pošli do batohu.';return}next[p]=item;delete next[key]}
+  else if(INV_BAG.includes(key)){const was=next[it.slot];next[it.slot]=item;if(was)next[key]=was;else delete next[key]}
   else{const lim=it.slot==='backpack'?10:invBagN(meId),free=INV_BAG.slice(0,lim).find(b=>!next[b]);if(!free){det.textContent='Batoh je plný.';return}next[free]=item;delete next[key]}
   if(INV_BAG.slice(nAfter(next.backpack)).some(b=>next[b])){det.textContent='🎒 Nejdřív vyndej věci z políček navíc, jinak by se do menšího batohu nevešly.';return}
-  const saved=inv.equip[invKey(meId)];inv.equip[invKey(meId)]=next;invRender();invRefreshFigs(meId);hatRefresh();
+  const saved=inv.equip[invKey(meId)];inv.equip[invKey(meId)]=next;invRender();invRefreshFigs(meId);hatRefresh();try{petRefresh()}catch(_){}
   det.replaceChildren();const b=document.createElement('b');b.textContent=it.name;const ry=RARITY[it.rarity||'common'],rb=document.createElement('b');rb.textContent=ry.name;rb.style.color=ry.color;det.append(b,' · ',rb,' · '+it.desc+(invWears(meId,item)?' Máš ho na sobě.':' Je v batohu.'));
   if(!await invSave(next)){if(saved)inv.equip[invKey(meId)]=saved;else delete inv.equip[invKey(meId)];invRender();invRefreshFigs(meId);det.textContent='Nepodařilo se uložit. Zkus to znovu.'}
 }
@@ -5009,7 +5020,9 @@ function tangentize(v,n){v.sub(n.clone().multiplyScalar(v.dot(n)));if(v.lengthSq
 
 // ---------- alien pet: walk into the UFO's beam and a little alien follows you ----------
 const PET_KEY=id=>'planeta-pet-'+id;
-function hasPet(){if(!meId)return false;if(pets.loaded)return pets.owners.has(meId);try{return localStorage.getItem(PET_KEY(meId))==='alien'}catch(_){return false}}
+function hasPet(){if(!meId)return false;let own=false;if(pets.loaded)own=pets.owners.has(meId);else try{own=localStorage.getItem(PET_KEY(meId))==='alien'}catch(_){}
+  if(!own)return false;try{return !inv.loaded||invWears(meId,'pet_alien')}catch(_){return true}} // musí být nasazený mezi mazlíčky
+function petRefresh(){if(!play)return;const w=hasPet();if(w&&!play.pet)givePet();else if(!w&&play.pet){playerGroup.remove(play.pet.g);play.pet=null}}
 function makeAlien(){
   const g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const green=new THREE.MeshLambertMaterial({color:'#7be05a',emissive:'#1f5a12',emissiveIntensity:.35,flatShading:true}),black=new THREE.MeshBasicMaterial({color:'#0b0a12'});
@@ -5057,7 +5070,7 @@ function petsLoad(){
   if(!LIVE_DB)return Promise.resolve();
   return fetch(LIVE_DB+'/pets.json?shallow=true').then(r=>r.ok?r.json():null).then(j=>{
     pets.owners=new Set(Object.keys(j||{}).map(k=>k.replace(/-/g,'.')));pets.loaded=true;
-    if(meId&&pets.owners.has(meId)){try{localStorage.setItem(PET_KEY(meId),'alien')}catch(_){}if(play&&!play.pet)givePet()}
+    if(meId&&pets.owners.has(meId)){try{localStorage.setItem(PET_KEY(meId),'alien')}catch(_){}if(play&&!play.pet&&hasPet())givePet()}
   }).catch(()=>{});
 }
 petsLoad();setInterval(petsLoad,60000);
