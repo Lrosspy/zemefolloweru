@@ -1,19 +1,47 @@
-// Dovednosti postavy (styl Shakes & Fidget): body se kupují za stříbrné po jednom, každý další bod je o 7 % dražší.
-// Data: /skills/<nick> = {s,v,o,l,last,t}; ceny v /skillcost/<bod> (stejný vzorec, pravidla podle nich hlídají platbu).
+// Vlastnosti postavy (upgrade systém, verze 2 – 13. 12. 2026)
+// Data: /skills/<nick> = {v:2, s,h,c,d (počet nákupů), cv,dv (krit a úhyb v %), L (level při posledním přepočtu), last, t}
+// Start: Síla 10 (základ ruky), HP 100, krit 1 %, úhyb 0 %. Starý systém (bez v:2) se bere jako vynulovaný.
+// Přírůstek: síla +3 a HP +9, každých 10 nákupů o +1 (síla) / +3 (HP) víc. Krit a úhyb +1 % za nákup, strop 25 %.
+// Cena k-tého nákupu = round(základ × q^(k−1)). Po každém levelu hráče se krit a úhyb násobí 0,95 (krit min 1 %, úhyb min 0 %).
 (function(){
-  const MAX=150,GROW=1.07,BASE=10;
-  const cost=n=>Math.ceil(BASE*Math.pow(GROW,n-1)); // cena n-tého bodu ve stříbrných
-  const dodge=n=>Math.min(.3,n*.003),crit=n=>Math.min(.25,n*.0025);
-  const pct=x=>(Math.round(x*1000)/10).toLocaleString('cs-CZ')+' %';
-  const DEF=[
-    {k:'s',name:'Síla',icon:'💪',info:'víc poškození v boji',txt:n=>`+${n} poškození`},
-    {k:'v',name:'Výdrž',icon:'❤️',info:'víc maximálních životů',txt:n=>`+${n*5} max HP`},
-    {k:'o',name:'Obratnost',icon:'💨',info:'šance vyhnout se zásahu (max 30 %)',txt:n=>`${pct(dodge(n))} úhyb`},
-    {k:'l',name:'Štěstí',icon:'🍀',info:'šance na kritický zásah 2× (max 25 %)',txt:n=>`${pct(crit(n))} kritický zásah`}];
-  const lv=(sk,k)=>Math.max(0,Math.min(MAX,Math.floor(+(sk&&sk[k])||0)));
-  const bonus=sk=>({dmg:lv(sk,'s'),hp:lv(sk,'v')*5,dodge:dodge(lv(sk,'o')),crit:crit(lv(sk,'l'))});
-  const table=()=>{const t={};for(let n=1;n<=MAX;n++)t[n]=cost(n);return t}; // pro zápis /skillcost adminem
+  const MAX=150,CAP=25,DECAY=.95,CRIT0=1,DODGE0=0;
+  const STAT={
+    s:{name:'Síla',icon:'💪',base:10,q:1.12,info:'víc poškození v boji'},
+    h:{name:'HP',icon:'❤️',base:10,q:1.15,info:'víc maximálních životů'},
+    c:{name:'Kritický zásah',icon:'🍀',base:50,q:1.25,info:'šance na 2× poškození (1–25 %)'},
+    d:{name:'Úhyb',icon:'💨',base:50,q:1.25,info:'šance vyhnout se zásahu (0–25 %)'}};
+  const KEYS=['s','h','c','d'];
+  const v2=sk=>!!sk&&sk.v===2;
+  const n=(sk,k)=>v2(sk)?Math.max(0,Math.min(MAX,Math.floor(+sk[k]||0))):0; // počet nákupů
+  const cost=(k,i)=>Math.round(STAT[k].base*Math.pow(STAT[k].q,i-1)); // cena i-tého nákupu ve stříbrných
+  const inc=(k,i)=>k==='s'?3+Math.floor((i-1)/10):k==='h'?9+3*Math.floor((i-1)/10):1; // přírůstek i-tého nákupu
+  const gain=(k,cnt)=>{let g=0;for(let i=1;i<=cnt;i++)g+=inc(k,i);return g};
+  const r2=x=>Math.round(x*100)/100;
+  const cv=sk=>v2(sk)&&sk.cv!=null?Math.max(CRIT0,Math.min(CAP,+sk.cv||0)):CRIT0;   // krit v %
+  const dv=sk=>v2(sk)&&sk.dv!=null?Math.max(DODGE0,Math.min(CAP,+sk.dv||0)):DODGE0; // úhyb v %
+  // přepočet po level-upu: vrátí nový objekt, nebo null, když se nic nemění
+  const decay=(sk,level)=>{
+    if(!v2(sk))return null;const L0=Math.floor(+sk.L||0),L=Math.floor(+level||0);if(!L0||L<=L0)return null;
+    const f=Math.pow(DECAY,L-L0);
+    return {...sk,cv:r2(Math.max(CRIT0,cv(sk)*f)),dv:r2(Math.max(DODGE0,dv(sk)*f)),L};
+  };
+  // nákup: vrátí {next, price} nebo {err}
+  const buy=(sk,k,level)=>{
+    const base=v2(sk)?(decay(sk,level)||sk):{v:2,s:0,h:0,c:0,d:0,cv:CRIT0,dv:DODGE0,L:Math.max(1,Math.floor(+level||1))};
+    const i=n(base,k)+1;if(i>MAX)return {err:'max'};
+    const next={...base,[k]:i,last:k,L:Math.max(Math.floor(+base.L||1),Math.floor(+level||1))};
+    if(k==='c'){if(cv(base)>=CAP)return {err:'max'};next.cv=r2(Math.min(CAP,cv(base)+1))}
+    if(k==='d'){if(dv(base)>=CAP)return {err:'max'};next.dv=r2(Math.min(CAP,dv(base)+1))}
+    return {next,price:cost(k,i)};
+  };
+  const pct=x=>(Math.round(x*100)/100).toLocaleString('cs-CZ')+' %';
+  const txt=(sk,k)=>k==='s'?`Síla ${10+gain('s',n(sk,'s'))} (+${gain('s',n(sk,'s'))} poškození)`:k==='h'?`HP ${100+gain('h',n(sk,'h'))} (+${gain('h',n(sk,'h'))} max HP)`:k==='c'?`${pct(cv(sk))} krit`:`${pct(dv(sk))} úhyb`;
+  const nextTxt=(sk,k)=>k==='c'||k==='d'?'+1 %':`+${inc(k,n(sk,k)+1)}`;
+  const isMax=(sk,k)=>n(sk,k)>=MAX||(k==='c'&&cv(sk)>=CAP)||(k==='d'&&dv(sk)>=CAP);
   const FROM=8.64e15; // vydání: zatím neurčeno (jen admin lubikosuch); s ním se zapne i těžší aréna
   const open=nick=>Date.now()>=FROM||String(nick||'').replace(/^@+/,'')==='lubikosuch';
-  window.SKILLS={FROM,open,MAX,cost,lv,bonus,DEF,table,HP_CAP:250+MAX*5};
+  // bonus do boje (Krypta, Hrobka, aréna); základní krit 1 % jen pro hráče v novém systému nebo po vydání
+  const bonus=sk=>{const on=v2(sk)||Date.now()>=FROM;
+    return {dmg:gain('s',n(sk,'s')),hp:gain('h',n(sk,'h')),crit:on?cv(sk)/100:0,dodge:on?dv(sk)/100:0}};
+  window.SKILLS={FROM,open,MAX,CAP,KEYS,STAT,cost,inc,gain,n,cv,dv,decay,buy,txt,nextTxt,isMax,bonus,HP_CAP:1000};
 })();

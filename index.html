@@ -475,7 +475,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
     </div>
     <h3 class="inv-sub">🐾 Mazlíčci <small class="sk-note">u sebe můžeš mít nejvýš 3</small></h3>
     <div class="inv-pets" id="invPets" aria-label="Nasazení mazlíčci"></div>
-    <h3 class="inv-sub" id="invSkillsH">⭐ Vlastnosti postavy <small class="sk-note">každý další bod je o 7 % dražší</small></h3>
+    <h3 class="inv-sub" id="invSkillsH">⭐ Vlastnosti postavy <small class="sk-note">každý další nákup je dražší · krit a úhyb po každém levelu ×0,95</small></h3>
     <div class="inv-skills" id="invSkills"></div>
     <p class="inv-detail" id="invDetail" role="status" aria-live="polite">Klepni na věc a nasadíš ji, nebo ji uložíš do batohu.</p>
   </div>
@@ -768,7 +768,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
-<script src="skills.js?v=3"></script>
+<script src="skills.js?v=4"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
 (() => {
@@ -4461,33 +4461,41 @@ const wearsShield=id=>{try{return !!id&&invWears(id,'arena_shield')}catch(_){ret
 const dblRoll=()=>{try{return !!meId&&((inv.equip||{})[invKey(meId)]||{}).boots==='arena_boots'&&arenaFloor(meId)>50&&Math.random()<ITEMS.arena_boots.dbl}catch(_){return false}};
 const dblToast=()=>setTimeout(()=>toast('👢 Boty podsvětí: dvojnásobná odměna!'),1600);
 const clothHp=id=>{try{const st=invState(id);return ['pants','gloves','shield','backpack'].reduce((a,sl)=>a+((ITEMS[st[sl]]||{}).hp||0),0)}catch(_){return 0}};
-/* ---------- vlastnosti postavy (skills.js): Síla, Výdrž, Obratnost, Štěstí; body za stříbrné ---------- */
-const sk={all:{},busy:false,loading:false};
+/* ---------- vlastnosti postavy (skills.js v2): Síla, HP, Kritický zásah, Úhyb; nákupy za stříbrné, krit/úhyb ×0,95 po levelu ---------- */
+const sk={all:{},busy:false,loading:false,decaying:false};
 const skOf=id=>sk.all[liveKey(id||'')]||{},skHp=id=>SKILLS.bonus(skOf(id)).hp;
 const skPrice=c=>c>=100?Math.floor(c/100)+' z'+(c%100?' '+c%100+' s':''):c+' s';
 async function skLoad(){if(!meId)return;const k=liveKey(meId);try{const r=await fetch(LIVE_DB+'/skills/'+k+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)sk.all[k]=(await r.json())||{}}catch(_){}skRender()}
+async function skDecay(){ // po level-upu sníží krit a úhyb (×0,95 za každý level) a uloží
+  if(sk.decaying||sk.busy||!acct.user||!meId)return;const k=liveKey(meId),nx=SKILLS.decay(skOf(meId),lvlOf(meId));if(!nx)return;sk.decaying=true;
+  try{nx.t={'.sv':'timestamp'};const tok=await acct.user.getIdToken(),r=await fetch(LIVE_DB+'/skills/'+k+'.json?auth='+encodeURIComponent(tok),{method:'PUT',body:JSON.stringify(nx)});if(r.ok){nx.t=Date.now();sk.all[k]=nx;skRender()}}catch(_){}
+  finally{sk.decaying=false}
+}
 function skRender(){
   const box=document.getElementById('invSkills');if(!box)return;const on=!!meId&&SKILLS.open(meId);box.hidden=!on;document.getElementById('invSkillsH').hidden=!on;if(!on)return;
   if(!(liveKey(meId) in sk.all)&&!sk.loading){sk.loading=true;skLoad().finally(()=>{sk.loading=false})}
   const s=skOf(meId),money=Math.max(0,Math.floor(+inv.money[liveKey(meId)]||0));box.replaceChildren();
-  for(const d of SKILLS.DEF){
-    const n=SKILLS.lv(s,d.k),max=n>=SKILLS.MAX,c=max?0:SKILLS.cost(n+1),row=document.createElement('div');row.className='sk-row';
+  if(SKILLS.decay(s,lvlOf(meId)))skDecay();
+  for(const key of SKILLS.KEYS){
+    const d=SKILLS.STAT[key],cnt=SKILLS.n(s,key),max=SKILLS.isMax(s,key),c=max?0:SKILLS.cost(key,cnt+1),row=document.createElement('div');row.className='sk-row';
     const ic=document.createElement('span');ic.className='sk-ic';ic.textContent=d.icon;
-    const t=document.createElement('span');t.className='sk-t';const b1=document.createElement('b');b1.textContent=`${d.name} ${n}`;const sm=document.createElement('small');sm.textContent=`${d.txt(n)} · ${d.info}`;t.append(b1,sm);
-    const b=document.createElement('button');b.type='button';b.className='sk-buy';b.textContent=max?'MAX':'+1 · '+skPrice(c);
-    b.disabled=max||sk.busy||!acct.user||money<c;b.title=!acct.user?'Přihlas se přes Google':money<c?`Další bod stojí ${skPrice(c)}`:`Koupit 1 bod (${skPrice(c)})`;b.onclick=()=>skBuy(d.k);
+    const t=document.createElement('span');t.className='sk-t';const b1=document.createElement('b');b1.textContent=SKILLS.txt(s,key);const sm=document.createElement('small');sm.textContent=`${cnt}× koupeno · ${d.info}`;t.append(b1,sm);
+    const b=document.createElement('button');b.type='button';b.className='sk-buy';b.textContent=max?'MAX':SKILLS.nextTxt(s,key)+' · '+skPrice(c);
+    b.disabled=max||sk.busy||!acct.user||money<c;b.title=!acct.user?'Přihlas se přes Google':max?'Na maximu':money<c?`Další nákup stojí ${skPrice(c)}`:`Koupit ${SKILLS.nextTxt(s,key)} (${skPrice(c)})`;b.onclick=()=>skBuy(key);
     row.append(ic,t,b);box.append(row)}
 }
 async function skBuy(key){
   if(sk.busy||!acct.user||!meId)return;sk.busy=true;skRender();const det=document.getElementById('invDetail'),k=liveKey(meId);
   try{
-    const [cur,s0]=await Promise.all([acctGet('/money/'+k),acctGet('/skills/'+k)]),s=s0||{},n=SKILLS.lv(s,key)+1,c=SKILLS.cost(n),m=Math.max(0,Math.floor(+cur||0));inv.money[k]=m;
-    if(n>SKILLS.MAX){det.textContent='Tahle vlastnost je na maximu.';return}
-    if(m<c){det.textContent=`Na další bod potřebuješ ${skPrice(c)}.`;return}
-    const next={...s,[key]:n,last:key,t:{'.sv':'timestamp'}},tok=await acct.user.getIdToken();
+    const [cur,s0]=await Promise.all([acctGet('/money/'+k),acctGet('/skills/'+k)]),m=Math.max(0,Math.floor(+cur||0));inv.money[k]=m;
+    const res=SKILLS.buy(s0||{},key,lvlOf(meId));
+    if(res.err){det.textContent='Tahle vlastnost je na maximu.';return}
+    const c=res.price,next=res.next;
+    if(m<c){det.textContent=`Na další nákup potřebuješ ${skPrice(c)}.`;return}
+    next.t={'.sv':'timestamp'};const tok=await acct.user.getIdToken();
     const r=await fetch(LIVE_DB+'/.json?auth='+encodeURIComponent(tok),{method:'PATCH',body:JSON.stringify({['skills/'+k]:next,['money/'+k]:m-c})});
     if(!r.ok){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.';return}
-    next.t=Date.now();sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.DEF.find(x=>x.k===key);det.textContent=`${d.icon} ${d.name} ${n}! Teď máš ${d.txt(n)}.`;
+    next.t=Date.now();sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.STAT[key];det.textContent=`${d.icon} Koupeno! Teď máš ${SKILLS.txt(next,key)}.`;
   }catch(_){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.'}
   finally{sk.busy=false;invRender()}
 }
