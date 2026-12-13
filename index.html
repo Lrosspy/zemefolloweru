@@ -570,7 +570,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
     <p class="inv-who" id="lvlToday"></p>
     <h3 class="inv-sub">Jak získat XP</h3>
     <ul class="lvl-list">
-      <li><b>+5 až +320 XP</b> úkoly od zahradnice v Zahradnictví (3 na výběr, 10 za den)</li>
+      <li><b>+5 až +50 XP</b> úkoly od zahradnice v Zahradnictví</li>
       <li><b>+20 XP</b> první přihlášení za den</li>
       <li><b>+5 XP</b> za každý den, co followuješ @planetafolloweru</li>
       <li><b>až +600 XP</b> za boj s bossem (odznak a údery)</li>
@@ -3865,10 +3865,13 @@ document.getElementById('waterBtn').onclick=()=>{if(water.near&&!water.job)water
 // ---------- gardener's quests: an NPC at the Zahradnictví hands out random watering jobs ----------
 // While a quest runs the player is a "zahradník". It lives only in this page: close it, reload it or sign out and the quest,
 // its progress and the role are gone. Watering gives XP only through finished quests.
-const QUESTS=[{n:2,xp:5},{n:5,xp:10},{n:6,xp:13},{n:8,xp:15},{n:10,xp:20},{n:12,xp:30},{n:15,xp:50},{n:20,xp:90},{n:30,xp:150},{n:45,xp:320}];
-const QUEST_PICK=3; // zahradnice nabídne 3 různé náhodné úkoly, hráč si jeden vybere
+// Update 19. 12. 13:00 (dřív jen admin + moderátor přes AV.on): 10 variant, výběr ze 3, 10 úkolů za den. Do té doby postaru.
+const QUESTS_NEW=[{n:2,xp:5},{n:5,xp:10},{n:6,xp:13},{n:8,xp:15},{n:10,xp:20},{n:12,xp:30},{n:15,xp:50},{n:20,xp:90},{n:30,xp:150},{n:45,xp:320}];
+const QUESTS_OLD=[{n:2,xp:5},{n:5,xp:10},{n:8,xp:15},{n:10,xp:20},{n:15,xp:50}];
+const questNew=()=>{try{return !!(window.AV&&AV.on())}catch(_){return false}};
+const questList=()=>questNew()?QUESTS_NEW:QUESTS_OLD,questPick=()=>questNew()?3:1,questMax=()=>questNew()?10:5;
 const quest={active:null,offer:null,near:false};
-const QUEST_DAY_MAX=10; // finished quests per player per day (resets at midnight UTC)
+
 function questsToday(){
   if(!meId)return 0;const day=xpDay(),k=liveKey(meId),e=xp.earned[k];let n=e&&e.day===day?(+e.q||0):0;
   try{const l=JSON.parse(localStorage.getItem('planeta-quests-'+k)||'null');if(l&&l.day===day)n=Math.max(n,+l.n||0)}catch(_){}
@@ -3895,7 +3898,7 @@ function questUi(){
   const a=quest.active,chip=document.getElementById('questChip'),line=document.getElementById('meQuest');
   const txt=a?`🌱 Zahradník · zalito ${a.done}/${a.n} · odměna ${a.xp} XP`:'';
   chip.hidden=line.hidden=!a;chip.textContent=line.textContent=txt;
-  if(questNpc){const m=questNpc.getObjectByName('questMark');if(m)m.visible=!a&&questsToday()<QUEST_DAY_MAX}
+  if(questNpc){const m=questNpc.getObjectByName('questMark');if(m)m.visible=!a&&questsToday()<questMax()}
   meTag.textContent=a?'TY · 🌱 zahradník':'TY';questHat();
 }
 function questHatMesh(){
@@ -3919,15 +3922,15 @@ function questOpen(){
   const btn=(t,cls,fn)=>{const b=document.createElement('button');b.type='button';if(cls)b.className=cls;b.textContent=t;b.onclick=fn;act.append(b);return b};
   if(quest.active){
     const a=quest.active;say.replaceChildren('Jak to jde? Zatím jsi zalil ',Object.assign(document.createElement('b'),{textContent:`${a.done} z ${a.n}`}),' záhonků. Kytky u domů čekají!');
-    const pr=document.createElement('p');pr.className='inv-who';pr.textContent=`Dnes splněno ${questsToday()}/${QUEST_DAY_MAX} úkolů · po tomhle ještě ${Math.max(0,QUEST_DAY_MAX-questsToday()-1)}×`;say.append(pr);
+    const pr=document.createElement('p');pr.className='inv-who';pr.textContent=`Dnes splněno ${questsToday()}/${questMax()} úkolů · po tomhle ještě ${Math.max(0,questMax()-questsToday()-1)}×`;say.append(pr);
     btn('Pokračovat','primary',questClose);btn('Vzdát úkol','',()=>{questDrop();toast('Úkol jsi vzdal. Roli zahradníka už nemáš.');questClose()});
-  }else if(questsToday()>=QUEST_DAY_MAX){
-    say.replaceChildren('Děkuju, dneska jsi mi pomohl už ',Object.assign(document.createElement('b'),{textContent:QUEST_DAY_MAX+'×'}),'. Další úkoly mám zase zítra!');
+  }else if(questsToday()>=questMax()){
+    say.replaceChildren('Děkuju, dneska jsi mi pomohl už ',Object.assign(document.createElement('b'),{textContent:questMax()+'×'}),'. Další úkoly mám zase zítra!');
     btn('Zavřít','primary',questClose);
   }else{
-    if(!quest.offer){const pool=QUESTS.slice();quest.offer=[];while(quest.offer.length<QUEST_PICK&&pool.length)quest.offer.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);quest.offer.sort((x,y)=>x.n-y.n)}
-    say.replaceChildren('Ahoj! Kytky po městě usychají. Vyber si, kolik záhonků u domů zaliješ, a dám ti za to ',Object.assign(document.createElement('b'),{textContent:'XP'}),'.');
-    const pr=document.createElement('p');pr.className='inv-who';pr.textContent=`Dnes splněno ${questsToday()}/${QUEST_DAY_MAX} úkolů · můžeš ještě ${QUEST_DAY_MAX-questsToday()}×`;say.append(pr);
+    if(!quest.offer){const pool=questList().slice();quest.offer=[];while(quest.offer.length<questPick()&&pool.length)quest.offer.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);quest.offer.sort((x,y)=>x.n-y.n)}
+    say.replaceChildren(questNew()?'Ahoj! Kytky po městě usychají. Vyber si, kolik záhonků u domů zaliješ, a dám ti za to ':'Ahoj! Kytky po městě usychají. Zalij záhonky u domů a dám ti za to ',Object.assign(document.createElement('b'),{textContent:'XP'}),'.');
+    const pr=document.createElement('p');pr.className='inv-who';pr.textContent=`Dnes splněno ${questsToday()}/${questMax()} úkolů · můžeš ještě ${questMax()-questsToday()}×`;say.append(pr);
     for(const o of quest.offer)btn(`🌱 Zalij ${o.n}× záhonek · ${o.xp} XP`,'primary q-pick',()=>{quest.active={...o,done:0};quest.offer=null;questUi();questClose();toast(`🌱 Jsi zahradník! Zalij ${o.n}× záhonek.`);if(!play&&!playBtn.hidden)startPlay()});
     btn('Teď ne','',questClose);
   }
@@ -3937,7 +3940,7 @@ function questClose(){document.getElementById('questBox').hidden=true}
 function questDrop(){quest.active=null;quest.offer=null;questUi()}
 function questWatered(){
   const a=quest.active;if(!a)return;a.done++;
-  if(a.done>=a.n){quest.active=null;questCount();questUi();xpGain(a.xp,'úkol');const left=QUEST_DAY_MAX-questsToday();toast(`🌸 Úkol splněn! +${a.xp} XP. `+(left>0?`Dnes ještě ${left}× můžeš za zahradnicí.`:'Na dnešek máš u zahradnice hotovo.'))}
+  if(a.done>=a.n){quest.active=null;questCount();questUi();xpGain(a.xp,'úkol');const left=questMax()-questsToday();toast(`🌸 Úkol splněn! +${a.xp} XP. `+(left>0?`Dnes ještě ${left}× můžeš za zahradnicí.`:'Na dnešek máš u zahradnice hotovo.'))}
   else{questUi();waterSay(`💧 Zalito ${a.done}/${a.n}`)}
 }
 function updateQuest(){ // in play mode: offer a button when standing next to the gardener
