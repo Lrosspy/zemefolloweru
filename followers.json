@@ -1,6 +1,6 @@
 {
- "updated": 1797181443350,
- "changedAt": 1796987643391,
+ "updated": 1797186123272,
+ "changedAt": 1797186123272,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2373,6 +2373,11 @@
    "id": "jaroslav_mil_2004",
    "name": "@jaroslav_mil_2004",
    "at": 1796987643391
+  },
+  {
+   "id": "yamal_for_rever",
+   "name": "@yamal_for_rever",
+   "at": 1797186123272
   }
  ]
 }
