@@ -434,7 +434,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
   </div>
 </div>
 
-<button class="admin-key" id="adminKey" type="button" aria-label="Admin panel">🔑</button>
+<button class="admin-key" id="adminKey" type="button" aria-label="Admin panel" hidden>🔑</button>
 <button class="set-btn" id="setBtn" type="button" aria-label="Nastavení" aria-expanded="false" aria-controls="setPanel"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 <div class="set-panel card" id="setPanel" hidden role="group" aria-labelledby="setTitle">
   <b id="setTitle">Nastavení</b>
@@ -3513,6 +3513,7 @@ const ROLE_TEXT={
   paramedic:'Jsi záchranář/ka 🚑 v nemocnici.'
 };
 function applyMe(flyThere){
+  try{keyVis()}catch(_){}
   if(meFig){meFig.scale.setScalar(1);meFig.remove(meMarker);meFig=null}
   meTag.hidden=true;playBtn.hidden=true;
   document.getElementById('invBtn').hidden=!meId;arenaVis();lvlCard();
@@ -5747,6 +5748,10 @@ function adminShow(){adm.el.hidden=false;
   if(adm.token&&!admRole()){adm.token=null;adm.refresh=null;try{sessionStorage.removeItem('planeta-admin')}catch(_){}try{if(adm.google&&window.firebase&&firebase.apps.length&&!acct.user)firebase.auth().signOut()}catch(_){}adm.google=false;adm.login.hidden=false;adm.stats.hidden=true;adm.msg.textContent='Tenhle účet nemá přístup do admin panelu.';return}
   const ok=!!adm.token;if(ok)adm.msg.textContent='';adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad();modLog('🔑 otevřel moderátorský panel','panel')}else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
+// klíč vidí jen admin a moderátoři (podle nicku ve hře nebo platného přihlášení do panelu); ostatním je schovaný
+const KEY_NICKS=['lubikosuch','j.kuric_','lenin.6674'];
+function keyVis(){const n=String(meId||'').toLowerCase();$id('adminKey').hidden=!(KEY_NICKS.includes(n)||admRole())}
+keyVis();setInterval(keyVis,5000);
 $id('adminEditor').onclick=()=>{modLog('⚒️ otevřel editor dungeonů');setTimeout(()=>{location.href='editor.html'},300)}; // inline onclick nešel: modLog je uvnitř IIFE
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
 const setv={players:true,nicks:true,sites:true,chat:true,board:true,quality:'auto'};
