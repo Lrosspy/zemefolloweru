@@ -5742,7 +5742,10 @@ function admMode(){const mod=admRole()==='mod';
   document.querySelectorAll('#adminStats .admin-grid,#adminStats .admin-split,#adminStats .admin-days').forEach(e=>{e.style.display=mod?'none':''});
   ['giftDia','giftMoney','giftXp','giftItem'].forEach(i=>{$id(i).style.display=mod?'none':''});
   $id('adminTitle').textContent=mod?'🛡️ Moderátor':'Admin'}
-function adminShow(){adm.el.hidden=false;const ok=!!adm.token;adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad();modLog('🔑 otevřel moderátorský panel','panel')}else setTimeout(()=>$id('adminEmail').focus(),0)}
+function adminShow(){adm.el.hidden=false;
+  // panel jen pro admina a moderátory: jiný přihlášený účet se hned odhlásí z panelu a nic neuvidí
+  if(adm.token&&!admRole()){adm.token=null;adm.refresh=null;try{sessionStorage.removeItem('planeta-admin')}catch(_){}try{if(adm.google&&window.firebase&&firebase.apps.length&&!acct.user)firebase.auth().signOut()}catch(_){}adm.google=false;adm.login.hidden=false;adm.stats.hidden=true;adm.msg.textContent='Tenhle účet nemá přístup do admin panelu.';return}
+  const ok=!!adm.token;if(ok)adm.msg.textContent='';adm.login.hidden=ok;adm.stats.hidden=!ok;if(ok){admMode();adminLoad();modLog('🔑 otevřel moderátorský panel','panel')}else setTimeout(()=>$id('adminEmail').focus(),0)}
 $id('adminKey').onclick=adminShow;
 $id('adminEditor').onclick=()=>{modLog('⚒️ otevřel editor dungeonů');setTimeout(()=>{location.href='editor.html'},300)}; // inline onclick nešel: modLog je uvnitř IIFE
 // ---------- settings (gear next to the key): hide other players' characters / hide player nicks; remembered in this browser ----------
