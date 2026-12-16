@@ -1,6 +1,6 @@
 {
- "updated": 1797419043339,
- "changedAt": 1797323523345,
+ "updated": 1797429003497,
+ "changedAt": 1797429003497,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2393,6 +2393,11 @@
    "id": "riska_myska",
    "name": "@riska_myska",
    "at": 1797323523346
+  },
+  {
+   "id": "user__6733786",
+   "name": "@user__6733786",
+   "at": 1797429003497
   }
  ]
 }
