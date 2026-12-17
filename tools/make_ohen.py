@@ -31,6 +31,7 @@ L=L.replace('Hrobka je zatím zavřená','Dračí jeskyně je zatím zavřená')
 L=L.replace('Do hrobky můžou','Do jeskyně můžou')
 # ---------- stavění vypnuté, žádná mapa Hrobky ----------
 R("const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);","const canEdit=()=>false;")
+L=L.replace(' · B stavění (admin)','') # stavění tu není – mapa se staví v editoru (Uložit + 🐉 Do hry)
 R("const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;","const canSaveOnline=()=>false;")
 R("  try{if(st.user)m=await api('GET','hrobka/map');else{const r=await fetch(`${LIVE_DB}/hrobka/map.json`,{cache:'no-store'});if(r.ok)m=await r.json()}}catch(_){}","")
 # ---------- odměna ----------
