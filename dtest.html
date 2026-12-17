@@ -498,7 +498,7 @@ for(const w of XW){const L=Math.max(Math.hypot(w.x1-w.x0,w.z1-w.z0),.05),H=xwHD(
     LOCKS.push({room:ri,ax,m,c:cc,w:dw,f:w.f||0,gx:m,z:cc,piv,r0,locked:true,dropped:false,to:ri>=0?(DM.rooms[ri].n||'Místnost'):'',sx:ax==='x'?m:cc+sg*1.7,sz:ax==='x'?cc+sg*1.7:m})}
 }
 
-let chestOpen=false,lidA=0;const lidP={rotation:{x:0}};
+let chestOpen=false,lidA=0;const lidP={rotation:{x:0}},chest={userData:{}};
 
 /* pavučiny */
 const webM=new THREE.MeshBasicMaterial({map:webT,transparent:true,depthWrite:false,side:THREE.DoubleSide,opacity:.75});

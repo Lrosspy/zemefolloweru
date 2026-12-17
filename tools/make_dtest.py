@@ -34,7 +34,7 @@ R("  if(!AREAS.some(a=>x>=a.x0&&x<=a.x1&&z>=a.z0&&z<=a.z1))return false;\n  if(!
 
 # ---------- pirátský svět → stavba z editoru ----------
 cut('/* ---------- 1. Pirátská zátoka','/* ---------- truhla v zátoce',open('tools/dtest_build.js',encoding='utf-8').read()+'\n')
-cut('/* ---------- truhla v zátoce','/* pavučiny */',"let chestOpen=false,lidA=0;const lidP={rotation:{x:0}};\n\n")
+cut('/* ---------- truhla v zátoce','/* pavučiny */',"let chestOpen=false,lidA=0;const lidP={rotation:{x:0}},chest={userData:{}};\n\n")
 cut('[[-11.2,10.6,-21.2','/* prach',"\n")   # pavučiny Hrobky (webM zůstává pro rekvizitu)
 R("for(let i=0;i<DN;i++){dpos[i*3]=rr(-10,20);dpos[i*3+1]=rr(0,11);dpos[i*3+2]=rr(-168,8)}",
   "for(let i=0;i<DN;i++){dpos[i*3]=rr(BB.x0,BB.x1);dpos[i*3+1]=rr(BB.y0,BB.y0+11);dpos[i*3+2]=rr(BB.z0,BB.z1)}")
