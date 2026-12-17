@@ -68,6 +68,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <button id="bFlAll" title="Ukázat všechna patra najednou">👁 Jen toto patro</button>
   <div class="sep"></div>
   <button id="bPlay" title="Projít dungeon postavou (P)">▶ Vyzkoušet</button>
+  <button id="bPub" title="Zveřejnit tuhle mapu jako Ohnivou kryptu pro hráče (stránka ohen.html)" hidden>🔥 Do hry</button>
   <button id="bGame" title="Otevřít dungeon ve skutečné hře – boj, příšery, výbava (jen pro tebe, nic se neukládá)">🎮 Ve hře</button>
   <div class="grow"></div>
   <span id="dirty"></span>
@@ -1133,6 +1134,12 @@ function bindUi(){
   });
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
   $('bPlay').onclick=playStart;
+  // Ohnivá krypta (dungeon ledova-krypta): zveřejnění aktuální mapy do /ohen/map – hráči ji hrají na ohen.html (od otevření)
+  setInterval(()=>{$('bPub').hidden=!(online&&role==='owner'&&curId==='ledova-krypta')},1000);
+  $('bPub').onclick=async()=>{if(!D||!D.rooms.length)return;if(dirty){toast('Nejdřív mapu ulož (💾)');return}
+    if(!confirm('Zveřejnit aktuální mapu do hry jako Ohnivou kryptu? Hráči ji uvidí od otevření (so 19. 12. 13:00), ty a moderátor hned.'))return;
+    const data=JSON.parse(JSON.stringify(D));data.v=+data.v||1;data.t={'.sv':'timestamp'};
+    const ok=await api('PUT','ohen/map',data);toast(ok?'🔥 Ohnivá krypta je zveřejněná ve hře':'Zveřejnění se nepovedlo',3500)};
   $('bGame').onclick=()=>{if(!D||!D.rooms.length){toast('Nejdřív nakresli aspoň jednu místnost');return}
     try{localStorage.setItem('dtest-map',JSON.stringify(D))}catch(e){toast('Dungeon je moc velký na předání do testu');return}
     window.open('dtest.html?d='+encodeURIComponent(curId||'test')+'&t='+Date.now(),'_blank');toast('🎮 Test se otevřel v nové záložce (aktuální stav, i neuložený)')};

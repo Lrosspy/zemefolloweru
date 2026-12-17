@@ -1517,6 +1517,14 @@ function dungeonGo(){
 }
 const HROBKA_FROM=Date.UTC(2026,11,12,12); // dungeon č. 2 Hrobka vládce pirátů: sobota 12. 12. 2026 13:00 Praha, admin dřív
 const hrobkaOpen=()=>Date.now()>=HROBKA_FROM||['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase()); // admin a moderátor můžou zkoušet dřív (bez pokladu)
+const OHEN_FROM=Date.UTC(2026,11,19,12); // dungeon č. 3 Ohnivá krypta: sobota 19. 12. 2026 13:00 Praha, admin a moderátor dřív (bez pokladu)
+const ohenOpen=()=>Date.now()>=OHEN_FROM||['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase());
+function ohenGo(){
+  if(!meId){toast('🔥 Do Ohnivé krypty se dostaneš po přihlášení přes Google.');return}
+  if(!ohenOpen()){toast('🔥 Ohnivá krypta se otevře v sobotu 19. 12. ve 13:00.');return}
+  if(hp.dead){hlCheckAlive().then(ok=>{if(ok)ohenGo();else toast('🪦 Jsi mrtvý. Do krypty můžeš, až tě někdo oživí.')});return}
+  location.href='ohen.html'+digLook();
+}
 function hrobkaGo(){
   if(!meId){toast('🏴‍☠️ Do hrobky se dostaneš po přihlášení přes Google.');return}
   if(!hrobkaOpen()){toast('🏴‍☠️ Hrobka vládce pirátů se teprve chystá.');return}
@@ -4899,6 +4907,7 @@ const stackN=item=>item==='meds'?medCount(meId):item==='grain'?grainCount(meId):
 function invOwned(id){
   const own=Object.keys(inv.items[invKey(id)]||{}).filter(k=>ITEMS[k]);
   if(SWORD_OWNER&&id===SWORD_OWNER&&!own.includes('boss_sword'))own.push('boss_sword');
+  for(const k of Object.keys((inv.ohendrop||{})[liveKey(id)]||{}))if(ITEMS[k]&&ITEMS[k].slot==='pet'&&!own.includes(k))own.push(k); // mazlíček z truhly Ohnivé krypty
   if(herbCount(id)>0&&!own.includes('herb'))own.push('herb');
   if(medCount(id)>0&&!own.includes('meds'))own.push('meds');
   if(grainCount(id)>0&&!own.includes('grain'))own.push('grain');
@@ -4931,7 +4940,7 @@ function invRefreshFigs(id){
 }
 let invTry=0;
 async function invLoad(){ // a failed read (network hiccup) must never look like an empty inventory: keep old data and retry
-  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop'];
+  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop'];
   const res=await Promise.all(keys.map(k=>fetch(LIVE_DB+'/'+k+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json().then(v=>({ok:true,v})):{ok:false}).catch(()=>({ok:false}))));
   let bad=0;res.forEach((r,i)=>{if(r.ok)inv[dst[i]]=r.v||{};else{bad++;inv[dst[i]]=inv[dst[i]]||{}}});
   if(!bad){inv.loaded=true;invTry=0}else setTimeout(invLoad,Math.min(30000,2000*++invTry));
@@ -5260,6 +5269,7 @@ const MAP_GROUPS=[['m','Minihry','#b98cff','#7d3cf0','#fff'],['w','Práce a suro
 const MAP_PLACES=[
   ['arena','Aréna','Tahové souboje s příšerami, patra a stříbrné.','m',75.5,46.5],
   ['krypta','Krypta','3D dungeon s klíči a bossem Magmovým golemem.','m',92.5,50],
+  ['ohen','Ohnivá krypta','3. dungeon: láva, nové příšery a bossové. Truhla bosse 5 zlatých (10× denně) a občas i legendární mazlíček.','m',72,80],
   ['hrobka','Hrobka vládce pirátů','2. dungeon: piráti, kapitán Černá vdova a poklad 3 zlaté (10× denně). Vchod je u hřbitova.','m',84.5,66.5],
   ['gym','GYM','Posilovna planety. Vejdi dovnitř a projdi si ji.','m',41,9.5],
   ['dira','Cesta do středu země','Kopej co nejhlouběji, žebříček hráčů.','m',85.5,32],
@@ -5296,6 +5306,7 @@ function mapGo(id){
   if(id==='arena'){mapClose();arenaGo();return}
   if(id==='krypta'){mapClose();dungeonGo();return}
   if(id==='hrobka'){mapClose();hrobkaGo();return}
+  if(id==='ohen'){mapClose();ohenGo();return}
   if(id==='gym'){mapClose();gymGo();return}
   if(id==='ice'){mapClose();if(play)stopPlay();flyToIce();return}
   if(!meId||!acct.user){toast('🗺️ Teleport funguje po přihlášení přes Google.');return}
@@ -5304,7 +5315,7 @@ function mapGo(id){
   play.p.copy(dir).normalize();const f=tangentize(START.clone().sub(play.p),play.p);play.f.copy(f);play.face.copy(f);play.speed=0;play.camInit=false;
   mapClose();liveSend(performance.now(),true);toast('✨ Teleport: '+P[1]);
 }
-const mapPlaces=()=>MAP_PLACES.filter(p=>(p[0]!=='hrobka'||hrobkaOpen())&&(p[0]!=='gym'||gymOpen())); // Hrobka jen pro admina, dokud není otevřená
+const mapPlaces=()=>MAP_PLACES.filter(p=>(p[0]!=='hrobka'||hrobkaOpen())&&(p[0]!=='gym'||gymOpen())&&(p[0]!=='ohen'||ohenOpen())); // Hrobka jen pro admina, dokud není otevřená
 function mapRender(){
   const g=document.getElementById('mapGlobe'),list=document.getElementById('mapList'),num={};g.querySelectorAll('.map-pin,.map-lbl').forEach(e=>e.remove());list.replaceChildren();
   mapPlaces().forEach((p,i)=>num[p[0]]=i+1);const grp=c=>MAP_GROUPS.find(q=>q[0]===c),dot=G=>`background:radial-gradient(circle at 35% 30%,${G[2]},${G[3]});color:${G[4]}`;
@@ -5317,7 +5328,7 @@ function mapRender(){
     list.append(sec)}
   const pop=document.getElementById('mapPop'),P=mapPlaces().find(p=>p[0]===mapSel);if(!P){pop.hidden=true;return}
   pop.replaceChildren();const b=document.createElement('b');b.textContent=P[1];const t=document.createElement('span');t.textContent=P[2];
-  const go=document.createElement('button');go.type='button';go.className='map-go';go.textContent=['arena','krypta','hrobka','ice','gym'].includes(P[0])?'Vstoupit':'Teleportovat';go.onclick=()=>mapGo(P[0]);pop.append(b,t,go);pop.hidden=false;
+  const go=document.createElement('button');go.type='button';go.className='map-go';go.textContent=['arena','krypta','hrobka','ice','gym','ohen'].includes(P[0])?'Vstoupit':'Teleportovat';go.onclick=()=>mapGo(P[0]);pop.append(b,t,go);pop.hidden=false;
   const x=P[4]??86,y=P[5]??10;pop.style.left=Math.max(2,Math.min(x+5,40))+'%';pop.style.top=Math.max(2,Math.min(y-10,58))+'%';
 }
 function mapOpen(){mapSel=null;keys.clear();mapRender();document.getElementById('mapBox').hidden=false}

@@ -49,7 +49,7 @@ R("  st.hp=Math.max(0,st.hp-n);hurtT=.6;","  if(!LO.god)st.hp=Math.max(0,st.hp-n
 R("function enemyStep(e,dt,t){\n","function enemyStep(e,dt,t){\n  FY=(e.y0||0)+.4;if(!e.dead&&Math.abs((e.y0||0)-hero.g.position.y)>3.5)return;\n")
 R("g.position.y=e.dead>2?-(e.dead-2)*.6:0;","g.position.y=(e.y0||0)+(e.dead>2?-(e.dead-2)*.6:0);")
 R("if(free(kx,kz))e.g.position.set(kx,0,kz)","FY=(e.y0||0)+.4;if(free(kx,kz))e.g.position.set(kx,e.g.position.y,kz)")
-R("    if(e.dead)continue;const dx=e.g.position.x-p.x","    if(e.dead||Math.abs((e.y0||0)-p.y)>3.5)continue;const dx=e.g.position.x-p.x")
+R("    if(e.dead||(e.d.rise&&!e.risen))continue;const dx=e.g.position.x-p.x","    if(e.dead||(e.d.rise&&!e.risen)||Math.abs((e.y0||0)-p.y)>3.5)continue;const dx=e.g.position.x-p.x")
 R("roomKey(e);","FY=(e.y0||0)+.4;roomKey(e);")
 R("if(e.dead)return false;","if(e.dead||Math.abs((e.y0||0)-p.y)>3.5)return false;")
 R("  const stp=speed*dt;","  FY=p.y+.01;const stp=speed*dt;")
