@@ -92,3 +92,37 @@ ANIMS.pes=async()=>{const cx=.9;const r=await DR.rigJ('pes.glb',{ry:-.235,joints
 ANIMS.drakW=async()=>{const r=await ANIMS.drak();const cnt={};r.out.traverse(o=>{if(!o.isSkinnedMesh)return;const P=o.geometry.attributes.position,I=o.geometry.attributes.skinIndex,W=o.geometry.attributes.skinWeight;
  for(let i=0;i<P.count;i++){const y=P.getY(i),x=P.getX(i),z=P.getZ(i);if(y<5&&x>1&&x<6&&z<-4&&z>-16){const n=o.skeleton.bones[I.getX(i)].name;cnt[n]=(cnt[n]||0)+1}}});
  const chain=[];let b=r.B['footL_0133'];while(b){chain.push(b.name);b=b.parent}r.info=JSON.stringify(cnt)+' | '+chain.join('<');return r};
+ANIMS.ryt=async()=>{const r=await DR.bake('R_valecnik.glb');const {X,Y,Z,S,C,TAU,ease,mixv:M}=DR;const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
+ const B=r.B;r.out.updateMatrixWorld(true);const W=n=>B[n].getWorldPosition(V(0,0,0));
+ const RU=W('forearmL').sub(W('upper_armL')),RF=W('handL').sub(W('forearmL')),S0=V(0,-1,0);
+ const v=a=>new T.Vector3(...a).normalize();
+ // ruka s mečem: směr nadloktí, předloktí a čepele ve světě
+ const sw=(du,df,ds)=>{const qu=new T.Quaternion().setFromUnitVectors(RU.clone().normalize(),v(du));
+   const qf=new T.Quaternion().setFromUnitVectors(RF.clone().normalize().applyQuaternion(qu),v(df)).multiply(qu);
+   const qfLoc=qu.clone().invert().multiply(qf);const qh=new T.Quaternion().setFromUnitVectors(S0.clone().applyQuaternion(qf),v(ds)).multiply(qf);const qhLoc=qf.clone().invert().multiply(qh);
+   return {upper_armL:qu,forearmL:qfLoc,handL:qhLoc}};
+ const mk=DR.clipMaker(B);
+ const P={READY:[[.35,-.75,.45],[-.15,.25,1],[-.1,.55,.8]],
+  UP:[[.25,.95,.05],[-.1,.5,-.85],[.15,.15,-1]],DOWN:[[.1,-.1,1],[0,-.45,1],[0,-.65,.75]],
+  SIDE0:[[.95,.05,-.3],[.6,.2,-.75],[.75,.25,-.6]],SIDE1:[[-.35,-.05,1],[-.85,0,.5],[-.95,.05,.3]],
+  HI:[[.6,.75,-.2],[.4,.85,-.3],[.55,.8,-.25]],LOW:[[-.2,-.55,.8],[-.5,-.7,.5],[-.6,-.6,.55]]};
+ const L=(a,b,k)=>[M(a[0],b[0],k),M(a[1],b[1],k),M(a[2],b[2],k)];
+ const body=(o={})=>({spine001:[[X,o.b1||0],[Y,o.t1||0]],spine003:[[X,o.b3||0],[Y,o.t3||0]],spine006:[[X,o.hd||0]],
+  thighL:[[X,-(o.tL||0)]],shinL:[[X,o.kL||0]],footL:[[X,o.fL||0]],thighR:[[X,-(o.tR||0)]],shinR:[[X,o.kR||0]],footR:[[X,o.fR||0]],
+  upper_armR:[[X,-(o.aR||0)],[Z,o.zR||0]],forearmR:[[X,-(o.eR||20)]],spine:[[Y,o.hy||0]]});
+ const pose=(A,o,p)=>({q:sw(...A),r:body(o),p:{spine:V(0,p||-.3,o.dz||0)}});
+ const clips=[];
+ clips.push(mk('Idle',2.4,k=>{const b=S(k*TAU);return pose(L(P.READY,P.READY,0).map((d,i)=>i==2?[d[0],d[1]+.05*b,d[2]]:d),{b1:2*b,b3:2,kL:8,kR:8,tL:4,tR:4,aR:8+3*b},-.35-.08*b)}));
+ clips.push(mk('Walk',1.1,k=>{const a=k*TAU,s=S(a),kn=x=>Math.max(0,S(x+.9))*45+6;return pose(P.READY,{tL:26*s,tR:-26*s,kL:kn(a),kR:kn(a+Math.PI),fL:-8*s,fR:8*s,aR:18*s,b1:6,t1:6*s,hy:-5*s},-.4-.25*Math.abs(C(a)))}));
+ // tři seky za sebou: zásahy ve 22 %, 50 % a 78 % (monsters.js windup/hit2/hit3 při atkDur 2,0 s)
+ const Qs=A=>sw(...A),blend=(qa,qb,k)=>{const o={};for(const n in qa)o[n]=qa[n].clone().slerp(qb[n],Math.max(0,Math.min(1,k)));return o};
+ const combo=(name,seq)=>mk(name,2.0,k=>{const segs=[[0,.22,.36],[.36,.5,.64],[.64,.78,1]];let q=Qs(P.READY),o={kL:10,kR:10},dz=0,dy=-.35;
+   for(let i=0;i<3;i++){const [a,h,e]=segs[i];if(k<a||k>e)continue;const [w0,w1]=seq[i];const u=ease((k-a)/(h-a-.08)),st=ease((k-(h-.08))/.09),bk=i==2?ease((k-(h+.06))/(e-h-.06)):0;
+     const from=i==0?P.READY:seq[i-1][1];q=blend(blend(blend(Qs(from),Qs(w0),u),Qs(w1),st),Qs(P.READY),bk);const tw=(i==1?1:-1)*(25*u*(1-st)-25*st);
+     o={t1:tw,t3:tw*.6,b1:-6*u*(1-st)+10*st,b3:6*st,tL:-6*u+14*st,kL:10+15*st,tR:6*u-6*st,kR:12+8*st,aR:15*st,hd:-4*st};dz=.9*st*(1-bk);dy=-.35-.5*st*(1-bk)}
+   o.dz=dz;return {q,r:body(o),p:{spine:V(0,dy,dz)}}});
+ clips.push(combo('Attack',[[P.UP,P.DOWN],[P.SIDE0,P.SIDE1],[P.HI,P.LOW]]));
+ clips.push(combo('Attack2',[[P.SIDE0,P.SIDE1],[P.UP,P.DOWN],[P.HI,P.LOW]]));
+ clips.push(mk('Hit',.55,k=>{const h=k<.22?ease(k/.22):1-ease((k-.22)/.78);return pose(L(P.READY,P.UP,.25*h),{b1:-10*h,hd:-8*h,kL:8,kR:8},-.3)}));
+ clips.push(mk('Death',1.8,k=>{const kn=ease(k/.3),f=ease((k-.25)/.5);const A=L(P.READY,[[.9,-.3,-.2],[1,-.2,0],[1,-.1,.1]],f);return {q:sw(...A),r:{...body({kL:70*kn*(1-f)+10,kR:70*kn*(1-f)+10,tL:40*kn*(1-f),tR:40*kn*(1-f),b1:20*kn}),spine:[[X,-85*f]]},p:{spine:V(0,-2.5*kn*(1-f)-5.5*f,-3*f)}}}));
+ r.clips=clips;r.rest=r.bones.map(b=>[b,b.position.clone(),b.quaternion.clone()]);return r};

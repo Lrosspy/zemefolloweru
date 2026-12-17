@@ -162,10 +162,10 @@ window.MONSTERS={
     enrage:{speed:3.1,cooldown:.7,msg:'💢 Kapitán zuří – je rychlejší!'}
   },
   // ---------- Dračí bojovníci (Dračí jeskyně, modely od uživatele 17. 12. 2026, kostry a animace z tools/rig/dr) ----------
-  dragon_knight:{ // rytíř v dračí zbroji s obřím mečem (útoky: sek shora, sek zboku)
-    name:'Dračí rytíř',cat:'drak',hp:360,dmg:20,speed:1.9,walk:.7,aggro:9,leash:18,range:2.2,reach:2.9,
-    windup:.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:.6,
-    look:{body:'glb',model:'models/mob-dragon-valecnik.glb?v=2',faceZ:true,height:2.7,barY:3.1}
+  dragon_knight:{ // rytíř v dračí zbroji s obřím mečem: drží meč před sebou, útok = 3 seky za sebou (shora, zboku, šikmo)
+    name:'Dračí rytíř',cat:'drak',hp:360,dmg:12,hit2:1.0,dmg2:12,hit3:1.56,dmg3:14,speed:1.9,walk:.7,aggro:9,leash:18,range:2.3,reach:3.0,
+    windup:.44,atkDur:2.0,cooldown:1.6,respawn:60,scale:1,radius:.6,
+    look:{body:'glb',model:'models/mob-dragon-valecnik.glb?v=3',faceZ:true,height:2.7,barY:3.1}
   },
   dragon_warrior:{ // okřídlený dračí bojovník, mlátí pěstmi: 2 rychlé údery za sebou (levá+pravá nebo pravá+levá)
     name:'Dračí bojovník',cat:'drak',hp:420,dmg:14,hit2:.75,dmg2:14,speed:1.8,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
