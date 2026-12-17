@@ -31,6 +31,11 @@ L=L.replace('Hrobka je zatím zavřená','Dračí jeskyně je zatím zavřená')
 L=L.replace('Do hrobky můžou','Do jeskyně můžou')
 # ---------- stavění vypnuté, žádná mapa Hrobky ----------
 # stavění (B) pro admina: ukládá do /ohen/map i do editoru (/dungeons/ledova-krypta/map)
+# stavění na všech patrech: myš míří na podlahu patra, kde stojíš/letíš, a pokládá se jen na podlahu toho patra
+assert L.count('ray.ray.intersectPlane(gPlane,gHit)')==2
+L=L.replace('ray.ray.intersectPlane(gPlane,gHit)','(gPlane.constant=-flOf(FY)*FH,ray.ray.intersectPlane(gPlane,gHit))')
+R("const inArea=(x,z)=>AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3);","const inArea=(x,z)=>{const f=flOf(FY);return AREAS.some(a=>(a.f===undefined||a.f===f)&&x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3)};")
+R("  for(const it of mapItems){const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z};","  for(const it of mapItems){if((+it.f||0)!==flOf(FY))continue;const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z};")
 R("  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale});","  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale,f:flOf(FY)});")
 R("FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0})}","FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0,src:r})}")
 R("  const ok=await api('PUT','hrobka/map',{...data,t:{'.sv':'timestamp'}});",

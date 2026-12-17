@@ -81,7 +81,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="dtex.js"></script>
 <script src="lib/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
-<script src="monsters.js?v=20261217c"></script>
+<script src="monsters.js?v=20261217d"></script>
 <script src="mobglb.js?v=20261217b"></script>
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
@@ -1453,7 +1453,7 @@ const ed={on:false,sel:null,rot:0,scale:1,ghost:null,ring:null,hist:[],dirty:fal
 const edEl=$('ed'),edInfo=$('edInfo'),ray=new THREE.Raycaster(),gPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),gHit=new THREE.Vector3(),ndc=new THREE.Vector2();
 const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);
 const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;
-const inArea=(x,z)=>AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3);
+const inArea=(x,z)=>{const f=flOf(FY);return AREAS.some(a=>(a.f===undefined||a.f===f)&&x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3)};
 function edMsg(s){edInfo.textContent=s}
 function edHint(){const n=ed.sel?(ed.sel.startsWith('m:')?'👾 '+(MON[ed.sel.slice(2)]||{}).name:PROPS[ed.sel].name):null;
   edMsg(n?`Vybráno: ${n} · otočení ${Math.round(ed.rot*180/Math.PI)}° · velikost ${ed.scale.toFixed(1)}×. Klik = položit, R = otočit, + / − = velikost, Esc = zrušit výběr.`
@@ -1478,7 +1478,7 @@ function edToggle(){
   else{edSelect(null);if(ed.ring)ed.ring.visible=false;if(ed.dirty)toast('Pozor: změny v jeskyni nejsou uložené.')}
 }
 function edPoint(){if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
-  if(!ray.ray.intersectPlane(gPlane,gHit))return null;return {x:Math.round(gHit.x*4)/4,z:Math.round(gHit.z*4)/4}}
+  if(!(gPlane.constant=-flOf(FY)*FH,ray.ray.intersectPlane(gPlane,gHit)))return null;return {x:Math.round(gHit.x*4)/4,z:Math.round(gHit.z*4)/4}}
 function edUpdate(){
   if(!ed.on){if(ed.hov)ed.hov.visible=false;return}edHover();const q=edPoint(),ok=q&&inArea(q.x,q.z);
   if(ed.ring){ed.ring.visible=!!q;if(q){ed.ring.position.set(q.x,.04,q.z);ed.ring.material.color.set(ok?0x7ff2dc:0xff5a4a)}}
@@ -1496,8 +1496,8 @@ function edPick(){
   if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
   const objs=mapItems.map(i=>i.obj||(i.enemy&&i.enemy.g)).filter(Boolean);
   for(const h of ray.intersectObjects(objs,true)){for(let o=h.object;o;o=o.parent)if(o.userData&&o.userData.pid&&mapItems.includes(o.userData.pid))return o.userData.pid}
-  if(!ray.ray.intersectPlane(gPlane,gHit))return null;let best=null,bd=1e9;
-  for(const it of mapItems){const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z};
+  if(!(gPlane.constant=-flOf(FY)*FH,ray.ray.intersectPlane(gPlane,gHit)))return null;let best=null,bd=1e9;
+  for(const it of mapItems){if((+it.f||0)!==flOf(FY))continue;const P=it.enemy?it.enemy.g.position:{x:it.x,z:it.z};
     const r=it.enemy?Math.max(.9,(it.enemy.rad||.4)*2.2):Math.max(.6,it.hb?Math.max(it.hb[0],it.hb[1]):.5);
     const d=Math.hypot(P.x-gHit.x,P.z-gHit.z);if(d<r&&d<bd){bd=d;best=it}}
   return best}
