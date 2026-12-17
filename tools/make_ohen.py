@@ -30,9 +30,17 @@ R("const DUNGEON_FROM=Date.UTC(2026,11,12,12),","const DUNGEON_FROM=Date.UTC(202
 L=L.replace('Hrobka je zatím zavřená','Dračí jeskyně je zatím zavřená').replace('Na otevření se teprve chystá. 🏴‍☠️','Otevře se v sobotu 19. 12. ve 13:00. 🔥')
 L=L.replace('Do hrobky můžou','Do jeskyně můžou')
 # ---------- stavění vypnuté, žádná mapa Hrobky ----------
-R("const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);","const canEdit=()=>false;")
-L=L.replace(' · B stavění (admin)','') # stavění tu není – mapa se staví v editoru (Uložit + 🐉 Do hry)
-R("const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;","const canSaveOnline=()=>false;")
+# stavění (B) pro admina: ukládá do /ohen/map i do editoru (/dungeons/ledova-krypta/map)
+R("  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale});","  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale,f:flOf(FY)});")
+R("FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0})}","FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0,src:r})}")
+R("  const ok=await api('PUT','hrobka/map',{...data,t:{'.sv':'timestamp'}});",
+"""  // Dračí jeskyně: věci ze hry zpátky do formátu editoru (start, 3D modely a šablony z editoru zůstanou)
+  let nid=+DM.nid||1;const keep=DM.items.filter(i=>i.t==='start'||String(i.t).startsWith('glb:')||String(i.t).startsWith('tpl:'));
+  const items=keep.concat(mapItems.map(i=>{const o=i.src?{...i.src}:{id:'h'+(nid++),y:0};o.t=i.t;o.x=+(+i.x).toFixed(2);o.z=+(+i.z).toFixed(2);o.r=+(+i.r).toFixed(3);o.s=+(+i.s).toFixed(2);o.f=+i.f||0;return o}));
+  const full={...DM,items,nid};for(const k of Object.keys(full))if(full[k]===undefined)delete full[k];
+  const ok=await api('PUT','ohen/map',full)&&await api('PUT','dungeons/ledova-krypta/map',full);if(ok){DM.items=items;DM.nid=nid}""")
+R("  if(ok){ed.dirty=false;edMsg(`✅ Uloženo pro všechny hráče (${data.items.length} věcí a příšer).`)}","  if(ok){ed.dirty=false;edMsg(`✅ Uloženo do hry i do editoru (${mapItems.length} věcí a příšer).`)}")
+L=L.replace("if(ed.dirty)toast('Pozor: změny v hrobce nejsou uložené.')","if(ed.dirty)toast('Pozor: změny v jeskyni nejsou uložené.')").replace("'Sem nejde nic položit (mimo podlahu hrobky).'","'Sem nejde nic položit (mimo podlahu).'")
 R("  try{if(st.user)m=await api('GET','hrobka/map');else{const r=await fetch(`${LIVE_DB}/hrobka/map.json`,{cache:'no-store'});if(r.ok)m=await r.json()}}catch(_){}","")
 # ---------- odměna ----------
 R("const HROB_GOLD=300,","const HROB_GOLD=500,")

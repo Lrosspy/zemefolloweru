@@ -108,7 +108,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 </nav>
 <div id="boss" hidden><b id="bossN"></b><div class="bb"><i id="bossBar"></i></div></div>
 <div id="demo" hidden>Zkušební režim · nic se neukládá</div>
-<div id="help">WASD chůze · Shift běh · Mezerník skok · táhni myší = rozhlížení · Q = zamknout myš (otáčíš bez klikání, postava se točí s kamerou) · levé tlačítko = útok (3 údery za sebou) · pravé tlačítko = štít (drž) · I inventář · F akce · M ztlumit zvuk</div>
+<div id="help">WASD chůze · Shift běh · Mezerník skok · táhni myší = rozhlížení · Q = zamknout myš (otáčíš bez klikání, postava se točí s kamerou) · levé tlačítko = útok (3 údery za sebou) · pravé tlačítko = štít (drž) · I inventář · F akce · M ztlumit zvuk · B stavění (admin)</div>
 <button id="prompt" hidden></button>
 <div id="toast"></div>
 <div id="fade"></div>
@@ -1435,7 +1435,7 @@ function loadMap(m){
   while(mapItems.length)removeItem(mapItems[mapItems.length-1]);
   const arr=m&&Array.isArray(m.items)?m.items:[];
   for(const r of arr.slice(0,600)){if(!r)continue;const t=String(r.t||''),x=+r.x,z=+r.z;if(!isFinite(x)||!isFinite(z))continue;
-    FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0})}
+    FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0,src:r})}
   refreshLocks();
 }
 const mapData=()=>({v:1,items:mapItems.map(i=>({t:i.t,x:+i.x.toFixed(2),z:+i.z.toFixed(2),r:+i.r.toFixed(3),s:+i.s.toFixed(2)}))});
@@ -1450,8 +1450,8 @@ function solidHit(x,z){ // kolize s položenými věcmi (otočený obdélník)
 /* ---------- stavění (admin; v náhledu kdokoli, ukládá se jen do prohlížeče) ---------- */
 const ed={on:false,sel:null,rot:0,scale:1,ghost:null,ring:null,hist:[],dirty:false,mx:-1,my:-1};
 const edEl=$('ed'),edInfo=$('edInfo'),ray=new THREE.Raycaster(),gPlane=new THREE.Plane(new THREE.Vector3(0,1,0),0),gHit=new THREE.Vector3(),ndc=new THREE.Vector2();
-const canEdit=()=>false;
-const canSaveOnline=()=>false;
+const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);
+const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;
 const inArea=(x,z)=>AREAS.some(a=>x>=a.x0-.3&&x<=a.x1+.3&&z>=a.z0-.3&&z<=a.z1+.3);
 function edMsg(s){edInfo.textContent=s}
 function edHint(){const n=ed.sel?(ed.sel.startsWith('m:')?'👾 '+(MON[ed.sel.slice(2)]||{}).name:PROPS[ed.sel].name):null;
@@ -1474,7 +1474,7 @@ function edToggle(){
   if(!canEdit())return;
   ed.on=!ed.on;EDITING=ed.on;edEl.hidden=!ed.on;$('edBtn').classList.toggle('on',ed.on);if(!ed.on)refreshLocks();
   if(ed.on){unlockMouse();atk.i=-1;st.block=false;edCatalog();edHint();if(!ed.ring){ed.ring=add(new THREE.Mesh(new THREE.RingGeometry(.55,.7,32),new THREE.MeshBasicMaterial({color:0x7ff2dc,transparent:true,opacity:.8,depthWrite:false})));ed.ring.rotation.x=-Math.PI/2}}
-  else{edSelect(null);if(ed.ring)ed.ring.visible=false;if(ed.dirty)toast('Pozor: změny v hrobce nejsou uložené.')}
+  else{edSelect(null);if(ed.ring)ed.ring.visible=false;if(ed.dirty)toast('Pozor: změny v jeskyni nejsou uložené.')}
 }
 function edPoint(){if(ed.mx<0)return null;ndc.set(ed.mx/innerWidth*2-1,-(ed.my/innerHeight)*2+1);ray.setFromCamera(ndc,cam);
   if(!ray.ray.intersectPlane(gPlane,gHit))return null;return {x:Math.round(gHit.x*4)/4,z:Math.round(gHit.z*4)/4}}
@@ -1485,9 +1485,9 @@ function edUpdate(){
 }
 function edClick(){
   const q=edPoint();if(!ed.sel||!q)return;
-  if(!inArea(q.x,q.z)){edMsg('Sem nejde nic položit (mimo podlahu hrobky).');return}
+  if(!inArea(q.x,q.z)){edMsg('Sem nejde nic položit (mimo podlahu).');return}
   if(mapItems.length>=600){edMsg('Hrobka je plná (max. 600 věcí).');return}
-  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale});
+  const it=placeItem({t:ed.sel,x:q.x,z:q.z,r:ed.rot,s:ed.sel.startsWith('m:')?1:ed.scale,f:flOf(FY)});
   if(it){ed.hist.push(['add',it]);ed.dirty=true;edHint()}
 }
 // co je pod myší: zásah do modelu (i do dílů načtených později) nebo nejbližší věc/příšera u kurzoru na zemi
@@ -1522,8 +1522,12 @@ async function edSave(){
   const data=mapData();try{localStorage.setItem('hrobka-mapa',JSON.stringify(data))}catch(_){}
   if(!canSaveOnline()){ed.dirty=false;edMsg('💾 Uloženo v tomto prohlížeči (náhled). Ve hře ukládá admin pro všechny.');return}
   edMsg('Ukládám…');
-  const ok=await api('PUT','hrobka/map',{...data,t:{'.sv':'timestamp'}});
-  if(ok){ed.dirty=false;edMsg(`✅ Uloženo pro všechny hráče (${data.items.length} věcí a příšer).`)}
+  // Dračí jeskyně: věci ze hry zpátky do formátu editoru (start, 3D modely a šablony z editoru zůstanou)
+  let nid=+DM.nid||1;const keep=DM.items.filter(i=>i.t==='start'||String(i.t).startsWith('glb:')||String(i.t).startsWith('tpl:'));
+  const items=keep.concat(mapItems.map(i=>{const o=i.src?{...i.src}:{id:'h'+(nid++),y:0};o.t=i.t;o.x=+(+i.x).toFixed(2);o.z=+(+i.z).toFixed(2);o.r=+(+i.r).toFixed(3);o.s=+(+i.s).toFixed(2);o.f=+i.f||0;return o}));
+  const full={...DM,items,nid};for(const k of Object.keys(full))if(full[k]===undefined)delete full[k];
+  const ok=await api('PUT','ohen/map',full)&&await api('PUT','dungeons/ledova-krypta/map',full);if(ok){DM.items=items;DM.nid=nid}
+  if(ok){ed.dirty=false;edMsg(`✅ Uloženo do hry i do editoru (${mapItems.length} věcí a příšer).`)}
   else edMsg('❌ Na server se uložit nepovedlo. Záloha zůstala v tomto prohlížeči, zkus to znovu.');
 }
 $('edDoors').onclick=()=>{const any=LOCKS.some(L=>L.locked);
