@@ -81,7 +81,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="dtex.js"></script>
 <script src="lib/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
-<script src="monsters.js?v=20261217b"></script>
+<script src="monsters.js?v=20261217c"></script>
 <script src="mobglb.js?v=20261217b"></script>
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
@@ -1340,12 +1340,13 @@ function enemyStep(e,dt,t){
   if(e.state==='wind'){ // rozběhnutý útok se vždy dokončí, zásah hráče ho nepřeruší
     e.t+=dt;if(e.t<d.windup)g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
     if(e.t>=d.windup&&!e.struck){e.struck=true;if(d.boss)shake=Math.max(shake,.5);if(dist_<(d.reach||1.9)*(d.scale||1)&&seeThrough(g.position.x,g.position.z,p.x,p.z))hurtPlayer(d.dmg,e)}
+    if(d.hit2&&e.t>=d.hit2&&!e.struck2){e.struck2=true;if(dist_<(d.reach||1.9)*(d.scale||1)&&seeThrough(g.position.x,g.position.z,p.x,p.z))hurtPlayer(d.dmg2||d.dmg,e)} // druhý rychlý úder (monsters.js hit2 = čas, dmg2 = síla)
     if(e.t>=d.atkDur){e.state='chase';e.cd=d.cooldown}
   }else if(e.stag>0){e.stag-=dt}
   else if(!st.dead&&dist_<d.aggro&&fromHome<d.leash){
     if(e.state!=='chase'&&e.state!=='wind')DSFX.aggro(e,dist_);e.state='chase';
     if(dist_>(d.range||1.45)*(d.scale||1)){want=d.speed;tx=p.x;tz=p.z}
-    else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false;DSFX.swing(e,dist_)}
+    else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false;e.struck2=false;DSFX.swing(e,dist_)}
     else g.rotation.y=lerpA(g.rotation.y,Math.atan2(dx,dz),dt*6);
   }else{
     e.state='idle';e.wt-=dt;

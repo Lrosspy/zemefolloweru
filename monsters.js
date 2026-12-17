@@ -167,9 +167,9 @@ window.MONSTERS={
     windup:.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:.6,
     look:{body:'glb',model:'models/mob-dragon-valecnik.glb',faceZ:true,height:2.7,barY:3.1}
   },
-  dragon_warrior:{ // okřídlený dračí bojovník, mlátí pěstmi (přímý úder, drtivý úder oběma pěstmi)
-    name:'Dračí bojovník',cat:'drak',hp:420,dmg:22,speed:1.8,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
-    windup:.6,atkDur:1.2,cooldown:1.5,respawn:60,scale:1,radius:.7,
+  dragon_warrior:{ // okřídlený dračí bojovník, mlátí pěstmi: 2 rychlé údery za sebou (levá+pravá nebo pravá+levá)
+    name:'Dračí bojovník',cat:'drak',hp:420,dmg:14,hit2:.75,dmg2:14,speed:1.8,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
+    windup:.45,atkDur:1.1,cooldown:1.5,respawn:60,scale:1,radius:.7,
     look:{body:'glb',model:'models/mob-dragon-bojovnik.glb',faceZ:true,height:2.8,barY:3.2}
   },
   dragon_hound:{ // trojhlavý pekelný pes, kouše (prostřední hlava / boční hlavy)

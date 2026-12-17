@@ -28,17 +28,15 @@ ANIMS.boj=async()=>{const r=await DR.bake('bojovnik.glb');const {X,Y,Z,S,C,TAU,e
  clips.push(mk('Walk',1.1,k=>{const a=k*TAU,s=S(a),kn=x=>Math.max(0,S(x+.9))*45+6;const g=mix(HANG,GUARD,.3);
   const sw=(A,z)=>[[A[0][0],A[0][1],A[0][2]+z],[A[1][0],A[1][1],A[1][2]+z*.5]];
   return arm({r:pose({tL:28*s,tR:-28*s,kL:kn(a),kR:kn(a+Math.PI),fL:-8*s,fR:8*s,b2:8,t2:6*s,hy:-5*s,w:6*S(2*a)}),p:{hip:V(0,-.4-.25*Math.abs(C(a)),0)}},sw(g,-.5*s),sw(g,.5*s))}));
- // Attack: levá přímá pěst (nápřah 0–40 %, úder 40–55 %, návrat)
- clips.push(mk('Attack',1.1,k=>{const w=ease(k/.4),h=ease((k-.4)/.13),bk=ease((k-.62)/.38),up=w*(1-h),hit=h*(1-bk);
-  const L=mix(mix(mix(HANG,GUARD,.45),BACK,up),PUNCH,hit),R=mix(mix(HANG,GUARD,.45),GUARD,up+hit);
-  return arm({r:pose({t2:22*up-30*hit,t3:10*up-15*hit,b2:3+10*hit,tL:10*hit,kL:10+15*hit,kR:12,tR:-8*hit,w:10*up}),p:{hip:V(0,-.4-.4*hit,.9*hit)}},L,R)}));
- // Attack2: drtivý úder oběma pěstmi shora
- clips.push(mk('Attack2',1.3,k=>{const w=ease(k/.42),h=ease((k-.42)/.13),bk=ease((k-.65)/.35),up=w*(1-h),hit=h*(1-bk);
-  const A=mix(mix(mix(HANG,GUARD,.45),UP,up),SMASH,hit);
-  return arm({r:pose({b2:-10*up+25*hit,b3:-5*up+10*hit,hd:-8*up+6*hit,kL:8+25*hit,kR:8+25*hit,tL:12*hit,tR:12*hit,w:-12*up+20*hit}),p:{hip:V(0,-.3+.3*up-1.1*hit,.6*hit)}},A,A)}));
+ // Attack / Attack2: dvě rychlé pěsti za sebou (zásahy ve 41 % a 68 % – monsters.js windup a hit2)
+ const jab=(k,c)=>{const up=ease((k-(c-.24))/.17)*(1-ease((k-(c-.05))/.05)),hit=ease((k-(c-.05))/.05)*(1-ease((k-(c+.06))/.16));return [up,hit]};
+ const two=(name,first)=>mk(name,1.1,k=>{const [u1,h1]=jab(k,.41),[u2,h2]=jab(k,.68);const G=mix(HANG,GUARD,.5);
+  const A1=mix(mix(G,BACK,u1),PUNCH,h1),A2=mix(mix(G,BACK,u2),PUNCH,h2);const L=first==='L'?A1:A2,R=first==='L'?A2:A1,s=first==='L'?1:-1;
+  return arm({r:pose({t2:s*(18*u1-28*h1-18*u2+28*h2),t3:s*(8*u1-12*h1-8*u2+12*h2),b2:4+8*(h1+h2),kL:12+10*(h1+h2),kR:12+10*(h1+h2),tL:6*(h1+h2),w:8*(u1+u2)}),p:{hip:V(0,-.45-.3*(h1+h2),.5*(h1+h2)+.3*(k>.5?1:0)*(1-ease((k-.8)/.2)))}},L,R)});
+ clips.push(two('Attack','L'));clips.push(two('Attack2','R'));
  clips.push(mk('Hit',.55,k=>{const h=k<.22?ease(k/.22):1-ease((k-.22)/.78);const g=mix(mix(HANG,GUARD,.45),UP,.3*h);return arm({r:pose({b2:-12*h,hd:-10*h,kL:8,kR:8}),p:{hip:V(0,-.25,-.6*h)}},g,g)}));
  clips.push(mk('Death',1.8,k=>{const kn=ease(k/.3),f=ease((k-.25)/.5);const g=mix(mix(HANG,GUARD,.45),[[.9,.2,-.2],[1,.1,0]],f);return arm({r:pose({kL:70*kn*(1-f)+10,kR:70*kn*(1-f)+10,tL:40*kn*(1-f),tR:40*kn*(1-f),b2:20*kn,hx:-85*f,w:-20*f}),p:{hip:V(0,-2.5*kn*(1-f)-5.2*f,-3*f)}},g,g)}));
- r.clips=clips;r.rest=r.bones.map(b=>[b,b.position.clone(),b.quaternion.clone()]);r.out.updateMatrixWorld(true);const bb=new THREE.Box3().setFromObject(r.out);r.info=JSON.stringify({bb,chest:B.ch.getWorldPosition(V(0,0,0)),head:B.hd.getWorldPosition(V(0,0,0))});return r};
+ r.clips=clips;r.rest=r.bones.map(b=>[b,b.position.clone(),b.quaternion.clone()]);return r};
 ANIMS.bojH=async()=>{const r=await DR.bake('bojovnik.glb');r.clips=[];const used=new Set();r.out.traverse(o=>{if(o.isSkinnedMesh){const a=o.geometry.attributes.skinIndex,w=o.geometry.attributes.skinWeight;for(let i=0;i<a.count;i++){if(w.getX(i)>.1)used.add(a.getX(i));if(w.getY(i)>.1)used.add(a.getY(i))}}});
  r.info=r.bones.filter(b=>!/index|middle|pinky|ring|thumb|breast/.test(b.name)).map(b=>(used.has(r.bones.indexOf(b))?'*':' ')+b.name+'<'+b.parent.name).join('\n');return r};
 ANIMS.drak=async()=>{const r=await DR.bake('drak.glb',{ry:Math.PI,par:{wingHandL_08:'lowerWingL_085',wingHandR_0147:'lowerWingR_091',handL_0122:'forearmL_089',handR_0177:'forearmR_095',footL_0133:'ankleL_0116',footR_0188:'ankleR_0121'}});
