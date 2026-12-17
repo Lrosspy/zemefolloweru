@@ -61,6 +61,7 @@
       const sz=bb.getSize(new THREE.Vector3());h.k=H/Math.max(sz.y,1e-6);m.scale.multiplyScalar(h.k);
       bb=boxOf(m);
       m.position.set(-(bb.min.x+bb.max.x)/2,-bb.min.y,-(bb.min.z+bb.max.z)/2);
+      if(L.shiftZ)m.position.z+=L.shiftZ; // look.shiftZ: posun modelu dopředu/dozadu (drak s dlouhým ocasem – střed u krku)
       g.remove(tmp);g.add(wrap);h.ready=true;
     }).catch(err=>{console.warn('Model příšery se nenačetl',L.model,err);tmp.material.color.set(0xff00ff)});
     return h;

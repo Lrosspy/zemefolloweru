@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Vyrobí ohen.html – Ohnivou kryptu pro hráče (update 19. 12. 2026 13:00).
+"""Vyrobí ohen.html – Dračí jeskyni (dřív Ohnivá krypta) pro hráče (update 19. 12. 2026 13:00).
 Stejný engine jako dtest.html (make_dtest.py z hrobka.html), ale:
   - mapa se načte z /ohen/map (zveřejní ji admin v editoru tlačítkem 🔥 Do hry),
   - normální hra s účtem (HP, výbava, peníze se ukládají), chat zůstává,
@@ -24,11 +24,11 @@ def R(a,b):
     L=L.replace(a,b)
 
 # ---------- název, otevření ----------
-R('<title>Test dungeonu</title>\n<meta name="robots" content="noindex">','<title>Ohnivá krypta – Planeta followerů</title>')
-R('<header class="hud"><b id="dtName">🧪 Test dungeonu</b>','<header class="hud"><b id="dtName">🔥 Ohnivá krypta</b>')
+R('<title>Test dungeonu</title>\n<meta name="robots" content="noindex">','<title>Dračí jeskyně – Planeta followerů</title>')
+R('<header class="hud"><b id="dtName">🧪 Test dungeonu</b>','<header class="hud"><b id="dtName">🐉 Dračí jeskyně</b>')
 R("const DUNGEON_FROM=Date.UTC(2026,11,12,12),","const DUNGEON_FROM=Date.UTC(2026,11,19,12),") # sobota 19. 12. 2026 13:00 Praha
-L=L.replace('Hrobka je zatím zavřená','Ohnivá krypta je zatím zavřená').replace('Na otevření se teprve chystá. 🏴‍☠️','Otevře se v sobotu 19. 12. ve 13:00. 🔥')
-L=L.replace('Do hrobky můžou','Do krypty můžou')
+L=L.replace('Hrobka je zatím zavřená','Dračí jeskyně je zatím zavřená').replace('Na otevření se teprve chystá. 🏴‍☠️','Otevře se v sobotu 19. 12. ve 13:00. 🔥')
+L=L.replace('Do hrobky můžou','Do jeskyně můžou')
 # ---------- stavění vypnuté, žádná mapa Hrobky ----------
 R("const canEdit=()=>!ONSITE||(!st.demo&&!!st.isAdmin);","const canEdit=()=>false;")
 R("const canSaveOnline=()=>ONSITE&&!st.demo&&!!st.isAdmin;","const canSaveOnline=()=>false;")
@@ -36,13 +36,13 @@ R("  try{if(st.user)m=await api('GET','hrobka/map');else{const r=await fetch(`${
 # ---------- odměna ----------
 R("const HROB_GOLD=300,","const HROB_GOLD=500,")
 L=L.replace("'hrobkaday/'","'ohenday/'").replace("'hrobkawin/'","'ohenwin/'")
-R("  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky.","  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Ohnivé krypty.")
+R("  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky.","  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Dračí jeskyně.")
 R("    const body={['ohenday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};",
   "    const body={['ohenday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};pet=petRoll();if(pet)body['ohendrop/'+k+'/'+pet]={t:{'.sv':'timestamp'}};")
 R("  const runs=st.runs||0,first=!st.hwin;","  const runs=st.runs||0,first=!st.hwin;let pet=null;")
 R("'Porazil jsi Kapitána Černou vdovu poprvé! ⭐<br>':'')+'<b>+3 zlaté</b>'+rest",
-  "'Porazil jsi strážce Ohnivé krypty poprvé! ⭐<br>':'')+'<b>+5 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest")
-L=L.replace("gate('🏴‍☠️ Poklad kapitána',","gate('🔥 Poklad Ohnivé krypty',").replace("'Hrobka ještě není otevřená, takže jako admin poklad","'Ohnivá krypta ještě není otevřená, takže jako admin poklad")
+  "'Porazil jsi strážce Dračí jeskyně poprvé! ⭐<br>':'')+'<b>+5 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest")
+L=L.replace("gate('🏴‍☠️ Poklad kapitána',","gate('🐉 Poklad Dračí jeskyně',").replace("'Hrobka ještě není otevřená, takže jako admin poklad","'Dračí jeskyně ještě není otevřená, takže jako admin poklad")
 L=L.replace("'Truhla kapitána (prázdná)':'Otevřít truhlu kapitána 🎁'","'Truhla (prázdná)':'Otevřít truhlu 🎁'")
 R("let bChest=null;","""let bChest=null;
 const PET_NAMES={pet_labrador:'Labradorské štěně',pet_kote:'Kotě',pet_kachna:'Kachnička',pet_buldocek:'Buldoček',pet_knirac:'Knírač',pet_zrzavy:'Zrzavé štěně',pet_cerny:'Černé štěně',pet_krysa:'Krysa',pet_ptak:'Červený ptáček',pet_hyena:'Hyena'};

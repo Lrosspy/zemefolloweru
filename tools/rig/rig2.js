@@ -1,5 +1,8 @@
 // Kostra pro modely bez kostry + napojení dílů. Model se srovná na výšku 16, nohy na y=0, kouká do +Z, zbraň v levé ruce (+X).
 const MOD={
+  valecnik:{f:'valecnik.glb',mx:1,cx:-.2,hips:6.9,chest:10.5,neck:12.4,head:13.2,top:16,
+    L:{sh:[1.3,11.6],el:[2.6,10.2,.8],ha:[3.3,12.4,.9],hip:[.8,6.9],kn:[.9,3.6],ft:[1.4,.6]},R:{sh:[-2.3,11.6],el:[-2.7,9.5],ha:[-2.3,7.6,.5],hip:[-1.2,6.9],kn:[-2,3.7],ft:[-2.3,.6]},
+    rule:i=>i.c.x>2.4&&i.h>2?'handL':(i.c.z<-.8&&i.h>6)?'spine':null},
   knight:{f:'a11e0032-bulky_knight.s.glb',cx:-1.3,hips:8.3,chest:11.5,neck:13.5,head:14.2,top:16,
     L:{sh:[1.4,12.5],el:[2.2,9.9],ha:[2.0,8.0],hip:[-.3,8.3],kn:[0,4.1],ft:[.3,.7]},R:{sh:[-4,12.5],el:[-4.9,9.7],ha:[-5.1,7.3],hip:[-2.4,8.3],kn:[-2.7,4.1],ft:[-3,.7]},
     rule:i=>(i.h>6||i.c.x>2.7)&&i.c.x>1?'handL':null},

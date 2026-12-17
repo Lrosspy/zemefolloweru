@@ -1,0 +1,17 @@
+<!doctype html><body style="margin:0"><canvas id=c width=1600 height=800></canvas>
+<script src="three.min.js"></script><script src="GLTFLoader.js"></script><script src="GLTFExporter.js"></script><script src="BufferGeometryUtils.js"></script><script src="dr.js"></script><script src="anims.js"></script><script>
+const ren=new THREE.WebGLRenderer({canvas:c,antialias:true,preserveDrawingBuffer:true});ren.outputEncoding=THREE.sRGBEncoding;ren.setClearColor(0x556677);ren.autoClear=false;
+let CUR=null;
+window.shot=(rows,opt={})=>{const s=new THREE.Scene();s.add(new THREE.HemisphereLight(0xffffff,0x556677,1.3));const d=new THREE.DirectionalLight(0xffffff,1);d.position.set(4,8,6);s.add(d);s.add(CUR.out);
+ if(opt.bones){const pts=[];CUR.out.updateMatrixWorld(true);CUR.bones.forEach(b=>{if(b.parent&&b.parent.isBone){pts.push(b.parent.getWorldPosition(new THREE.Vector3()),b.getWorldPosition(new THREE.Vector3()))}});const ls=new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0x00ff00,depthTest:false}));ls.renderOrder=9;s.add(ls)}
+ const mx=new THREE.AnimationMixer(CUR.out);const NC=opt.cols||5,W=1600/NC,H=800/rows.length;ren.clear();
+ rows.forEach(([nm,view],row)=>{const cl=CUR.clips&&CUR.clips.find(c=>c.name===nm);mx.stopAllAction();let a=cl&&mx.clipAction(cl);if(a)a.play();
+  for(let i=0;i<NC;i++){if(a){a.time=cl.duration*i/NC;mx.update(0)}CUR.out.updateMatrixWorld(true);
+   const vv=opt.views?opt.views[i]:view;const ang=opt.views?{front:0,side:Math.PI/2,top:0}[opt.views[i]]:{front:0,side:Math.PI/2,q:.7,back:Math.PI,top:0}[view||'q'];const cd=opt.cd||40;const cam=opt.ortho?new THREE.OrthographicCamera(-opt.ortho*W/H,opt.ortho*W/H,opt.ortho,-opt.ortho,.1,500):new THREE.PerspectiveCamera(30,W/H,.1,500);
+   if(vv==='top'){cam.position.set(0,cd,0.01);cam.up.set(0,0,-1)}else cam.position.set(Math.sin(ang)*cd,opt.cy2||10,Math.cos(ang)*cd);cam.lookAt(0,opt.cy||8,0);
+   ren.setViewport(i*W,800-(row+1)*H,W,H);ren.setScissor(i*W,800-(row+1)*H,W,H);ren.setScissorTest(true);ren.clear();ren.render(s,cam)}});
+ return true};
+window.exportGlb=()=>new Promise(res=>{const mx=new THREE.AnimationMixer(CUR.out);mx.stopAllAction();mx.uncacheRoot(CUR.out);
+  for(const [b,p,q] of CUR.rest){b.position.copy(p);b.quaternion.copy(q)}CUR.out.updateMatrixWorld(true);
+  new THREE.GLTFExporter().parse(CUR.out,bin=>{const u=new Uint8Array(bin);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));res(btoa(s))},e=>res("ERR"+e),{binary:true,animations:CUR.clips,onlyVisible:false})});
+</script>

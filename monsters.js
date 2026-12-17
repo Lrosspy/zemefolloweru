@@ -160,5 +160,31 @@ window.MONSTERS={
     rise:{msg:'⚰️ Hrob se otřásá… Kapitán Černá vdova vstává z mrtvých!'},
     summon:{at:[.66,.33],m:'pirate_skeleton',n:2,msg:'☠️ Kapitán: „Posádko, ke mně!“'},
     enrage:{speed:3.1,cooldown:.7,msg:'💢 Kapitán zuří – je rychlejší!'}
+  },
+  // ---------- Dračí bojovníci (Dračí jeskyně, modely od uživatele 17. 12. 2026, kostry a animace z tools/rig/dr) ----------
+  dragon_knight:{ // rytíř v dračí zbroji s obřím mečem (útoky: sek shora, sek zboku)
+    name:'Dračí rytíř',cat:'drak',hp:360,dmg:20,speed:1.9,walk:.7,aggro:9,leash:18,range:2.2,reach:2.9,
+    windup:.6,atkDur:1.2,cooldown:1.4,respawn:60,scale:1,radius:.6,
+    look:{body:'glb',model:'models/mob-dragon-valecnik.glb',faceZ:true,height:2.7,barY:3.1}
+  },
+  dragon_warrior:{ // okřídlený dračí bojovník, mlátí pěstmi (přímý úder, drtivý úder oběma pěstmi)
+    name:'Dračí bojovník',cat:'drak',hp:420,dmg:22,speed:1.8,walk:.7,aggro:9,leash:18,range:2.1,reach:2.8,
+    windup:.6,atkDur:1.2,cooldown:1.5,respawn:60,scale:1,radius:.7,
+    look:{body:'glb',model:'models/mob-dragon-bojovnik.glb',faceZ:true,height:2.8,barY:3.2}
+  },
+  dragon_hound:{ // trojhlavý pekelný pes, kouše (prostřední hlava / boční hlavy)
+    name:'Trojhlavý pes',cat:'drak',hp:300,dmg:18,speed:2.8,walk:1,aggro:10,leash:18,range:2.2,reach:2.9,
+    windup:.45,atkDur:1.0,cooldown:1.2,respawn:60,scale:1,radius:.8,
+    look:{body:'glb',model:'models/mob-dragon-pes.glb',faceZ:true,height:1.9,barY:2.3}
+  },
+  red_dragon:{ // rudý drak: létá nízko (mečem dosáhneš), hodně životů, pomalý; kouše dopředu a do strany
+    name:'Rudý drak',cat:'drak',hp:1600,dmg:28,speed:1.1,walk:.45,aggro:11,leash:20,range:2.4,reach:3.2,
+    windup:.7,atkDur:1.4,cooldown:1.8,respawn:120,scale:1,radius:1.2,
+    look:{body:'glb',model:'models/mob-dragon-drak.glb',faceZ:true,height:1.5,shiftZ:-2.25,barY:2.7}
+  },
+  red_dragon_boss:{ // BOSS: obří rudý drak
+    name:'Rudý drak – vládce jeskyně',cat:'drak',hp:3200,dmg:34,speed:1.2,walk:.45,aggro:12,leash:24,range:3.0,reach:3.8,
+    windup:.7,atkDur:1.4,cooldown:1.3,respawn:1e9,scale:1,radius:1.6,boss:true,dropFrom:'rudého draka',
+    look:{body:'glb',model:'models/mob-dragon-drak.glb',faceZ:true,height:2.0,shiftZ:-3.0,barY:3.4}
   }
 };

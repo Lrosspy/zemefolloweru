@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Ohnivá krypta – Planeta followerů</title>
+<title>Dračí jeskyně – Planeta followerů</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -81,8 +81,8 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="dtex.js"></script>
 <script src="lib/three/examples/js/loaders/GLTFLoader.js"></script>
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
-<script src="monsters.js?v=20261212d"></script>
-<script src="mobglb.js?v=20261212d"></script>
+<script src="monsters.js?v=20261217b"></script>
+<script src="mobglb.js?v=20261217b"></script>
 <script src="mobnav.js?v=20261205e"></script>
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
@@ -93,7 +93,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <style>#edBtn{display:none!important}</style>
 </head>
 <body>
-<header class="hud"><b id="dtName">🔥 Ohnivá krypta</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
+<header class="hud"><b id="dtName">🐉 Dračí jeskyně</b><span>Dungeon · Planeta followerů · <span id="who">host</span></span>
   <div class="hpw" role="meter" aria-label="Životy"><i id="hpBar"></i><em id="hpTxt"></em></div>
   <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
 <nav class="tools">
@@ -973,7 +973,7 @@ async function boot(){
   document.body.classList.add('locked');
   // přihlášení přímo v kryptě (Google) – admin si tak zapne stavění a létání i po vypršení přihlášení na planetě
   const signIn=()=>{try{firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(()=>{try{localStorage.setItem(LOGIN_AT,String(Date.now()))}catch(_){}location.reload()},e=>toast('Přihlášení se nepovedlo: '+(e&&e.code||'zkus to znovu')))}catch(_){toast('Přihlášení tady nejde, přihlas se na planetě.')}};
-  const need=()=>gate(preRelease()?'Ohnivá krypta je zatím zavřená':'Nejdřív se přihlas',(preRelease()?'Otevře se v sobotu 19. 12. ve 13:00. 🔥':'Do krypty můžou jen přihlášení hráči, protože se tu ukládají životy a inventář.')+' Jsi admin? Přihlas se svým Google účtem.',[['🔑 Přihlásit se přes Google',signIn],['Na planetu',()=>location.href='./'],...demoBtn()]);
+  const need=()=>gate(preRelease()?'Dračí jeskyně je zatím zavřená':'Nejdřív se přihlas',(preRelease()?'Otevře se v sobotu 19. 12. ve 13:00. 🔥':'Do jeskyně můžou jen přihlášení hráči, protože se tu ukládají životy a inventář.')+' Jsi admin? Přihlas se svým Google účtem.',[['🔑 Přihlásit se přes Google',signIn],['Na planetu',()=>location.href='./'],...demoBtn()]);
   gate('Načítám tvou postavu…','Chvilku strpení.',[]);
   let u=null;
   try{
@@ -991,7 +991,7 @@ async function boot(){
     st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
     st.tester=st.isAdmin||(!!u.emailVerified&&u.email==='kuricreel@gmail.com')||String(a.nick).toLowerCase()==='j.kuric_'; // admin + moderátor smí Hrobku zkoušet před otevřením
     st.noLoot=now()<DUNGEON_FROM; // zkušební výprava před otevřením: bez pokladu a bez kořisti
-    if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Ohnivá krypta je zatím zavřená','Otevře se v sobotu 19. 12. ve 13:00. 🔥',[['Na planetu',()=>location.href='./']]);return}
+    if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Dračí jeskyně je zatím zavřená','Otevře se v sobotu 19. 12. ve 13:00. 🔥',[['Na planetu',()=>location.href='./']]);return}
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
@@ -1595,8 +1595,8 @@ function chestModel(c){
 async function openBossChest(){
   const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
   const runs=st.runs||0,first=!st.hwin;let pet=null;
-  if(st.noLoot){gate('🏴‍☠️ Zkušební výprava','Ohnivá krypta ještě není otevřená, takže jako admin poklad <b>nedostáváš</b>.<br>Všechno ostatní funguje jako ve hře.',[['Rozumím',()=>{gateEl.hidden=true;cv.focus()}]]);return}
-  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Ohnivé krypty. Odpočiň si do zítra, nové ráno v 6:00.`);return}
+  if(st.noLoot){gate('🏴‍☠️ Zkušební výprava','Dračí jeskyně ještě není otevřená, takže jako admin poklad <b>nedostáváš</b>.<br>Všechno ostatní funguje jako ve hře.',[['Rozumím',()=>{gateEl.hidden=true;cv.focus()}]]);return}
+  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Dračí jeskyně. Odpočiň si do zítra, nové ráno v 6:00.`);return}
   if(!st.demo&&st.user){
     const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay();
     const body={['ohenday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};pet=petRoll();if(pet)body['ohendrop/'+k+'/'+pet]={t:{'.sv':'timestamp'}};if(first)body['ohenwin/'+k]={t:{'.sv':'timestamp'}};
@@ -1606,7 +1606,7 @@ async function openBossChest(){
   }else st.money+=HROB_GOLD;
   st.runs=runs+1;if(first)st.hwin=true;hud();
   const rest=st.runs>=RUNS_MAX?`<br><br>To byla dnešní ${RUNS_MAX}. výprava. <b>Odpočiň si do zítra</b>, nové výpravy ráno v 6:00.`:`<br><br>Výprava ${st.runs}/${RUNS_MAX} dnes.`;
-  gate('🔥 Poklad Ohnivé krypty',(first?'Porazil jsi strážce Ohnivé krypty poprvé! ⭐<br>':'')+'<b>+5 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
+  gate('🐉 Poklad Dračí jeskyně',(first?'Porazil jsi strážce Dračí jeskyně poprvé! ⭐<br>':'')+'<b>+5 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
 }
 let near=null;const promptEl=$('prompt');
 promptEl.onclick=()=>{near&&near.act();cv.focus()};

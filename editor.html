@@ -68,7 +68,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
   <button id="bFlAll" title="Ukázat všechna patra najednou">👁 Jen toto patro</button>
   <div class="sep"></div>
   <button id="bPlay" title="Projít dungeon postavou (P)">▶ Vyzkoušet</button>
-  <button id="bPub" title="Zveřejnit tuhle mapu jako Ohnivou kryptu pro hráče (stránka ohen.html)" hidden>🔥 Do hry</button>
+  <button id="bPub" title="Zveřejnit tuhle mapu jako Dračí jeskyni pro hráče (stránka ohen.html)" hidden>🐉 Do hry</button>
   <button id="bGame" title="Otevřít dungeon ve skutečné hře – boj, příšery, výbava (jen pro tebe, nic se neukládá)">🎮 Ve hře</button>
   <div class="grow"></div>
   <span id="dirty"></span>
@@ -105,7 +105,7 @@ kbd{background:#2a2650;border-radius:4px;padding:0 4px;font-size:11px}
 <script src="lib/three/examples/js/modifiers/SimplifyModifier.js"></script>
 <script src="dprops.js?v=20261212c"></script>
 <script src="dtex.js?v=20261217a"></script>
-<script src="monsters.js?v=20261212d"></script>
+<script src="monsters.js?v=20261217b"></script>
 <script>
 'use strict';
 /* =========================================================
@@ -640,7 +640,9 @@ function renderLib(){
   const btn=(k,label,title='')=>`<button data-p="${esc(k)}" class="${placeT===k?'on':''}" title="${esc(title||label)}">${esc(label)}</button>`;
   for(const [cat,ks] of DP.CATS){const b=ks.filter(k=>DP.PROPS[k]&&hit(DP.PROPS[k].name));if(b.length)h+=`<div class="cat">${cat}</div><div class="lib">${b.map(k=>btn(k,DP.PROPS[k].name)).join('')}</div>`}
   if(hit('start')||hit('hráč'))h+=`<div class="cat">Hráč</div><div class="lib">${btn('start','🟢 Start hráče','Kde hráč začne – jen jeden na dungeon')}</div>`;
-  const mb=Object.entries(MON).filter(([k,v])=>hit(v.name));if(mb.length)h+=`<div class="cat">Příšery a bossové</div><div class="lib">${mb.map(([k,v])=>btn('m:'+k,(v.boss?'👑 ':'👹 ')+v.name,`${v.name} · ${v.hp} HP · úder ${v.dmg}`)).join('')}</div>`;
+  const mbtn=([k,v])=>btn('m:'+k,(v.boss?'👑 ':'👹 ')+v.name,`${v.name} · ${v.hp} HP · úder ${v.dmg}`);
+  const md0=Object.entries(MON).filter(([k,v])=>v.cat==='drak'&&hit(v.name));if(md0.length)h+=`<div class="cat">🐉 Dračí bojovníci</div><div class="lib">${md0.map(mbtn).join('')}</div>`;
+  const mb=Object.entries(MON).filter(([k,v])=>v.cat!=='drak'&&hit(v.name));if(mb.length)h+=`<div class="cat">Příšery a bossové</div><div class="lib">${mb.map(([k,v])=>btn('m:'+k,(v.boss?'👑 ':'👹 ')+v.name,`${v.name} · ${v.hp} HP · úder ${v.dmg}`)).join('')}</div>`;
   const sb=Object.entries(LIB.sablony).filter(([k,v])=>hit(v.n));if(sb.length)h+=`<div class="cat">Moje šablony</div><div class="lib">${sb.map(([k,v])=>btn('tpl:'+k,'📦 '+v.n,v.n+' · '+arr(v.items).length+' věcí')).join('')}</div>`;
   const md=Object.entries(LIB.modely).filter(([k,v])=>hit(v.n));if(md.length)h+=`<div class="cat">Moje modely</div><div class="lib">${md.map(([k,v])=>btn('glb:'+k,'🧊 '+v.n,`${v.n} · ${v.tris} trojúhelníků · ${v.kb} kB`)).join('')}</div>`;
   el.innerHTML=h||'<div class="muted">Nic nenalezeno.</div>';
@@ -1134,12 +1136,12 @@ function bindUi(){
   });
   addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
   $('bPlay').onclick=playStart;
-  // Ohnivá krypta (dungeon ledova-krypta): zveřejnění aktuální mapy do /ohen/map – hráči ji hrají na ohen.html (od otevření)
+  // Dračí jeskyně (dungeon ledova-krypta): zveřejnění aktuální mapy do /ohen/map – hráči ji hrají na ohen.html (od otevření)
   setInterval(()=>{$('bPub').hidden=!(online&&role==='owner'&&curId==='ledova-krypta')},1000);
   $('bPub').onclick=async()=>{if(!D||!D.rooms.length)return;if(dirty){toast('Nejdřív mapu ulož (💾)');return}
-    if(!confirm('Zveřejnit aktuální mapu do hry jako Ohnivou kryptu? Hráči ji uvidí od otevření (so 19. 12. 13:00), ty a moderátor hned.'))return;
+    if(!confirm('Zveřejnit aktuální mapu do hry jako Dračí jeskyni? Hráči ji uvidí od otevření (so 19. 12. 13:00), ty a moderátor hned.'))return;
     const data=JSON.parse(JSON.stringify(D));data.v=+data.v||1;data.t={'.sv':'timestamp'};
-    const ok=await api('PUT','ohen/map',data);toast(ok?'🔥 Ohnivá krypta je zveřejněná ve hře':'Zveřejnění se nepovedlo',3500)};
+    const ok=await api('PUT','ohen/map',data);toast(ok?'🐉 Dračí jeskyně je zveřejněná ve hře':'Zveřejnění se nepovedlo',3500)};
   $('bGame').onclick=()=>{if(!D||!D.rooms.length){toast('Nejdřív nakresli aspoň jednu místnost');return}
     try{localStorage.setItem('dtest-map',JSON.stringify(D))}catch(e){toast('Dungeon je moc velký na předání do testu');return}
     window.open('dtest.html?d='+encodeURIComponent(curId||'test')+'&t='+Date.now(),'_blank');toast('🎮 Test se otevřel v nové záložce (aktuální stav, i neuložený)')};
