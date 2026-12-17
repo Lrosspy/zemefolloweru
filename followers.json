@@ -1,6 +1,6 @@
 {
- "updated": 1797509043387,
- "changedAt": 1797429003497,
+ "updated": 1797515523310,
+ "changedAt": 1797515523310,
  "followers": [
   {
    "id": "lubikosuch",
@@ -2398,6 +2398,11 @@
    "id": "user__6733786",
    "name": "@user__6733786",
    "at": 1797429003497
+  },
+  {
+   "id": "peter_brawl_stars",
+   "name": "@peter_brawl_stars",
+   "at": 1797515523310
   }
  ]
 }
