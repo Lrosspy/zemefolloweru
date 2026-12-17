@@ -2,7 +2,8 @@
 const MOD={
   valecnik:{f:'valecnik.glb',mx:1,cx:-.2,hips:6.9,chest:10.5,neck:12.4,head:13.2,top:16,
     L:{sh:[1.3,11.6],el:[2.6,10.2,.8],ha:[3.3,12.4,.9],hip:[.8,6.9],kn:[.9,3.6],ft:[1.4,.6]},R:{sh:[-2.3,11.6],el:[-2.7,9.5],ha:[-2.3,7.6,.5],hip:[-1.2,6.9],kn:[-2,3.7],ft:[-2.3,.6]},
-    rule:i=>i.c.x>2.4&&i.h>2?'handL':(i.c.z<-.8&&i.h>6)?'spine':null},
+    rule:i=>(i.bb.min.x>2.2&&i.bb.min.z>-.6&&(i.bb.max.y>10||i.bb.max.x<4.4))?'handL':(i.c.z<-.8&&i.h>6)?'spine':null,
+    trule:{bone:'handL',test:v=>v.y<8?(v.z>.3&&v.x>2.3&&v.x<4.3):v.y<10?(v.z>-.3&&v.x>2.3&&v.x<5.6):(v.z>-1.3&&v.x>2.35&&!(v.y<11.6&&v.x<3.1))}},
   knight:{f:'a11e0032-bulky_knight.s.glb',cx:-1.3,hips:8.3,chest:11.5,neck:13.5,head:14.2,top:16,
     L:{sh:[1.4,12.5],el:[2.2,9.9],ha:[2.0,8.0],hip:[-.3,8.3],kn:[0,4.1],ft:[.3,.7]},R:{sh:[-4,12.5],el:[-4.9,9.7],ha:[-5.1,7.3],hip:[-2.4,8.3],kn:[-2.7,4.1],ft:[-3,.7]},
     rule:i=>(i.h>6||i.c.x>2.7)&&i.c.x>1?'handL':null},
@@ -63,7 +64,7 @@ async function build2(key){
     const pos=g.attributes.position,si=new Uint16Array(n*4),sw=new Float32Array(n*4);
     const par=new Int32Array(n).map((_,i)=>i),f=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i},u=(a,b)=>{a=f(a);b=f(b);if(a!==b)par[a]=b};
     for(let t=0;t<idx.length;t+=3){u(idx[t],idx[t+1]);u(idx[t],idx[t+2])}
-    const key=new Map();for(let i=0;i<n;i++){const kk=Math.round(pos.getX(i)*50)+','+Math.round(pos.getY(i)*50)+','+Math.round(pos.getZ(i)*50);if(key.has(kk))u(i,key.get(kk));else key.set(kk,i)}
+    const key=new Map();if(!C.noMerge)for(let i=0;i<n;i++){const kk=Math.round(pos.getX(i)*50)+','+Math.round(pos.getY(i)*50)+','+Math.round(pos.getZ(i)*50);if(key.has(kk))u(i,key.get(kk));else key.set(kk,i)}
     const isl=new Map();for(let i=0;i<n;i++){const r=f(i);if(!isl.has(r))isl.set(r,[]);isl.get(r).push(i)}
     const v=new T.Vector3();
     for(const ids of isl.values()){
@@ -75,16 +76,22 @@ async function build2(key){
         if(near>=ids.length*.7||(c.x>1.25&&c.y<7.5))forced='handL'}
       if(forced&&B[forced]){const sg=segBy(forced);for(const i of ids){si[i*4]=sg.i;sw[i*4]=1}continue}
       if(info.d<2.2){const sg=nearest(c);for(const i of ids){si[i*4]=sg.i;sw[i*4]=1}continue}
-      for(const i of ids){v.fromBufferAttribute(pos,i);let ds=seg.map(s=>[dist(v,s),s.i,s.n]).filter(d=>!/arm|hand/.test(d[2])||d[0]<.8).sort((a,b)=>a[0]-b[0]);if(!ds.length)ds=seg.map(s=>[dist(v,s),s.i,s.n]).sort((a,b)=>a[0]-b[0]);
+      for(const i of ids){v.fromBufferAttribute(pos,i);const vr=C.vrule&&C.vrule(v);if(vr&&B[vr]){si[i*4]=segBy(vr).i;sw[i*4]=1;continue}let ds=seg.map(s=>[dist(v,s),s.i,s.n]).filter(d=>!/arm|hand/.test(d[2])||d[0]<.8).sort((a,b)=>a[0]-b[0]);if(!ds.length)ds=seg.map(s=>[dist(v,s),s.i,s.n]).sort((a,b)=>a[0]-b[0]);
         const nb=ADJ[ds[0][2]]||[],sec=ds.slice(1).find(d=>nb.includes(d[2]));
         const w1=1/Math.pow(ds[0][0]+.08,4),w2=sec?1/Math.pow(sec[0]+.08,4):0,W=w1+w2;
         si[i*4]=ds[0][1];sw[i*4]=w1/W;si[i*4+1]=sec?sec[1]:ds[0][1];sw[i*4+1]=w2/W}
     }
+    // trule: trojúhelníky (podle těžiště) natvrdo k jedné kosti; sdílené vrcholy se zdvojí, aby se síť nenatahovala (meč přivařený k noze)
+    let N=n,SI=si,SW=sw,src=null;
+    if(C.trule){const dup=new Map(),extra=[],c=new T.Vector3(),p=new T.Vector3();const hb=bones.indexOf(B[C.trule.bone]);
+      for(let t=0;t<idx.length;t+=3){c.set(0,0,0);for(let q=0;q<3;q++)c.add(p.fromBufferAttribute(pos,idx[t+q]));c.multiplyScalar(1/3);if(!C.trule.test(c))continue;
+        for(let q=0;q<3;q++){const vi=idx[t+q];if(si[vi*4]===hb&&sw[vi*4]===1)continue;let d=dup.get(vi);if(d===undefined){d=n+extra.length;extra.push(vi);dup.set(vi,d)}idx[t+q]=d}}
+      N=n+extra.length;src=i=>i<n?i:extra[i-n];SI=new Uint16Array(N*4);SW=new Float32Array(N*4);SI.set(si);SW.set(sw);for(let k=n;k<N;k++){SI[k*4]=hb;SW[k*4]=1}}
     const ng=new T.BufferGeometry();
-    for(const nm of['position','normal','uv','color']){const at=g.attributes[nm];if(!at)continue;const isz=at.itemSize,o2=new Float32Array(n*isz);
-      const G=['getX','getY','getZ','getW'];for(let i=0;i<n;i++)for(let c2=0;c2<isz;c2++)o2[i*isz+c2]=at[G[c2]](i);ng.setAttribute(nm,new T.BufferAttribute(o2,isz))}
+    for(const nm of['position','normal','uv','color']){const at=g.attributes[nm];if(!at)continue;const isz=at.itemSize,o2=new Float32Array(N*isz);
+      const G=['getX','getY','getZ','getW'];for(let i=0;i<N;i++){const j=src?src(i):i;for(let c2=0;c2<isz;c2++)o2[i*isz+c2]=at[G[c2]](j)}ng.setAttribute(nm,new T.BufferAttribute(o2,isz))}
     ng.setIndex(new T.BufferAttribute(Uint32Array.from(idx),1));
-    ng.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));ng.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));
+    ng.setAttribute('skinIndex',new T.Uint16BufferAttribute(SI,4));ng.setAttribute('skinWeight',new T.Float32BufferAttribute(SW,4));
     const m=Array.isArray(o.material)?o.material[0]:o.material;
     if(!groups.has(m))groups.set(m,[]);groups.get(m).push(ng);
   }

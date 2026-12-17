@@ -23,6 +23,10 @@ const CSS=`
 .pchat form button{font:inherit;padding:9px 12px;border-radius:10px;font-size:13px;border:0;cursor:pointer;background:#ffc300;color:#2b1d0e;font-weight:800}
 .pchat form button.x{background:rgba(255,255,255,.12);color:#fff4e2}
 .pchat p{font-size:11px;color:#d9cbb4;margin:4px 2px 0;display:none}
+.pchat .pg{pointer-events:auto;font:inherit;font-size:14px;margin-left:6px;padding:6px 9px;border-radius:999px;background:rgba(20,18,40,.6);color:#fff4e2;border:1px solid rgba(255,226,180,.25);cursor:pointer}
+.pchat.open .pg{display:none}
+.pchat.hid:not(.open) ul{display:none}
+.pchat .pg.off{opacity:.55}
 .pchat.open p{display:block}`;
 window.PlanetChat=function(opt){
   opt=opt||{};
@@ -30,8 +34,14 @@ window.PlanetChat=function(opt){
   const st=document.createElement('style');st.textContent=CSS;document.head.append(st);
   const el=document.createElement('div');el.className='pchat';el.setAttribute('aria-label','Chat planety');
   if(opt.bottom)el.style.setProperty('--pchat-b',opt.bottom);
-  el.innerHTML='<ul aria-live="polite"></ul><button class="po" type="button">💬 Psát do chatu</button><form autocomplete="off"><input maxlength="120" placeholder="Napiš zprávu…" enterkeyhint="send"><button type="submit">Poslat</button><button type="button" class="x" aria-label="Zavřít chat">✕</button></form><p>Enter pošle · Esc zavře</p>';
+  el.innerHTML='<ul aria-live="polite"></ul><button class="po" type="button">💬 Psát do chatu</button><button class="pg" type="button" title="Skrýt / ukázat zprávy chatu">⚙️</button><form autocomplete="off"><input maxlength="120" placeholder="Napiš zprávu…" enterkeyhint="send"><button type="submit">Poslat</button><button type="button" class="x" aria-label="Zavřít chat">✕</button></form><p>Enter pošle · Esc zavře</p>';
   document.body.append(el);
+  // ⚙️ = skrýt / ukázat zprávy (stejné nastavení jako „Ukazovat chat“ na planetě, localStorage planeta-set)
+  const gear=el.querySelector('.pg');
+  const setGet=()=>{try{return JSON.parse(localStorage.getItem('planeta-set')||'{}')}catch(_){return {}}};
+  const applyHide=()=>{const off=setGet().chat===false;el.classList.toggle('hid',off);gear.classList.toggle('off',off);gear.title=off?'Ukázat zprávy chatu':'Skrýt zprávy chatu'};
+  gear.onclick=e=>{e.preventDefault();e.stopPropagation();const v=setGet();v.chat=v.chat===false;try{localStorage.setItem('planeta-set',JSON.stringify(v))}catch(_){}applyHide();gear.blur()};
+  applyHide();
   const log=el.querySelector('ul'),form=el.querySelector('form'),input=el.querySelector('input'),hint=el.querySelector('p');
   const msgs={};let lastSent=0,residents=null;
   const isOpen=()=>el.classList.contains('open');
