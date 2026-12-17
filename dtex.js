@@ -13,7 +13,8 @@ function DTex(THREE){
     piskovec:{n:'Mořský pískovec',tint:0xffffff},
     prkna:{n:'Lodní prkna',tint:0xffffff},
     skala:{n:'Jeskynní skála s řasami',tint:0xffffff},
-    cihly:{n:'Kamenné cihly (Krypta)',tint:0xbdb5a8}
+    cihly:{n:'Kamenné cihly (Krypta)',tint:0xbdb5a8},
+    magma:{n:'Sopečná skála s lávou (svítí)',tint:0xffffff}
   };
   const rng=seed=>{let s=seed|0;return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
   // kreslí se v souřadnicích 256×256 (plátno 512 je zvětšené 2×); wrap() nakreslí věc i přes okraje, aby textura navazovala
@@ -59,6 +60,17 @@ function DTex(THREE){
       for(let i=0;i<10;i++){const sx=R()*w,sy=R()*h,l=rr(20,70);wrap(x,w,h,()=>{x.fillStyle='rgba(200,240,230,.12)';x.fillRect(sx,sy,1.5,l)})}
       speck(x,w,h,R,600,['#111','#7a8a80'],.5);
     },
+    magma(x,w,h,R){ // černá sopečná skála, mezi kvádry žhnoucí lávové praskliny (svítí přes emissiveMap)
+      const rr=(a,b)=>a+R()*(b-a);x.fillStyle='#ff5a0a';x.fillRect(0,0,w,h);const rows=4,bh=h/rows;
+      for(let r=0;r<rows;r++)row(w,r%2?rr(28,48):rr(0,14),60,100,R,(bx,bw)=>{
+        const g=x.createLinearGradient(0,r*bh,0,r*bh+bh);g.addColorStop(0,`hsl(${rr(10,20)},${rr(8,14)}%,${rr(9,13)}%)`);g.addColorStop(1,`hsl(${rr(5,15)},${rr(10,18)}%,${rr(5,8)}%)`);
+        x.fillStyle=g;x.fillRect(bx+2.5,r*bh+2.5,bw-5,bh-5);x.fillStyle='rgba(255,255,255,.04)';x.fillRect(bx+2.5,r*bh+2.5,bw-5,3);
+        x.fillStyle='rgba(255,90,10,.35)';x.fillRect(bx+2.5,r*bh+bh-6,bw-5,3)});
+      for(let i=0;i<16;i++){const pts=[[R()*w,R()*h]];for(let k=0;k<6;k++){const p=pts[pts.length-1];pts.push([p[0]+rr(-18,18),p[1]+rr(4,20)])}
+        const lw=rr(1,2.6);wrap(x,w,h,()=>{x.strokeStyle='rgba(255,140,30,.95)';x.lineWidth=lw;x.beginPath();for(const [px,py] of pts)x.lineTo(px,py);x.stroke();
+          x.strokeStyle='rgba(255,230,120,.8)';x.lineWidth=lw*.4;x.beginPath();for(const [px,py] of pts)x.lineTo(px,py);x.stroke()})}
+      speck(x,w,h,R,900,['#000','#3a2a24'],.55);speck(x,w,h,R,120,['#ffb040'],.7);
+    },
     cihly(x,w,h,R){ // stejné jako v Kryptě
       const rr=(a,b)=>a+R()*(b-a);x.fillStyle='#120f0c';x.fillRect(0,0,w,h);
       for(let r=0;r<8;r++)row(w,r%2?24:0,36,54,R,(bx,bw)=>{x.fillStyle=`hsl(${rr(25,40)},8%,${rr(16,30)}%)`;x.fillRect(bx+1.5,r*32+1.5,bw-3,13);x.fillStyle='rgba(255,255,255,.05)';x.fillRect(bx+1.5,r*32+1.5,bw-3,2)});
@@ -79,7 +91,9 @@ function DTex(THREE){
   function mat(k){
     if(SH.has(k))return fmat(k);
     if(!DRAW[k])k='cihly';if(mc[k])return mc[k];const t=tex(k);
-    return mc[k]=new THREE.MeshStandardMaterial({map:t,bumpMap:t,bumpScale:k==='prkna'?.03:.05,roughness:k==='cedic'?.8:.95,color:LIST[k].tint});
+    const o={map:t,bumpMap:t,bumpScale:k==='prkna'?.03:.05,roughness:k==='cedic'?.8:.95,color:LIST[k].tint};
+    if(k==='magma'){o.emissive=new THREE.Color(0xff6a1a);o.emissiveMap=t;o.emissiveIntensity=.55;o.roughness=.85}
+    return mc[k]=new THREE.MeshStandardMaterial(o);
   }
   function worldUV(geo,ox,oy,oz,S=4){
     const p=geo.attributes.position,n=geo.attributes.normal,uv=geo.attributes.uv;
