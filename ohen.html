@@ -660,7 +660,7 @@ const BAG=Array.from({length:20},(_,i)=>'bag'+(i+1));
 /* ---------- výbava vidět na postavě ---------- */
 const rcol=id=>RAR[(ITEMS[id]||{}).rarity||'common'][1];
 function makeWeapon(id){
-  if(window.ZBR&&ZBR.has(id)){const g=new THREE.Group(),f=ZBR.make(id,1);f.rotation.y=Math.PI/2;g.add(f);return g} // 3D meče (zbrane.js): čepel nahoru jako u ostatních mečů, ostří dopředu
+  if(window.ZBR&&ZBR.has(id)){const g=new THREE.Group(),f=ZBR.make(id,1);f.rotation.y=Math.PI/2;g.add(f);g.rotation.x=Math.PI/2;return g} // 3D meče (zbrane.js): špička dopředu, otočený o 90° kolem čepele, aby ostří mířilo nahoru/dolů (ne naplocho)
   if(AXE_ITEMS[id]){const w=new THREE.Group(),ax=makeAxeItem(id),a=AXE_ITEMS[id];ax.rotation.y=-Math.PI/2;if(a.twoHand)ax.scale.setScalar(.85);w.add(ax);w.rotation.x=Math.PI/2;w.userData.rx=Math.PI/2;w.userData.axe=ax;return w} // sekera: ostří dolů
   const g=new THREE.Group(),b=baseOf(id),t=tierOf(id),rc=rcol(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
   const steel=M({color:0xc9ced6,metalness:.85,roughness:.25}),wood=M({color:0x8b5a2b,roughness:.8}),grip=M({color:0x3b2414,roughness:.9});
