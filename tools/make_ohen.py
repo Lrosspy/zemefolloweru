@@ -3,7 +3,7 @@
 Stejný engine jako dtest.html (make_dtest.py z hrobka.html), ale:
   - mapa se načte z /ohen/map (zveřejní ji admin v editoru tlačítkem 🔥 Do hry),
   - normální hra s účtem (HP, výbava, peníze se ukládají), chat zůstává,
-  - odměna z truhly bosse: 5 zlatých, max 10× denně (/ohenday), občas legendární mazlíček (/ohendrop),
+  - odměna z truhly bosse: 10 zlatých (od 18. 12., dřív 5), max 10× denně (/ohenday), občas legendární mazlíček (/ohendrop),
   - do otevření jen admin a moderátor (bez odměny), stavění (B) vypnuté.
 Spuštění v kořeni repa:  python3 tools/make_ohen.py"""
 import re,sys
@@ -48,14 +48,14 @@ R("  if(ok){ed.dirty=false;edMsg(`✅ Uloženo pro všechny hráče (${data.item
 L=L.replace("if(ed.dirty)toast('Pozor: změny v hrobce nejsou uložené.')","if(ed.dirty)toast('Pozor: změny v jeskyni nejsou uložené.')").replace("'Sem nejde nic položit (mimo podlahu hrobky).'","'Sem nejde nic položit (mimo podlahu).'")
 R("  try{if(st.user)m=await api('GET','hrobka/map');else{const r=await fetch(`${LIVE_DB}/hrobka/map.json`,{cache:'no-store'});if(r.ok)m=await r.json()}}catch(_){}","")
 # ---------- odměna ----------
-R("const HROB_GOLD=300,","const HROB_GOLD=500,")
+R("const HROB_GOLD=300,","const HROB_GOLD=1000,")
 L=L.replace("'hrobkaday/'","'ohenday/'").replace("'hrobkawin/'","'ohenwin/'")
 R("  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky.","  if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Dračí jeskyně.")
 R("    const body={['ohenday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};",
   "    const body={['ohenday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};pet=petRoll();if(pet)body['ohendrop/'+k+'/'+pet]={t:{'.sv':'timestamp'}};")
 R("  const runs=st.runs||0,first=!st.hwin;","  const runs=st.runs||0,first=!st.hwin;let pet=null;")
 R("'Porazil jsi Kapitána Černou vdovu poprvé! ⭐<br>':'')+'<b>+3 zlaté</b>'+rest",
-  "'Porazil jsi strážce Dračí jeskyně poprvé! ⭐<br>':'')+'<b>+5 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest")
+  "'Porazil jsi strážce Dračí jeskyně poprvé! ⭐<br>':'')+'<b>+10 zlatých</b>'+(pet?`<br><br>🐾 <b>Získal jsi mazlíčka: ${PET_NAMES[pet]}!</b><br>Najdeš ho v inventáři na planetě.`:'')+rest")
 L=L.replace("gate('🏴‍☠️ Poklad kapitána',","gate('🐉 Poklad Dračí jeskyně',").replace("'Hrobka ještě není otevřená, takže jako admin poklad","'Dračí jeskyně ještě není otevřená, takže jako admin poklad")
 L=L.replace("'Truhla kapitána (prázdná)':'Otevřít truhlu kapitána 🎁'","'Truhla (prázdná)':'Otevřít truhlu 🎁'")
 R("let bChest=null;","""let bChest=null;

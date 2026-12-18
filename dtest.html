@@ -74,7 +74,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 .edb{min-height:40px;padding:6px 8px;border-radius:10px;border:1px solid #6d5a2c;background:#1d160d;color:#f4e3b5;font:700 13px 'Nunito Sans',sans-serif;text-align:left;cursor:pointer}
 .edb.on{background:#e9c46a;color:#1d160d}.edb:focus-visible{outline:3px solid #7ff2dc}
 .edinfo{margin:0;font-size:13px;color:#d9cfb8;min-height:54px}.edrow{display:flex;gap:6px;flex-wrap:wrap}.edrow .btn{min-height:40px;padding:6px 10px;font-size:13px}
-#godBtn.on{background:#7ff2dc;color:#062a24}
+#godBtn.on,#invisBtn.on{background:#7ff2dc;color:#062a24}
 #edBtn.on{background:#e9c46a;color:#1d160d}
 @media (max-width:600px){.invg{grid-template-columns:minmax(0,1fr)}.tools{max-width:70vw}.tools button{padding:6px 10px;font-size:13px}}
 </style>
@@ -99,6 +99,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
   <span class="kills" id="kills">Poražení kostlivci: 0</span></header>
 <nav class="tools">
   <button id="godBtn" type="button" hidden>🛡️ Nesmrtelnost: vyp</button>
+  <button id="invisBtn" type="button" hidden>👻 Neviditelnost: vyp</button>
   <button id="flyBtn" type="button" hidden>✈️ Létání (V)</button>
   <button id="healBtn" type="button" hidden>❤️ Uzdravit</button>
   <button id="edBtn" type="button" hidden>🔨 Stavění (B)</button>
@@ -660,7 +661,7 @@ const BAG=Array.from({length:20},(_,i)=>'bag'+(i+1));
 /* ---------- výbava vidět na postavě ---------- */
 const rcol=id=>RAR[(ITEMS[id]||{}).rarity||'common'][1];
 function makeWeapon(id){
-  if(window.ZBR&&ZBR.has(id)){const g=ZBR.make(id,1);g.rotation.x=Math.PI/2;return g} // 3D meče (zbrane.js)
+  if(window.ZBR&&ZBR.has(id)){const g=new THREE.Group(),f=ZBR.make(id,1);f.rotation.y=Math.PI/2;g.add(f);return g} // 3D meče (zbrane.js): čepel nahoru jako u ostatních mečů, ostří dopředu
   if(AXE_ITEMS[id]){const w=new THREE.Group(),ax=makeAxeItem(id),a=AXE_ITEMS[id];ax.rotation.y=-Math.PI/2;if(a.twoHand)ax.scale.setScalar(.85);w.add(ax);w.rotation.x=Math.PI/2;w.userData.rx=Math.PI/2;w.userData.axe=ax;return w} // sekera: ostří dolů
   const g=new THREE.Group(),b=baseOf(id),t=tierOf(id),rc=rcol(id),A=(geo,mm,x=0,y=0,z=0)=>add(new THREE.Mesh(geo,mm),x,y,z,g);
   const steel=M({color:0xc9ced6,metalness:.85,roughness:.25}),wood=M({color:0x8b5a2b,roughness:.8}),grip=M({color:0x3b2414,roughness:.9});
@@ -1564,7 +1565,11 @@ $('flyBtn').onclick=toggleFly;
 // ---------- nesmrtelnost jen pro admina (lubikosuch) – stejné nastavení jako na planetě ----------
 const GOD_KEY='planeta-nesmrtelnost';
 function godOn(){try{return !!st.isAdmin&&localStorage.getItem(GOD_KEY)==='1'}catch(_){return false}}
-function godSync(){const b=$('godBtn');if(!b)return;b.hidden=!st.isAdmin;const on=godOn();b.textContent='🛡️ Nesmrtelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
+// 👻 neviditelnost (jen admin): postava se nekreslí – na natáčení příšer do reelsů
+const INVIS_KEY='dg-invis';const invisOn=()=>{try{return !!st.isAdmin&&localStorage.getItem(INVIS_KEY)==='1'}catch(_){return false}};
+function invisSync(){const b=$('invisBtn');if(!b)return;b.hidden=!st.isAdmin;const on=invisOn();b.textContent='👻 Neviditelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
+$('invisBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(INVIS_KEY)!=='1';localStorage.setItem(INVIS_KEY,on?'1':'0')}catch(_){}invisSync();toast(on?'👻 Neviditelnost zapnutá – tvoje postava není vidět (jen u tebe).':'Neviditelnost vypnutá.');$('invisBtn').blur()};
+function godSync(){const b=$('godBtn');if(!b)return;invisSync();b.hidden=!st.isAdmin;const on=godOn();b.textContent='🛡️ Nesmrtelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
 $('godBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(GOD_KEY)!=='1';localStorage.setItem(GOD_KEY,on?'1':'0')}catch(_){}godSync();toast(on?'🛡️ Nesmrtelnost zapnutá – nic ti neubere HP.':'Nesmrtelnost vypnutá.')};
 setInterval(godSync,1000);
 
@@ -1795,6 +1800,7 @@ function loop(){
   if(best!==near){near=best;promptEl.hidden=!near}
   if(near){const tx=(touch?'':'F – ')+near.txt;if(promptEl.textContent!==tx)promptEl.textContent=tx}
   perfTick();
+  hero.g.visible=!invisOn();
   cullBefore();renderer.render(scene,cam);cullAfter();
   requestAnimationFrame(loop);
 }
