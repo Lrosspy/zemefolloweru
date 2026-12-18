@@ -1495,9 +1495,9 @@ $('flyBtn').onclick=toggleFly;
 const GOD_KEY='planeta-nesmrtelnost';
 function godOn(){try{return !!st.isAdmin&&localStorage.getItem(GOD_KEY)==='1'}catch(_){return false}}
 // 👻 neviditelnost (jen admin): postava se nekreslí – na natáčení příšer do reelsů
-const INVIS_KEY='dg-invis';const invisOn=()=>{try{return !!st.isAdmin&&localStorage.getItem(INVIS_KEY)==='1'}catch(_){return false}};
+let invisUsed=false;const INVIS_KEY='dg-invis';const invisOn=()=>{try{return !!st.isAdmin&&localStorage.getItem(INVIS_KEY)==='1'}catch(_){return false}};
 function invisSync(){const b=$('invisBtn');if(!b)return;b.hidden=!st.isAdmin;const on=invisOn();b.textContent='👻 Neviditelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
-$('invisBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(INVIS_KEY)!=='1';localStorage.setItem(INVIS_KEY,on?'1':'0')}catch(_){}invisSync();toast(on?'👻 Neviditelnost zapnutá – tvoje postava není vidět (jen u tebe).':'Neviditelnost vypnutá.');$('invisBtn').blur()};
+$('invisBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(INVIS_KEY)!=='1';localStorage.setItem(INVIS_KEY,on?'1':'0')}catch(_){}invisSync();toast(on?'👻 Neviditelnost zapnutá – postava není vidět. Tahle výprava už nedá odměnu z truhly.':'Neviditelnost vypnutá.');$('invisBtn').blur()};
 function godSync(){const b=$('godBtn');if(!b)return;invisSync();b.hidden=!st.isAdmin;const on=godOn();b.textContent='🛡️ Nesmrtelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
 $('godBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(GOD_KEY)!=='1';localStorage.setItem(GOD_KEY,on?'1':'0')}catch(_){}godSync();toast(on?'🛡️ Nesmrtelnost zapnutá – nic ti neubere HP.':'Nesmrtelnost vypnutá.')};
 setInterval(godSync,1000);
@@ -1518,6 +1518,7 @@ function bossChest(x,z){
 }
 async function openBossChest(){
   const c=bChest;if(!c||c.opened)return;c.opened=true;c.lid.rotation.x=-1.25;
+  if(invisUsed){gate('👻 Bez odměny','V téhle výpravě jsi použil <b>neviditelnost</b>, takže z truhly nic nedostaneš.<br>Pro odměnu jdi na novou výpravu bez neviditelnosti.',[['Rozumím',()=>{gateEl.hidden=true;cv.focus()}]]);return} // neviditelnost = natáčení, ne farmení
   const runs=st.runs||0,first=!st.dwin;
   if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} odměn z krypty. Odpočiň si do zítra, nové ráno v 6:00.`);return}
   if(!st.demo&&st.user){
@@ -1714,7 +1715,7 @@ function loop(){
   if(best!==near){near=best;promptEl.hidden=!near}
   if(near){const tx=(touch?'':'F – ')+near.txt;if(promptEl.textContent!==tx)promptEl.textContent=tx}
   perfTick();
-  hero.g.visible=!invisOn();
+  {const iv=invisOn();hero.g.visible=!iv;if(iv)invisUsed=true} // jednou zapnutá neviditelnost = výprava bez odměny
   cullBefore();renderer.render(scene,cam);cullAfter();
   requestAnimationFrame(loop);
 }
