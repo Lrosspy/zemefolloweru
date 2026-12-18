@@ -13,6 +13,8 @@ def R(a,b,cnt=1):
 def cut(start,end,new):
     global L
     i=L.index(start);j=L.index(end,i);L=L[:i]+new+L[j:]
+# hudba podle motivu mapy: ohnivý (Dračí jeskyně) má vlastní
+R("DSFX.startMusic('hudba_hrobka');","DSFX.startMusic(DM.theme==='ohen'?'hudba_jeskyne':'hudba_hrobka');")
 
 # ---------- hlavička ----------
 R('<title>Hrobka vládce pirátů</title>','<title>Test dungeonu</title>\n<meta name="robots" content="noindex">')

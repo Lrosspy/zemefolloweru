@@ -76,6 +76,43 @@ def music_hrobka(L=64.0):
         if s: place(m, bell(N(s), 3.5, .14), i * L / 16 + beat * .5)
     return norm(circ_reverb(m, 3.0, .35), .8)
 
+
+# ---------------- HUDBA: Dračí jeskyně (C moll harmonická, válečné bubny, láva, praskání ohně, vzdálený drak) ----------------
+def music_jeskyne(L=64.0):
+    n = int(L * SR); t = np.arange(n) / SR; m = np.zeros(n)
+    # hluboký „mosazný“ dron (pila přes dolní propust) s pomalým dýcháním
+    def saw(f): return 2 * ((f * t) % 1) - 1
+    drone = lp(saw(N(36)) + .7 * saw(N(43)) * 1.003 + .5 * saw(N(24)), 260, 4)
+    m += .30 * norm(drone) * (.6 + .4 * np.sin(2 * np.pi * t / L * 4 - 1) ** 2)
+    # sbor (pad) C moll – Ab – Fm – G
+    chords = [[48, 51, 55], [44, 48, 51], [41, 44, 48], [43, 47, 50]]
+    seg = L / 8
+    for i in range(8):
+        c = chords[i % 4]; p = pad([N(x) for x in c] + [N(c[0] + 12)], seg + 2.5, det=.006) * env(int((seg + 2.5) * SR), 2.2, 2.5, .6)
+        p[-int(2.5 * SR):] *= np.linspace(1, 0, int(2.5 * SR)); place(m, bp(p, 200, 1400) * .42, i * seg)
+    # válečné bubny: BUM . . BUM BUM . . . (pomalý pochod)
+    beat = L / 64
+    for i in range(64):
+        if i % 8 in (0, 3, 4):
+            d = t_(1.2); f = 55 * (1 + 1.6 * np.exp(-d * 18)); k = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-d * 4.5)
+            k += .25 * lp(rng.standard_normal(len(d)), 900) * np.exp(-d * 30); place(m, k * (.34 if i % 8 == 0 else .22), i * beat)
+    # láva: hluboké dunění + bublání
+    rumble = lp(rng.standard_normal(n), 90, 4); m += .16 * norm(rumble) * (.6 + .4 * np.sin(2 * np.pi * t / L * 2) ** 2)
+    for k in range(70):
+        d = t_(.18); f = rng.uniform(70, 160); b = np.sin(2 * np.pi * f * (1 + 3 * d) * d) * np.exp(-d * 30)
+        place(m, b * rng.uniform(.05, .11), rng.uniform(0, L))
+    # praskání ohně
+    cr = np.zeros(n); idx = rng.integers(0, n, 900); cr[idx] = rng.uniform(-1, 1, len(idx)); m += .06 * norm(hp(lp(cr, 5000), 1000))
+    # vzdálený řev draka dvakrát za smyčku (tlumený, hodně v dozvuku)
+    for pos in (L * .30, L * .78):
+        g = growl(2.6, 52, 1.0, 700) * np.sin(np.pi * t_(2.6) / 2.6) ** .7
+        place(m, lp(g, 600) * .22, pos)
+    # melodie v harmonické moll (h ↔ as) na zvonech, hodně řídká
+    mel = [60, None, 63, 62, 60, None, 59, None, 60, 63, 67, 68, 67, None, 63, None]
+    for i, s in enumerate(mel):
+        if s: place(m, bell(N(s), 5, .12), i * L / 16 + beat)
+    return norm(circ_reverb(m, 4.5, .42), .86)
+
 # ---------------- ZVUKY PŘÍŠER ----------------
 def rattle(d=.6, rate=38, pitch=2200):  # chrastění kostí
     n = int(d * SR); s = np.zeros(n)
@@ -124,6 +161,7 @@ def sfx_all():
     return S
 
 if __name__ == '__main__':
-    if '--sfx' not in sys.argv: mp3(music_krypta(), 'hudba_krypta', '64k'); mp3(music_hrobka(), 'hudba_hrobka', '64k')
+    if '--jeskyne' in sys.argv: mp3(music_jeskyne(), 'hudba_jeskyne', '64k'); print('hotovo'); sys.exit(0)
+    if '--sfx' not in sys.argv: mp3(music_krypta(), 'hudba_krypta', '64k'); mp3(music_hrobka(), 'hudba_hrobka', '64k'); mp3(music_jeskyne(), 'hudba_jeskyne', '64k')
     for k, v in sfx_all().items(): mp3(np.concatenate([v, np.zeros(int(.05 * SR))]), k, '64k')
     print('hotovo')

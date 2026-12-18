@@ -1302,7 +1302,7 @@ function enemyStep(e,dt,t){
     return}
   if(d.rise&&!e.risen){ // boss čeká pod zemí a vstane, když hráč přijde blíž (během vstávání je nezranitelný)
     const dd=Math.hypot(p.x-g.position.x,p.z-g.position.z);
-    if(!e.riseT){g.visible=false;if(dd<d.aggro&&!st.dead){e.riseT=.001;g.visible=true;toast(d.rise.msg);shake=Math.max(shake,.7)}else return}
+    if(!e.riseT){g.visible=false;if(dd<d.aggro&&!st.dead&&!invisOn()){e.riseT=.001;g.visible=true;toast(d.rise.msg);shake=Math.max(shake,.7)}else return}
     e.riseT+=dt;const k=Math.min(1,e.riseT/2.4);g.position.y=groundAt(g.position.x,g.position.z)-2.6*(1-k*(2-k));
     g.rotation.y=lerpA(g.rotation.y,Math.atan2(p.x-g.position.x,p.z-g.position.z),dt*3);shake=Math.max(shake,.22*(1-k));
     if(k>=1){e.risen=true;e.cd=1}
@@ -1318,7 +1318,7 @@ function enemyStep(e,dt,t){
     if(d.hit3&&e.t>=d.hit3&&!e.struck3){e.struck3=true;if(dist_<(d.reach||1.9)*(d.scale||1)&&seeThrough(g.position.x,g.position.z,p.x,p.z))hurtPlayer(d.dmg3||d.dmg,e)} // třetí úder (hit3/dmg3)
     if(e.t>=d.atkDur){e.state='chase';e.cd=d.cooldown}
   }else if(e.stag>0){e.stag-=dt}
-  else if(!st.dead&&dist_<d.aggro&&fromHome<d.leash){
+  else if(!st.dead&&!invisOn()&&dist_<d.aggro&&fromHome<d.leash){ // neviditelného admina příšery nevidí
     if(e.state!=='chase'&&e.state!=='wind')DSFX.aggro(e,dist_);e.state='chase';
     if(dist_>(d.range||1.45)*(d.scale||1)){want=d.speed;tx=p.x;tz=p.z}
     else if(e.cd<=0){e.state='wind';e.t=0;e.struck=false;e.struck2=false;e.struck3=false;DSFX.swing(e,dist_)}
@@ -1568,7 +1568,7 @@ function godOn(){try{return !!st.isAdmin&&localStorage.getItem(GOD_KEY)==='1'}ca
 // 👻 neviditelnost (jen admin): postava se nekreslí – na natáčení příšer do reelsů
 let invisUsed=false;const INVIS_KEY='dg-invis';const invisOn=()=>{try{return !!st.isAdmin&&localStorage.getItem(INVIS_KEY)==='1'}catch(_){return false}};
 function invisSync(){const b=$('invisBtn');if(!b)return;b.hidden=!st.isAdmin;const on=invisOn();b.textContent='👻 Neviditelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
-$('invisBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(INVIS_KEY)!=='1';localStorage.setItem(INVIS_KEY,on?'1':'0')}catch(_){}invisSync();toast(on?'👻 Neviditelnost zapnutá – postava není vidět. Tahle výprava už nedá odměnu z truhly.':'Neviditelnost vypnutá.');$('invisBtn').blur()};
+$('invisBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(INVIS_KEY)!=='1';localStorage.setItem(INVIS_KEY,on?'1':'0')}catch(_){}invisSync();toast(on?'👻 Neviditelnost zapnutá – postava není vidět a příšery si tě nevšimnou. Tahle výprava už nedá odměnu z truhly.':'Neviditelnost vypnutá.');$('invisBtn').blur()};
 function godSync(){const b=$('godBtn');if(!b)return;invisSync();b.hidden=!st.isAdmin;const on=godOn();b.textContent='🛡️ Nesmrtelnost: '+(on?'zap':'vyp');b.classList.toggle('on',on)}
 $('godBtn').onclick=()=>{if(!st.isAdmin)return;let on=false;try{on=localStorage.getItem(GOD_KEY)!=='1';localStorage.setItem(GOD_KEY,on?'1':'0')}catch(_){}godSync();toast(on?'🛡️ Nesmrtelnost zapnutá – nic ti neubere HP.':'Nesmrtelnost vypnutá.')};
 setInterval(godSync,1000);
@@ -1697,7 +1697,7 @@ volEl.addEventListener('input',()=>{VOL=volEl.value/100;MUTED=false;volUi();appl
 volEl.addEventListener('change',()=>{volEl.blur();try{cv.focus()}catch(_){}});
 volBtn.addEventListener('click',()=>{MUTED=!MUTED;volUi();applyVol();volBtn.blur()});
 volUi();
-DSFX.setVol(masterVol);DSFX.startMusic('hudba_hrobka'); // hudba na pozadí (sfx.js)
+DSFX.setVol(masterVol);DSFX.startMusic(DM.theme==='ohen'?'hudba_jeskyne':'hudba_hrobka'); // hudba na pozadí (sfx.js)
 /* ---------- výkon: vzdálenost, rozlišení, měřák ---------- */
 // co je dál než ~48 m, je v mlze stejně černé → na 1 snímek se to schová a hned vrátí (ostatní kód o tom neví)
 const CULL=48,culled=[],cs=new THREE.Vector3(),_bx=new THREE.Box3();
