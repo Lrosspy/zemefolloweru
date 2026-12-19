@@ -1023,7 +1023,7 @@ async function boot(){
     st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
     st.isMod=!st.isAdmin&&((!!u.emailVerified&&['kuricreel@gmail.com','mikyvrbka38@gmail.com'].includes(u.email))||['j.kuric_','lenin.6674'].includes(String(a.nick).toLowerCase())); // moderátoři Kuric a Lenin
     st.tester=st.isAdmin||st.isMod; // admin i moderátoři smí zkoušet i před otevřením
-    st.noLoot=now()<DUNGEON_FROM||st.isMod; // moderátor nikdy nedostává odměny, zkušební výprava před otevřením: bez pokladu a bez kořisti
+    st.noLoot=now()<DUNGEON_FROM; // zkušební výprava před otevřením: bez pokladu a bez kořisti
     if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Hrobka je zatím zavřená','Na otevření se teprve chystá. 🏴‍☠️',[['Na planetu',()=>location.href='./']]);return}
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
