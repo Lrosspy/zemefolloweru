@@ -732,6 +732,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
   <button class="water-btn quest-btn" id="questBtn" type="button" hidden>🌱 Mluvit se zahradnicí</button>
   <button class="water-btn shop-btn" id="shopBtn" type="button" hidden>🛒 Otevřít obchod</button>
   <button class="water-btn shop-btn" id="gymBtn" type="button" hidden>🏋️ Vstoupit do GYMu</button>
+  <button class="water-btn shop-btn" id="blessBtn" type="button" hidden>🙏 Požehnání u Santy</button>
   <button class="water-btn mlab-btn" id="mlabBtn" type="button" hidden>🔨 Přidej se k opravě</button>
   <button class="water-btn lab-btn" id="labBtn" type="button" hidden>⚗️ Lékárnický stůl</button>
   <button class="water-btn revive-btn" id="reviveBtn" type="button" hidden>✨ Oživit</button>
@@ -771,6 +772,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
 <script src="skills.js?v=4"></script>
+<script src="bless.js?v=1"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
 (() => {
@@ -2640,6 +2642,7 @@ function buildTemple(owner){ // round temple with columns and a golden dome; the
   const altar=new THREE.Mesh(new THREE.BoxGeometry(.1,.07,.1),stone2);altar.position.set(0,.035,.62);b.add(altar);
   const fire=new THREE.Mesh(new THREE.ConeGeometry(.035,.09,8),new THREE.MeshBasicMaterial({color:'#ff9a1f'}));fire.position.set(0,.115,.62);b.add(fire);
   const fire2=new THREE.Mesh(new THREE.ConeGeometry(.018,.06,8),new THREE.MeshBasicMaterial({color:'#ffe066'}));fire2.position.set(0,.105,.62);b.add(fire2);
+  santaStatue(b,[fire,fire2]);
   const bowers=[];
   if(alive)for(const [x,z] of [[-.16,.78],[.16,.78]]){const f=makePerson({id:'temple-npc-'+x},'#f1e4c3');f.position.set(x*S,0,z*S);f.rotation.y=Math.PI;g.add(f);bowers.push(f)}
   ownerFig(g,owner,'#f4e9c8','glasses',.32,.62,0);
@@ -3287,7 +3290,7 @@ function loop(now){
   animateFountain(now);
   updateWalker(now);
   updatePlay(now);updateWater(now);updateFarm(now);
-  if(now-_logicT>=100){_logicT=now;updateQuest();updateShop();updateGym();updateMlab();updateLab();updateGrave();updateHidden()} // tlačítka u míst a skrývání postav stačí 10× za s
+  if(now-_logicT>=100){_logicT=now;updateQuest();updateShop();updateGym();updateBless();updateMlab();updateLab();updateGrave();updateHidden()} // tlačítka u míst a skrývání postav stačí 10× za s
   updateRemotes(now);
   updateWanderers(now);
   updateFox(now);
@@ -3574,7 +3577,7 @@ async function acctFetch(path,opt){
 }
 async function acctGet(path){const r=await acctFetch(path);if(!r.ok)throw new Error(r.status);return r.json()}
 function acctPut(path,val){return acctFetch(path,{method:'PUT',body:JSON.stringify(val)}).then(r=>r.ok)}
-function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{joinGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}try{lookFirst()}catch(_){}try{seenPing()}catch(_){}},1500)}
+function setMe(nick){meNick=nick;meId=nickId(nick);welcome.hidden=true;welcomeMsg.textContent='';applyMe(true);setTimeout(()=>{try{BLESS.load(meId)}catch(_){}try{invLoad()}catch(_){}try{xpDailyLogin()}catch(_){}try{launchGift()}catch(_){}try{joinGift()}catch(_){}try{hatGift()}catch(_){}try{hlLogin()}catch(_){}try{lookFirst()}catch(_){}try{seenPing()}catch(_){}},1500)}
 async function acctLogout(msg){
   try{questDrop()}catch(_){}
   clearTimeout(acct.timer);try{localStorage.removeItem(LOGIN_AT)}catch(_){}
@@ -4401,9 +4404,9 @@ async function breadSell(){
   const k=liveKey(meId),bf=await freshC('bread/'+k),b=bf??breadCount(meId);inv.bread[k]={c:b,t:Date.now()};
   if(b<1){breadBusy=false;toast('Nemáš žádný chleba.');farmTalk('baker');return}
   let m=+inv.money[k]||0;try{const r=await fetch(LIVE_DB+'/money/'+k+'.json');if(r.ok)m=+(await r.json())||0}catch(_){}
-  const body={};body['bread/'+k]={c:b-1,t:{'.sv':'timestamp'}};body['money/'+k]=m+BREAD_PRICE;
+  const P=BLESS.money(BREAD_PRICE),body={};body['bread/'+k]={c:b-1,t:{'.sv':'timestamp'}};body['money/'+k]=m+P;
   let ok=await farmPatch(body);if(!ok){const nb=await freshC('bread/'+k);ok=nb!=null&&nb<b}
-  if(ok){inv.bread[k]={c:b-1,t:Date.now()};inv.money[k]=m+BREAD_PRICE;toast(`🍞 Prodáno za ${BREAD_PRICE} stříbrných.`)}else toast('Prodej se nepovedl. Zkus to znovu.');
+  if(ok){inv.bread[k]={c:b-1,t:Date.now()};inv.money[k]=m+P;toast(`🍞 Prodáno za ${P} stříbrných.`+(P>BREAD_PRICE?' 🦌 Požehnání Jelena +30 %':''))}else toast('Prodej se nepovedl. Zkus to znovu.');
   breadBusy=false;farmTalk('baker');
 }
 async function breadEat(){
@@ -4516,7 +4519,8 @@ async function skBuy(key){
   }catch(_){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.'}
   finally{sk.busy=false;invRender()}
 }
-const hpMaxOf=id=>Math.min(250+skHp(id),100+skHp(id)+(wearsCape(id)?ITEMS[CAPE].hp:0)+(wearsBoots(id)?ITEMS.arena_boots.hp:0)+clothHp(id)+((()=>{try{return !!id&&invWears(id,'golem_vest')}catch(_){return false}})()?100:0));
+const blessHp=id=>{try{return id&&id===meId&&BLESS.kind()==='l'?100:0}catch(_){return 0}}; // Požehnání Lva
+const hpMaxOf=id=>Math.min(250+skHp(id)+blessHp(id),100+skHp(id)+blessHp(id)+(wearsCape(id)?ITEMS[CAPE].hp:0)+(wearsBoots(id)?ITEMS.arena_boots.hp:0)+clothHp(id)+((()=>{try{return !!id&&invWears(id,'golem_vest')}catch(_){return false}})()?100:0));
 function hpMaxSync(){if(!meId)return;const m=hpMaxOf(meId);if(hp.max===m&&hp.cur<=m)return;hp.max=m;if(hp.cur>m){hp.cur=m;if(hp.loaded)hlSave()}hpUi()}
 function capeMesh(){
   const g=new THREE.Group();g.name='founderCape';
@@ -4801,6 +4805,63 @@ function gymGo(){
   location.href='gym.html'+(digLook()||'?x=1')+(Date.now()<GYM_FROM?'&adm=1':'')+'&v='+GYM_VER;
 }
 document.getElementById('gymBtn').onclick=gymGo;
+/* ---------- Požehnání u chrámu (vánoční event 20. 12. – 31. 12. 2026, bless.js) ----------
+   U oltáře před chrámem (socha Santy) si hráč vybere 1 ze 3 požehnání na 15 min. Jen jedno najednou, po skončení může vzít další.
+   Drak +50 poškození · Lev +100 HP · Jelen 1,4× šance na byliny a +30 % peněz (chleba, aréna, dungeony). Platí i v aréně a dungeonech. */
+const SANTA_GLB='models/santa.glb';let santaGltf=null;
+function santaStatue(b,fires){ // socha Santy na oltáři; dokud model není nahraný, zůstane plamen
+  let on=false;try{on=BLESS.open(meId)}catch(_){on=Date.now()>=BLESS.FROM}
+  if(!on)return;
+  (santaGltf||(santaGltf=new Promise((ok,bad)=>new THREE.GLTFLoader().load(SANTA_GLB+'?v=1',ok,undefined,bad)))).then(gl=>{
+    const m=gl.scene.clone(true),box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),k=.2/Math.max(sz.y,1e-6);
+    m.scale.setScalar(k);const b2=new THREE.Box3().setFromObject(m);m.position.set(-(b2.min.x+b2.max.x)/2,.07-b2.min.y,.62-(b2.min.z+b2.max.z)/2);
+    m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
+    fires.forEach(f=>f.visible=false);b.add(m);
+  }).catch(()=>{santaGltf=null});
+}
+const blessSt={near:false,busy:false};
+function blessSpot(){const S=SITES.temple;return slerpDir(S.dir,START,.112/S.dir.angleTo(START))}
+function updateBless(){
+  let near=false;try{if(play&&meId&&BLESS.open(meId)&&!siteDead('temple'))near=blessSpot().distanceTo(play.p)<.035}catch(_){}
+  if(near!==blessSt.near){blessSt.near=near;const b=document.getElementById('blessBtn');b.hidden=!near;b.textContent='🎅 Požehnání u Santy'+(touchUI()?'':' (F)')}
+}
+function blessBox(){
+  let box=document.getElementById('blessBox');if(box)return box;
+  box=document.createElement('div');box.id='blessBox';box.hidden=true;
+  box.style.cssText='position:fixed;inset:0;z-index:70;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);padding:16px';
+  box.innerHTML='<div style="width:min(560px,100%);border-radius:20px;padding:18px 20px 20px;background:linear-gradient(160deg,#2a1240,#120a26);border:2px solid #e3b341;box-shadow:0 0 40px rgba(227,179,65,.35);color:#f3ecff;font:15px system-ui,sans-serif"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><b style="font-size:19px">🎅 Santovo požehnání</b><button id="blessClose" type="button" style="background:none;border:0;color:#fff;font-size:22px;cursor:pointer" aria-label="Zavřít">✕</button></div><p id="blessInfo" style="margin:8px 0 12px;color:#d9cfee"></p><div id="blessList" style="display:grid;gap:10px"></div></div>';
+  document.body.appendChild(box);
+  box.addEventListener('click',e=>{if(e.target===box)box.hidden=true});
+  box.addEventListener('keydown',e=>{if(e.key==='Escape')box.hidden=true;e.stopPropagation()});
+  box.querySelector('#blessClose').onclick=()=>{box.hidden=true};
+  return box;
+}
+function blessRender(){
+  const box=blessBox(),act=BLESS.kind(),list=box.querySelector('#blessList');
+  box.querySelector('#blessInfo').innerHTML=act?`Teď máš <b>${BLESS.KIND[act].icon} ${BLESS.KIND[act].name}</b> – zbývá <b>${BLESS.fmt(BLESS.left())}</b>. Další si můžeš vybrat, až skončí.`:'Vyber si jedno požehnání. Platí <b>15 minut</b> na planetě, v aréně i v dungeonech. Najednou můžeš mít jen jedno.';
+  list.replaceChildren();
+  for(const k of ['d','l','j']){const K=BLESS.KIND[k],b=document.createElement('button');b.type='button';
+    b.style.cssText=`display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid ${K.color};background:${act===k?K.color+'33':'rgba(255,255,255,.06)'};color:#fff;font:inherit;cursor:${act?'default':'pointer'};opacity:${act&&act!==k?.45:1}`;
+    b.innerHTML=`<span style="font-size:30px">${K.icon}</span><span><b>${K.name}</b><br><span style="color:#d9cfee;font-size:13px">${K.info} · 15 min</span></span>`;
+    b.disabled=!!act||blessSt.busy;b.onclick=()=>blessTake(k);list.append(b)}
+}
+async function blessOpen(){
+  if(!acct.user||!meId){toast('🎅 Požehnání dostane jen přihlášený hráč.');return}
+  if(!BLESS.open(meId)){toast(Date.now()<BLESS.FROM?'🎅 Santa rozdává požehnání od neděle 20. 12.':'🎅 Santa už požehnání nerozdává. Uvidíme se za rok!');return}
+  const box=blessBox();blessRender();box.hidden=false;box.tabIndex=-1;box.focus();
+  await BLESS.load(meId);blessRender();
+}
+async function blessTake(k){
+  if(blessSt.busy)return;blessSt.busy=true;blessRender();
+  let r={err:'save'};try{const tok=await acct.user.getIdToken();r=await BLESS.take(meId,k,tok)}catch(_){}
+  blessSt.busy=false;blessRender();
+  if(r.ok){const K=BLESS.KIND[k];toast(`${K.icon} ${K.name}: ${K.info} na 15 minut!`);try{hpMaxSync()}catch(_){};setTimeout(()=>{const b=document.getElementById('blessBox');if(b)b.hidden=true},900)}
+  else if(r.err==='active')toast('Už máš aktivní požehnání. Další si vezmeš, až skončí.');
+  else toast('Požehnání se nepovedlo uložit. Zkus to znovu.');
+}
+document.getElementById('blessBtn').onclick=blessOpen;
+BLESS.watch(()=>{try{hpMaxSync()}catch(_){}try{const b=document.getElementById('blessBox');if(b&&!b.hidden)blessRender()}catch(_){}});
+setInterval(()=>{try{const b=document.getElementById('blessBox');if(b&&!b.hidden&&BLESS.kind())blessRender()}catch(_){}},1000); // odpočet (tlačítka jsou při aktivním požehnání zamčená)
 document.getElementById('shopClose').onclick=()=>{document.getElementById('shopBox').hidden=true};
 document.getElementById('shopBox').addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('shopBox').hidden=true;e.stopPropagation()});
 document.getElementById('shopBox').addEventListener('click',e=>{if(e.target.id==='shopBox')e.target.hidden=true});
@@ -4985,7 +5046,7 @@ function invCell(key,label,icon,item,cls){
   b.onclick=()=>invClick(key);return b;
 }
 async function herbRoll(){
-  if(Math.random()>=.25||!acct.user||!meId)return;
+  if(Math.random()>=BLESS.herb(.25)||!acct.user||!meId)return; // Požehnání Jelena: 25 % → 35 %
   const k=liveKey(meId);
   const dbl=dblRoll(),got=(Math.random()<.5?1:2)*(dbl?2:1); // a find is always 1–2 herbs (boots can double it)
   try{const cur=await acctGet('/herbs/'+k),c=(+(cur&&cur.c)||0)+got;
@@ -5413,6 +5474,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&!e.repeat&&deadNear.id){graveRevive(deadNear.id);return}
   if(e.code==='KeyF'&&!e.repeat&&shop.near){shopOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&gym.near){gymGo();return}
+  if(e.code==='KeyF'&&!e.repeat&&blessSt.near){blessOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&mlab.near){mlabOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&lab.near&&!lab.job){labOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&farm.near&&!farm.act){farmClick();return}

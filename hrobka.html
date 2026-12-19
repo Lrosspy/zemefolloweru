@@ -88,6 +88,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
 <script src="skills.js?v=4"></script>
+<script src="bless.js?v=1"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script src="sfx.js?v=3"></script>
 </head>
@@ -853,7 +854,8 @@ function invState(){ // stejné rozložení jako inventář na planetě
   return s;
 }
 const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k];return g};
-let SKB=SKILLS.bonus(null); // dovednosti (skills.js)
+let SKB=SKILLS.bonus(null); // dovednosti (skills.js) + požehnání z chrámu (bless.js)
+BLESS.watch(()=>{SKB=BLESS.skb(SKILLS.bonus(st.sk||{}));try{refreshGear()}catch(_){}});
 const hpMaxOf=g=>clamp(100+SKB.hp+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250+SKB.hp);
 const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0)+SKB.dmg);
 function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
@@ -1025,7 +1027,7 @@ async function boot(){
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
-    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}SKB=SKILLS.bonus(st.sk);
+    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{await BLESS.load(st.nick||a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
     {const hd=await api('GET','hrobkaday/'+k);st.runs=hd&&+hd.d===runDay()?Math.max(0,+hd.n||0):0;st.hwin=!!(await api('GET','hrobkawin/'+k))} // výpravy do Hrobky (/hrobkaday) a první porážka kapitána (/hrobkawin)
     st.items=items||{};st.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
     st.buys={...(buys||{})};delete st.buys.last;st.gifts=gifts||{};st.sold={...(sold||{})};delete st.sold.last;
@@ -1637,15 +1639,15 @@ async function openBossChest(){
   if(st.noLoot){gate('🏴‍☠️ Zkušební výprava','Hrobka ještě není otevřená, takže jako admin poklad <b>nedostáváš</b>.<br>Všechno ostatní funguje jako ve hře.',[['Rozumím',()=>{gateEl.hidden=true;cv.focus()}]]);return}
   if(runs>=RUNS_MAX){toast(`Dnes už máš ${RUNS_MAX} pokladů z Hrobky. Odpočiň si do zítra, nové ráno v 6:00.`);return}
   if(!st.demo&&st.user){
-    const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay();
-    const body={['hrobkaday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+HROB_GOLD};if(first)body['hrobkawin/'+k]={t:{'.sv':'timestamp'}};
+    const k=liveKey(st.nick),m=await api('GET','money/'+k),cur=Math.max(0,Math.floor(+m||0)),day=runDay(),GOLD=BLESS.money(HROB_GOLD);
+    const body={['hrobkaday/'+k]:{d:day,n:runs+1,t:{'.sv':'timestamp'}},['money/'+k]:cur+GOLD};if(first)body['hrobkawin/'+k]={t:{'.sv':'timestamp'}};
     const ok=await api('PATCH','',body);
     if(!ok){c.opened=false;c.lid.rotation.x=0;toast('Truhlu se nepovedlo otevřít. Zkus to znovu za chvíli.');return}
-    st.money=cur+HROB_GOLD;
-  }else st.money+=HROB_GOLD;
+    st.money=cur+GOLD;
+  }else st.money+=BLESS.money(HROB_GOLD);
   st.runs=runs+1;if(first)st.hwin=true;hud();
   const rest=st.runs>=RUNS_MAX?`<br><br>To byla dnešní ${RUNS_MAX}. výprava. <b>Odpočiň si do zítra</b>, nové výpravy ráno v 6:00.`:`<br><br>Výprava ${st.runs}/${RUNS_MAX} dnes.`;
-  gate('🏴‍☠️ Poklad kapitána',(first?'Porazil jsi Kapitána Černou vdovu poprvé! ⭐<br>':'')+'<b>+3 zlaté</b>'+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
+  gate('🏴‍☠️ Poklad kapitána',(first?'Porazil jsi Kapitána Černou vdovu poprvé! ⭐<br>':'')+'<b>+'+(x=>{const z=Math.floor(x/100),s=x%100;return (z?z+' '+(z===1?'zlatý':z<5?'zlaté':'zlatých'):'')+(z&&s?' a ':'')+(s?s+' stříbrných':'')})(BLESS.money(HROB_GOLD))+'</b>'+(BLESS.kind()==='j'?' 🦌 (Požehnání Jelena +30 %)':'')+rest,[['Super!',()=>{gateEl.hidden=true;cv.focus()}]]);
 }
 let near=null;const promptEl=$('prompt');
 promptEl.onclick=()=>{near&&near.act();cv.focus()};

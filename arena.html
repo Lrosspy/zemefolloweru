@@ -85,6 +85,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div><h1 id="mT"></h1><p id="mP"></p><div class="row" id="mRow"></div></div></section>
 <script src="sekery.js"></script>
 <script src="skills.js?v=4"></script>
+<script src="bless.js?v=1"></script>
 <script>
 (()=>{
 const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
@@ -112,7 +113,8 @@ const SHIELDS={wood_shield_1:{b:[.10,.13,.17]},wood_shield_2:{b:[.10,.13,.17],hp
 const PACKS={cloth_pack_3:{hp:[5,8,12]}};
 const shieldStat=(g,k)=>{if(g.shield==='arena_shield')return k==='b'?.25:0;if(g.shield==='light_shield'||g.shield==='dark_shield')return k==='b'?.35:0;const x=SHIELDS[baseOf(g.shield)];return x&&x[k]?x[k][tierOf(g.shield)]:0};
 const packHp=g=>{const x=PACKS[baseOf(g.backpack)];return x?x.hp[tierOf(g.backpack)]:0};
-let SKB=SKILLS.bonus(null); // dovednosti (skills.js)
+let SKB=SKILLS.bonus(null); // dovednosti (skills.js) + požehnání z chrámu (bless.js)
+BLESS.watch(()=>{SKB=BLESS.skb(SKILLS.bonus(st.sk||{}));try{if(st.gear){st.hpMax=hpMaxOf(st.gear);if(st.hp>st.hpMax)st.hp=st.hpMax;hud()}}catch(_){}});
 const hpMaxOf=g=>Math.min(250+SKB.hp,SKB.hp+(g.armor==='golem_vest'?100:0)+100+(g.banner==='founder_cape'?50:0)+(g.boots==='arena_boots'?30:0)+(CLOTH_HP[g.pants]||0)+(CLOTH_HP[g.gloves]||0)+shieldStat(g,'hp')+packHp(g));
 const ATK={quick:{mul:.6,hit:.85,sta:8},normal:{mul:1,hit:.7,sta:16},power:{mul:1.7,hit:.45,sta:30}};
 const MOVE={step:{d:1,sta:4},run:{d:3,sta:12},back:{d:-1,sta:4},jump:{d:-1,sta:10}};
@@ -450,6 +452,7 @@ async function payWin(){ // výhra: patro +1 (nebo opakování patra), stříbrn
   if((!rep&&f0>S.f)||(retry&&rep&&f&&f.r&&+f.t>=st.fightT-600000))return {floor:f0,gain:0,capped:false,left:DAY_CAP,drop:null}; // výhra už je uložená (opakovaný pokus)
   const day=Math.floor(now()/DAY_MS),sOld=fd&&fd.d===day?+fd.s||0:0,room=Math.max(0,DAY_CAP-sOld),[lo,hi]=lootOf(S.f);
   let gain=lo===hi?(room>=lo?lo:0):Math.min(lo+Math.floor(Math.random()*(hi-lo+1)),room);if(gain<lo)gain=0;
+  if(gain>0)gain=BLESS.money(gain); // Požehnání Jelena: +30 % stříbrných
   const body={};body['fight/'+k]=rep?{f:f0,r:true,t:{'.sv':'timestamp'}}:{f:f0+1,t:{'.sv':'timestamp'}};
   if(gain>0){body['money/'+k]=(+m||0)+gain;body['fightday/'+k]={d:day,s:sOld+gain}}
   let ok=await api('PATCH','',body);
@@ -529,7 +532,7 @@ async function start(){
     st.nick=a.nick;$('pName').textContent='@'+a.nick;
     const k=liveKey(a.nick);
     const [items,equip,fight,health,buys,gifts,dig,dwin,ddrop]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k,'dungeondrop/'+k].map(P=>api('GET',P)));
-    try{SKB=SKILLS.bonus(await api('GET','skills/'+k)||{})}catch(_){}
+    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{await BLESS.load(a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
     const extra=Object.keys(buys||{}).filter(x=>x!=='last'); // koupené v obchodě
     if(gifts&&gifts.launch)extra.push('basic_sword_g');if(gifts&&gifts.lava)extra.push('lava_bracelet');if(dwin)extra.push('golem_vest');for(const d of Object.keys(ddrop||{}))if(d!=='_t')extra.push(d);if(a.nick==='___1kelly1___')extra.push('boss_sword');
     if(dig&&now()>1795388399000){const top=Object.entries(dig).filter(([,v])=>v&&+v.c>0).sort((x,y)=>(+y[1].c-+x[1].c)||((+x[1].t||0)-(+y[1].t||0))).slice(0,3).map(([n])=>n),i=top.indexOf(k);if(i>=0)extra.push('earth_heart_'+(i+1))}
