@@ -86,7 +86,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="prizrak.js"></script>
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
-<script src="skills.js?v=4"></script>
+<script src="skills.js?v=5"></script>
 <script src="bless.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script src="sfx.js?v=3"></script>
@@ -1004,7 +1004,7 @@ async function boot(){
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
     const k=liveKey(a.nick),P=['items','equip','fight','health','buys','gifts','sold','money','diamonds','herbs','meds','grain','bread','dungeonwin','dungeonday','dungeondrop'].map(p=>p+'/'+k);P.push('dig');
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
-    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{await BLESS.load(st.nick||a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
+    try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{st.sk.__g=await api('GET','gym/'+k)||{}}catch(_){} /* body z GYMu */try{await BLESS.load(st.nick||a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
     st.runs=dday&&+dday.d===runDay()?Math.max(0,+dday.n||0):0;
     if(st.runs>=RUNS_MAX&&!st.isAdmin){st.user=null;gate('Odpočiň si do zítra 😴',`Dnes máš za sebou ${RUNS_MAX} výprav do krypty. Nové se otevřou ráno v 6:00.`,[['Na planetu',()=>location.href='./']]);return}
     st.items=items||{};try{const xi=await api('GET','xmasitem/'+k);if(xi)for(const i of Object.keys(xi))if(ITEMS[i])st.items[i]=true}catch(_){} // výhra z vánočního kola štěstíst.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);

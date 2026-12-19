@@ -772,7 +772,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
-<script src="skills.js?v=4"></script>
+<script src="skills.js?v=5"></script>
 <script src="bless.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
@@ -849,7 +849,7 @@ SITES.shop={title:'Obchod planety',dir:ringDir(170,.95),r:.11,always:true}; // p
 SITES.mlab={title:'Laboratoř',dir:ringDir(250,1.06),r:.12,always:true}; // tajemná laboratoř za městem: zamčená, hráči ji společně opravují klikáním na kladivo (od středy 25. 11. 12:00)
 SITES.pharmacy={title:'Lékárna planety',dir:ringDir(280,.97),r:.1}; // pharmacy for @turtle.9884488 (also the planet's doctor)
 SITES.gym={title:'GYM',dir:ringDir(90,.98),r:.12,always:true}; // posilovna: vchod otevře gym.html (update 19. 12.)
-const GYM_VER='20261212c'; // zvyš po každé změně gym.html, ať prohlížeč nebere starou verzi z mezipaměti
+const GYM_VER='20261219g'; // zvyš po každé změně gym.html, ať prohlížeč nebere starou verzi z mezipaměti
 const GYM_FROM=Date.UTC(2026,11,19,12); // sobota 19. 12. 2026 13:00 Praha, admin a moderátor dřív
 const gymOpen=()=>{if(Date.now()>=GYM_FROM)return true;try{return ['lubikosuch','j.kuric_'].includes(String(meId||'').toLowerCase())}catch(_){return false}}; // try: volá se i před deklarací meId (TDZ)
 SITES.castle={title:'Hrad 500. obyvatele',dir:ringDir(240,.95),r:.11}; // goes to the 500th resident ("Starosta mrzne" challenge) // town hall next to the barbershop; the mayor (role 'mayor') won the election in the comments // next to the stadium, beams radio waves into space; belongs to the whole planet
@@ -4485,13 +4485,14 @@ const dblRoll=()=>{try{if(!meId)return false;const eq=(inv.equip||{})[invKey(meI
 const dblToast=()=>setTimeout(()=>toast('✨ Dvojnásobná odměna!'),1600);
 const clothHp=id=>{try{const st=invState(id);return ['pants','gloves','shield','backpack'].reduce((a,sl)=>a+((ITEMS[st[sl]]||{}).hp||0),0)}catch(_){return 0}};
 /* ---------- vlastnosti postavy (skills.js v2): Síla, HP, Kritický zásah, Úhyb; nákupy za stříbrné, krit/úhyb ×0,95 po levelu ---------- */
-const sk={all:{},busy:false,loading:false,decaying:false};
+const sk={all:{},gp:{},busy:false,loading:false,decaying:false};
+const skNow=()=>{try{return BLESS.now()}catch(_){return Date.now()}};
 const skOf=id=>sk.all[liveKey(id||'')]||{},skHp=id=>SKILLS.bonus(skOf(id)).hp;
 const skPrice=c=>c>=100?Math.floor(c/100)+' z'+(c%100?' '+c%100+' s':''):c+' s';
-async function skLoad(){if(!meId)return;const k=liveKey(meId);try{const r=await fetch(LIVE_DB+'/skills/'+k+'.json?t='+Date.now(),{cache:'no-store'});if(r.ok)sk.all[k]=(await r.json())||{}}catch(_){}skRender()}
+async function skLoad(){if(!meId)return;const k=liveKey(meId);try{const get=p=>fetch(LIVE_DB+'/'+p+'/'+k+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json():null);const [a,g,gp]=await Promise.all([get('skills'),get('gym'),get('gympass')]);const o=a||{};o.__g=g||{};sk.all[k]=o;sk.gp[k]=gp}catch(_){}skRender()} // + body z GYMu a permanentka
 async function skDecay(){ // po level-upu sníží krit a úhyb (×0,95 za každý level) a uloží
   if(sk.decaying||sk.busy||!acct.user||!meId)return;const k=liveKey(meId),nx=SKILLS.decay(skOf(meId),lvlOf(meId));if(!nx)return;sk.decaying=true;
-  try{nx.t={'.sv':'timestamp'};const tok=await acct.user.getIdToken(),r=await fetch(LIVE_DB+'/skills/'+k+'.json?auth='+encodeURIComponent(tok),{method:'PUT',body:JSON.stringify(nx)});if(r.ok){nx.t=Date.now();sk.all[k]=nx;skRender()}}catch(_){}
+  try{nx.t={'.sv':'timestamp'};const tok=await acct.user.getIdToken(),r=await fetch(LIVE_DB+'/skills/'+k+'.json?auth='+encodeURIComponent(tok),{method:'PUT',body:JSON.stringify(nx)});if(r.ok){nx.t=Date.now();nx.__g=skOf(meId).__g;sk.all[k]=nx;skRender()}}catch(_){}
   finally{sk.decaying=false}
 }
 function skRender(){
@@ -4500,7 +4501,7 @@ function skRender(){
   const s=skOf(meId),money=Math.max(0,Math.floor(+inv.money[liveKey(meId)]||0));box.replaceChildren();
   if(SKILLS.decay(s,lvlOf(meId)))skDecay();
   for(const key of SKILLS.KEYS){
-    const d=SKILLS.STAT[key],cnt=SKILLS.n(s,key),max=SKILLS.isMax(s,key),c=max?0:SKILLS.cost(key,cnt+1),row=document.createElement('div');row.className='sk-row';
+    const d=SKILLS.STAT[key],cnt=SKILLS.n(s,key),max=SKILLS.isMax(s,key),c=max?0:SKILLS.pay(SKILLS.cost(key,cnt+1),sk.gp[liveKey(meId)],skNow()),row=document.createElement('div');row.className='sk-row';
     const ic=document.createElement('span');ic.className='sk-ic';ic.textContent=d.icon;
     const t=document.createElement('span');t.className='sk-t';const b1=document.createElement('b');b1.textContent=SKILLS.txt(s,key);const sm=document.createElement('small');sm.textContent=`${cnt}× koupeno · ${d.info}`;t.append(b1,sm);
     const b=document.createElement('button');b.type='button';b.className='sk-buy';b.textContent=max?'MAX':SKILLS.nextTxt(s,key)+' · '+skPrice(c);
@@ -4510,15 +4511,15 @@ function skRender(){
 async function skBuy(key){
   if(sk.busy||!acct.user||!meId)return;sk.busy=true;skRender();const det=document.getElementById('invDetail'),k=liveKey(meId);
   try{
-    const [cur,s0]=await Promise.all([acctGet('/money/'+k),acctGet('/skills/'+k)]),m=Math.max(0,Math.floor(+cur||0));inv.money[k]=m;
+    const [cur,s0,g0,gp]=await Promise.all([acctGet('/money/'+k),acctGet('/skills/'+k),acctGet('/gym/'+k),acctGet('/gympass/'+k)]),m=Math.max(0,Math.floor(+cur||0));inv.money[k]=m;sk.gp[k]=gp;
     const res=SKILLS.buy(s0||{},key,lvlOf(meId));
     if(res.err){det.textContent='Tahle vlastnost je na maximu.';return}
-    const c=res.price,next=res.next;
+    const c=SKILLS.pay(res.price,gp,skNow()),next=res.next; // permanentka z GYMu = sleva
     if(m<c){det.textContent=`Na další nákup potřebuješ ${skPrice(c)}.`;return}
     next.t={'.sv':'timestamp'};const tok=await acct.user.getIdToken();
     const r=await fetch(LIVE_DB+'/.json?auth='+encodeURIComponent(tok),{method:'PATCH',body:JSON.stringify({['skills/'+k]:next,['money/'+k]:m-c})});
     if(!r.ok){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.';return}
-    next.t=Date.now();sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.STAT[key];det.textContent=`${d.icon} Koupeno! Teď máš ${SKILLS.txt(next,key)}.`;
+    next.t=Date.now();next.__g=g0||{};sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.STAT[key];det.textContent=`${d.icon} Koupeno! Teď máš ${SKILLS.txt(next,key)}.`;
   }catch(_){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.'}
   finally{sk.busy=false;invRender()}
 }

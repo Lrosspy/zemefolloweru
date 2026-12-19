@@ -18,7 +18,29 @@ canvas{display:block;touch-action:none}
 #gate div{max-width:420px}#gate h2{margin:0 0 8px;font-size:26px}#gate a{display:inline-block;margin-top:14px;padding:10px 18px;border-radius:10px;background:#ff7a1a;color:#fff;font-weight:800;text-decoration:none}
 #joy{position:fixed;left:22px;bottom:60px;width:120px;height:120px;border-radius:50%;background:rgba(0,0,0,.08);border:2px solid rgba(255,122,26,.5);touch-action:none}
 #joy i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,122,26,.6)}
-#toast{position:fixed;top:64px;left:50%;transform:translateX(-50%);background:#1d1b26;color:#fff;padding:8px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+#toast{position:fixed;top:84px;left:50%;transform:translateX(-50%);background:#1d1b26;color:#fff;padding:8px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none}
+
+#gp{position:fixed;top:12px;left:50%;transform:translateX(-50%);background:rgba(255,255,255,.92);border:2px solid #ff7a1a;border-radius:12px;padding:6px 12px;font-size:13px;font-weight:700;text-align:center;max-width:calc(100vw - 260px)}
+#act{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 48px);transform:translateX(-50%);min-height:52px;padding:0 24px;border-radius:999px;border:0;background:#ff7a1a;color:#fff;font:900 17px system-ui,sans-serif;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.gm{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(20,18,30,.6);padding:14px;z-index:20}
+.gm>div{width:min(520px,100%);background:#fff;border-radius:18px;padding:16px 18px;box-shadow:0 10px 40px rgba(0,0,0,.35);max-height:calc(100vh - 28px);overflow:auto}
+.gm h2{margin:0 0 4px;font-size:21px}.gm p{margin:4px 0 10px;font-size:14px;color:#444}
+.pass{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:2px solid #eee;border-radius:14px;padding:10px 12px;margin:8px 0}
+.pass b{font-size:15px}.pass small{display:block;color:#555;font-size:12.5px;line-height:1.35}.pass .ic{font-size:30px}
+.gbtn{min-height:44px;padding:0 16px;border-radius:999px;border:0;background:#ff7a1a;color:#fff;font:800 14px system-ui,sans-serif;cursor:pointer}.gbtn:disabled{opacity:.4;cursor:default}.gbtn.gray{background:#2d2a36}
+.gbtn:focus-visible,#act:focus-visible,.big:focus-visible{outline:3px solid #1d1b26;outline-offset:2px}
+#mini{position:fixed;left:0;right:0;bottom:0;z-index:15;padding:10px 12px calc(env(safe-area-inset-bottom,0px) + 12px);background:linear-gradient(0deg,rgba(255,255,255,.96),rgba(255,255,255,.88));border-top:3px solid #ff7a1a;text-align:center}
+#mini h3{margin:0;font-size:17px}#mini .st{font-size:13px;color:#444;margin:2px 0 8px}
+.track{position:relative;height:30px;border-radius:999px;background:#e6e1da;margin:6px auto 10px;max-width:520px;overflow:hidden}
+.track .z{position:absolute;top:0;bottom:0;background:#4cc36a}.track .k{position:absolute;top:-2px;bottom:-2px;width:8px;margin-left:-4px;border-radius:4px;background:#1d1b26}
+.prog{height:10px;border-radius:99px;background:#eee;max-width:520px;margin:0 auto 10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:#ff7a1a;transition:width .2s}
+.btns{display:flex;gap:10px;justify-content:center;max-width:520px;margin:0 auto}
+.big{flex:1;min-height:72px;border-radius:18px;border:0;background:#ff7a1a;color:#fff;font:900 22px system-ui,sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none;cursor:pointer}
+.big:active{transform:scale(.97)}.big.side{background:#2d2a36}
+.stop{margin-top:8px;background:none;border:0;color:#555;font:700 13px system-ui,sans-serif;text-decoration:underline;cursor:pointer;min-height:36px}
+.shake{animation:sh .3s}@keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.shake{animation:none}}
+@media (max-width:640px){#gp{top:58px;max-width:calc(100vw - 24px);font-size:12px}#toast{top:118px}}
 </style>
 </head>
 <body>
@@ -27,9 +49,14 @@ canvas{display:block;touch-action:none}
 <div id="help">Chůze: W A S D nebo šipky · Kamera: táhni myší · kolečko = přiblížení</div>
 <div id="joy" hidden><i></i></div>
 <div id="toast"></div>
+<div id="gp" hidden></div>
+<button type="button" id="act" hidden></button>
+<div class="gm" id="shop" hidden role="dialog" aria-modal="true" aria-labelledby="shopT"><div><h2 id="shopT">🎟️ Recepce – permanentky</h2><p id="shopP"></p><div id="shopL"></div><p style="text-align:right;margin:10px 0 0"><button type="button" class="gbtn gray" id="shopX">Zavřít</button></p></div></div>
+<div id="mini" hidden role="region" aria-label="Trénink"><h3 id="mT"></h3><div class="st" id="mS"></div><div id="mBody"></div><div class="prog"><i id="mProg"></i></div><div class="btns" id="mBtns"></div><button type="button" class="stop" id="mStop">Ukončit trénink</button></div>
 <div id="gate" hidden><div><h2>🏋️ GYM se otevře brzy</h2><p>Posilovna se otevře v sobotu 19. 12. ve 13:00.</p><a href="./">Zpátky na planetu</a></div></div>
 <script src="lib/three/build/three.min.js"></script>
 <script src="avatar.js?v=20261212a"></script>
+<script src="skills.js?v=5"></script>
 <script>
 (()=>{
 const GYM_FROM=Date.UTC(2026,11,19,12); // sobota 19. 12. 2026 13:00 Praha (admin a moderátor dřív)
@@ -94,23 +121,23 @@ for(const [x,z] of[[-4,-3],[0,-3],[3.5,-3],[-4,1.5],[0,1.5],[3.5,1.5]]){cyl(.01,
 const lamp1=new THREE.PointLight(0xffe7c4,.6,14,2);lamp1.position.set(-1,WH-1.2,-1);scene.add(lamp1);
 
 // ---------- vybavení (kolize: AABB [x1,x2,z1,z2]) ----------
-const SOLID=[];const solid=(x,z,w,d)=>SOLID.push([x-w/2,x+w/2,z-d/2,z+d/2]);
+const GYMR={};const SOLID=[];const solid=(x,z,w,d)=>SOLID.push([x-w/2,x+w/2,z-d/2,z+d/2]);
 const beltTex=ctex(64,256,(x,w,h)=>{x.fillStyle='#1c1d21';x.fillRect(0,0,w,h);x.fillStyle='#34363c';for(let i=0;i<h;i+=16)x.fillRect(0,i,w,5);noise(x,w,h,400,.15)},1,3);
 const beltMat=new THREE.MeshStandardMaterial({map:beltTex,roughness:.9});
 function treadmill(x,z){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=Math.PI*.5;scene.add(g);
   box(.9,.18,2,dark,0,.12,0,g);box(.75,.03,1.8,beltMat,0,.22,0,g);for(const s of[-1,1]){const p=box(.07,1.2,.07,steel,s*.42,.75,-.85,g);p.rotation.x=-.15;box(.07,.07,.5,steel,s*.42,1.12,-.62,g)}
   box(.95,.35,.18,dark,0,1.38,-.98,g).rotation.x=-.5;box(.55,.22,.02,M(0x3a8dff,{e:0x2a6aff,ei:.8}),0,1.42,-.92,g).rotation.x=-.5;solid(x,z,2.1,1)}
 treadmill(-6.3,-1.5);treadmill(-6.3,.8);
-{const g=new THREE.Group();g.position.set(-4.2,0,-4);g.rotation.y=.4;scene.add(g); // rotoped
-  box(.12,.08,1.1,dark,0,.06,0,g);const w=cyl(.32,.32,.08,black,0,.36,.4,g,18);w.rotation.z=Math.PI/2;const fr=box(.1,.9,.1,dark,0,.5,-.1,g);fr.rotation.x=.35;
+{const g=new THREE.Group();g.position.set(-4.2,0,-4);g.rotation.y=.4;scene.add(g);GYMR.bikeG=g; // rotoped
+  box(.12,.08,1.1,dark,0,.06,0,g);const w=cyl(.32,.32,.08,black,0,.36,.4,g,18);w.rotation.z=Math.PI/2;GYMR.wheel=w;const fr=box(.1,.9,.1,dark,0,.5,-.1,g);fr.rotation.x=.35;
   box(.32,.08,.18,black,0,.98,-.25,g);const st=box(.08,.7,.08,dark,0,.75,.38,g);st.rotation.x=-.25;box(.5,.05,.06,dark,0,1.12,.48,g);solid(-4.2,-4,1,1.3)}
 {const g=new THREE.Group();g.position.set(1.4,0,-4.6);scene.add(g); // stojan na dřepy s činkou
   for(const s of[-1,1]){box(.09,2.3,.09,steel,s*.75,1.15,-.35,g);box(.09,2.3,.09,steel,s*.75,1.15,.35,g);box(.09,.09,.8,steel,s*.75,2.28,0,g);box(.15,.06,.12,orange,s*.75,1.45,.38,g)}
   bar(g,0,1.5,.4,1.9);box(1.6,.06,.06,steel,0,2.28,-.35,g);solid(1.4,-4.6,1.8,1)}
 function bar(g,x,y,z,len){const b=cyl(.025,.025,len,steel,x,y,z,g,8);b.rotation.z=Math.PI/2;for(const s of[-1,1]){const p=cyl(.24,.24,.07,black,x+s*(len/2-.18),y,z,g,18);p.rotation.z=Math.PI/2;const p2=cyl(.18,.18,.06,black,x+s*(len/2-.27),y,z,g,16);p2.rotation.z=Math.PI/2}}
-{const g=new THREE.Group();g.position.set(1.2,0,-1.6);scene.add(g); // bench press
+{const g=new THREE.Group();g.position.set(1.2,0,-1.6);scene.add(g);GYMR.benchG=g; // bench press
   box(.36,.12,1.3,black,0,.48,.2,g);box(.08,.42,.08,dark,0,.21,.7,g);box(.5,.06,.5,dark,0,.03,.7,g);box(.36,.12,.5,black,0,.62,-.55,g).rotation.x=-.5;
-  for(const s of[-1,1]){box(.07,1.25,.07,steel,s*.55,.62,-.6,g);box(.12,.05,.1,orange,s*.55,1.05,-.56,g)}bar(g,0,1.1,-.5,1.8);solid(1.2,-1.6,1.9,1.6)}
+  for(const s of[-1,1]){box(.07,1.25,.07,steel,s*.55,.62,-.6,g);box(.12,.05,.1,orange,s*.55,1.05,-.56,g)}{const n0=g.children.length;bar(g,0,1.1,-.5,1.8);GYMR.rack=g.children.slice(n0)}solid(1.2,-1.6,1.9,1.6)}
 {const g=new THREE.Group();g.position.set(4.6,0,.2);g.rotation.y=-.3;scene.add(g); // lavička
   box(.4,.1,1.3,black,0,.45,0,g);for(const s of[-1,1]){box(.08,.4,.08,dark,0,.2,s*.5,g);box(.45,.05,.08,dark,0,.02,s*.5,g)}solid(4.6,.2,.9,1.5)}
 {const g=new THREE.Group();g.position.set(4.3,0,-5);scene.add(g); // kladkový stroj
@@ -142,7 +169,7 @@ const hero=AV.baseHero();if(look)AV.hero(hero,look);scene.add(hero.g);hero.g.tra
 hero.g.scale.multiplyScalar(.95);
 const P={x:-2,z:5.4,yaw:Math.PI,spd:0,ph:0};hero.g.position.set(P.x,0,P.z);
 const R=.38,free=(x,z)=>{if(x<-hw+R||x>hw-R||z<-hd+R||z>hd-.1)return false;for(const b of SOLID)if(x>b[0]-R&&x<b[1]+R&&z>b[2]-R&&z<b[3]+R)return false;return true};
-const keys=new Set();addEventListener('keydown',e=>{keys.add(e.code);if(e.code==='Escape')location.href='./'});addEventListener('keyup',e=>keys.delete(e.code));
+const keys=new Set();addEventListener('keydown',e=>{if(G.key(e))return;keys.add(e.code);if(e.code==='Escape')location.href='./'});addEventListener('keyup',e=>keys.delete(e.code));
 let camYaw=-.75,camDist=11,drag=null,joyV=null;
 ren.domElement.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:camYaw};ren.domElement.setPointerCapture(e.pointerId)});
 ren.domElement.addEventListener('pointermove',e=>{if(drag)camYaw=drag.y-(e.clientX-drag.x)*.006});
@@ -153,8 +180,148 @@ if(matchMedia('(pointer: coarse)').matches){$('joy').hidden=false;$('help').text
   k.style.transform=`translate(${Math.cos(a)*l}px,${Math.sin(a)*l}px)`;joyV={x:Math.cos(a)*l/45,y:Math.sin(a)*l/45}};
   j.addEventListener('pointerdown',e=>{id=e.pointerId;j.setPointerCapture(id);mv(e);e.stopPropagation()});j.addEventListener('pointermove',e=>{if(e.pointerId===id)mv(e)});
   const up=()=>{id=null;joyV=null;k.style.transform=''};j.addEventListener('pointerup',up);j.addEventListener('pointercancel',up)}
+// ---------- GYM: recepce (permanentky), bench (+1 Síla) a rotoped (+1 HP) ----------
+// /gympass/<nick> = {k,t} (permanentka, SKILLS.PASS), /gym/<nick> = {s,h,d,ds,dh,t} (body z GYMu, max 20 Síly a 20 HP za den). Hlídají pravidla Firebase.
+const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app',FB_API_KEY='AIzaSyALYbgJBfpRJSw2UHdCbFxwz5hHkiIiS_E',SESSION_MS=36e5,LOGIN_AT='planeta-login-at',DAY_CAP=20;
+const G={mode:null,user:null,nick:'',money:0,gp:null,gym:null,skew:0,busy:false,spot:null,lastSave:0};
+const coarse=matchMedia('(pointer: coarse)').matches;
+const sNow=()=>Date.now()+G.skew,liveKey=n=>String(n).replace(/\./g,'-'),dayOf=t=>Math.floor((t+36e5)/864e5);
+const fmtM=s=>{const z=Math.floor(s/100),x=s%100;return (z?z+' zl':'')+(z&&x?' ':'')+(x||!z?x+' s':'')};
+const fmtT=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+async function api(method,path,body){if(!G.user)return null;try{const tok=await G.user.getIdToken();
+  const r=await fetch(`${LIVE_DB}/${path}.json?auth=${encodeURIComponent(tok)}`,{method,cache:'no-store',body:body===undefined?undefined:JSON.stringify(body)});
+  const d=r.headers.get('Date');if(d){const x=Date.parse(d)-Date.now();if(Math.abs(x)>3000)G.skew=x}
+  return r.ok?(method==='GET'?await r.json():true):null}catch(_){return null}}
+const loadJs=src=>new Promise((ok,bad)=>{const e=document.createElement('script');e.src=src;e.onload=ok;e.onerror=bad;document.head.append(e)});
+G.pass=()=>SKILLS.passOf(G.gp,sNow());
+G.today=()=>{const g=G.gym,d=dayOf(sNow());return g&&+g.d===d?{s:+g.ds||0,h:+g.dh||0}:{s:0,h:0}};
+G.open=()=>SKILLS.open(G.nick);
+// recepční za pultem
+{const npc=AV.baseHero();AV.hero(npc,AV.def('f'));npc.g.scale.multiplyScalar(.95);npc.g.position.set(-1.25,0,3.35);scene.add(npc.g);G.npc=npc;
+ const c=document.createElement('canvas');c.width=256;c.height=64;const x=c.getContext('2d');x.fillStyle='#ff7a1a';x.fillRect(0,0,256,64);x.fillStyle='#fff';x.font='bold 36px system-ui';x.textAlign='center';x.fillText('RECEPCE',128,46);
+ const sg=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.3),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c)}));sg.position.set(-1.5,2.35,3.6);scene.add(sg)}
+G.init=async()=>{
+  setInterval(()=>{G.hud();if(!$('shop').hidden)G.shopRender()},1000);G.hud();
+  try{let at=0;try{at=+localStorage.getItem(LOGIN_AT)||0}catch(_){}
+    if(!at||Date.now()-at>SESSION_MS)return;
+    const B='https://www.gstatic.com/firebasejs/10.12.2/';await loadJs(B+'firebase-app-compat.js');await loadJs(B+'firebase-auth-compat.js');
+    if(!firebase.apps.length)firebase.initializeApp({apiKey:FB_API_KEY,authDomain:'planetafolloweru.firebaseapp.com',databaseURL:LIVE_DB,projectId:'planetafolloweru'});
+    const u=await new Promise(ok=>{const off=firebase.auth().onAuthStateChanged(x=>{off();ok(x)})});if(!u)return;G.user=u;
+    const a=await api('GET','accounts/'+u.uid);if(!a||!a.nick){G.user=null;return}G.nick=a.nick;await G.load();
+  }catch(_){}
+  G.hud();
+};
+G.load=async()=>{const k=liveKey(G.nick);const [m,gp,gy]=await Promise.all(['money/'+k,'gympass/'+k,'gym/'+k].map(p=>api('GET',p)));
+  G.money=Math.max(0,Math.floor(+m||0));G.gp=gp||null;G.gym=gy||null;G.hud()};
+G.hud=()=>{const el=$('gp');el.hidden=false;
+  if(!G.user){el.textContent='Přihlas se na planetě přes Google, ať můžeš trénovat 💪';return}
+  const p=G.pass(),d=G.today();
+  el.innerHTML=(p?`${p.icon} <b>${p.name}</b> · ${fmtT(p.left)}`:'🎟️ Bez permanentky – kup si ji na recepci')+`<br>Dnes z GYMu: 💪 ${d.s}/${DAY_CAP} · ❤️ ${d.h}/${DAY_CAP} · 🪙 ${fmtM(G.money)}`};
+// místa, kde se dá něco dělat
+const SPOTS=[{id:'desk',x:-1.5,z:4.95,r:1.25,label:'🎟️ Recepce'},{id:'bench',x:1.2,z:-.35,r:1.15,label:'🏋️ Bench'},{id:'bike',x:-3.35,z:-3.4,r:1.25,label:'🚴 Rotoped'}];
+G.near=()=>{let sp=null;for(const s of SPOTS)if(Math.hypot(P.x-s.x,P.z-s.z)<s.r){sp=s;break}
+  if(sp!==G.spot){G.spot=sp;const b=$('act');b.hidden=!sp;if(sp)b.textContent=sp.label+(coarse?'':' (F)')}};
+G.use=()=>{const s=G.spot;if(!s||G.mode)return;if(s.id==='desk')G.shopOpen();else G.start(s.id)};
+$('act').onclick=()=>G.use();
+G.key=e=>{
+  if(!$('shop').hidden){if(e.code==='Escape'){G.shopClose();return true}return false}
+  if(G.mode){if(e.repeat)return true;if(e.code==='Escape'){G.stop();return true}
+    if(G.mode==='bench'&&e.code==='Space'){e.preventDefault();G.press();return true}
+    if(G.mode==='bike'&&(e.code==='KeyA'||e.code==='ArrowLeft')){G.pedal(0);return true}
+    if(G.mode==='bike'&&(e.code==='KeyD'||e.code==='ArrowRight')){G.pedal(1);return true}
+    return true}
+  if(e.code==='KeyF'&&G.spot&&!e.repeat){G.use();return true}
+  return false};
+// ---------- recepce ----------
+G.shopOpen=()=>{G.shopRender();$('shop').hidden=false;$('shopX').focus()};
+G.shopClose=()=>{$('shop').hidden=true;$('act').focus()};
+$('shopX').onclick=G.shopClose;$('shop').addEventListener('click',e=>{if(e.target.id==='shop')G.shopClose()});
+G.shopRender=()=>{const p=G.pass(),L=$('shopL'),open=G.user&&G.open();
+  $('shopP').innerHTML=!G.user?'Permanentku si koupí jen přihlášený hráč. Přihlas se na planetě přes Google.':!open?'Permanentky prodávám od <b>neděle 20. 12. ve 12:00</b>.':p?`Máš <b>${p.name}</b>, zbývá <b>${fmtT(p.left)}</b>. Další si koupíš, až skončí.`:'Bez permanentky se tu posilovat nedá. Vyber si:';
+  L.replaceChildren();
+  for(const k of [1,2,3]){const P=SKILLS.PASS[k],row=document.createElement('div');row.className='pass';
+    row.innerHTML=`<span class="ic" aria-hidden="true">${P.icon}</span><span><b>${P.name}</b><small>${P.min} minut · vylepšení statů levnější o ${P.disc} %${P.xp?` · trénink rychlejší o ${P.xp} %`:''}</small></span>`;
+    const b=document.createElement('button');b.type='button';b.className='gbtn';b.textContent=fmtM(P.price);
+    b.disabled=!open||!!p||G.busy||G.money<P.price;b.title=G.money<P.price?'Nemáš dost peněz':'Koupit';b.onclick=()=>G.buy(k);row.append(b);L.append(row)}};
+G.buy=async k=>{if(G.busy||!G.user)return;G.busy=true;G.shopRender();const kk=liveKey(G.nick),P=SKILLS.PASS[k];
+  try{const m=Math.max(0,Math.floor(+(await api('GET','money/'+kk))||0));G.money=m;
+    if(m<P.price){toast('Na tuhle permanentku nemáš dost peněz.');return}
+    const ok=await api('PATCH','',{['gympass/'+kk]:{k,t:{'.sv':'timestamp'}},['money/'+kk]:m-P.price});
+    if(!ok){toast('Nákup se nepovedl. Zkus to znovu.');return}
+    G.money=m-P.price;G.gp=await api('GET','gympass/'+kk)||{k,t:sNow()};toast(`${P.icon} ${P.name} je tvoje! Jdi na bench nebo rotoped.`,3500);
+  }finally{G.busy=false;G.shopRender();G.hud()}};
+// ---------- trénink ----------
+const B0={rx:0,ry:0,y:0};
+function limbs(fn){hero.legs.forEach((l,i)=>fn('leg',l,i));hero.arms.forEach((a,i)=>fn('arm',a,i))}
+function poseReset(){hero.g.rotation.set(0,P.yaw,0);hero.g.position.set(P.x,0,P.z);hero.body.position.y=.95;
+  limbs((k,o)=>{if(k==='leg'){o.hip.rotation.set(0,0,0);o.knee.rotation.set(0,0,0)}else{o.sp.rotation.set(0,0,0);o.el.rotation.set(0,0,0)}})}
+let liftBar=null;
+function benchBar(){if(liftBar)return liftBar;const g=new THREE.Group();bar(g,0,0,0,1.8);g.traverse(o=>{if(o.isMesh)o.castShadow=true});scene.add(g);return liftBar=g}
+G.start=kind=>{
+  if(!G.user){toast('Trénovat může jen přihlášený hráč. Přihlas se na planetě.',3500);return}
+  if(!G.open()){toast('Trénink se spouští v neděli 20. 12. ve 12:00.',3500);return}
+  const p=G.pass();if(!p){toast('🎟️ Bez permanentky to nejde. Kup si ji na recepci.',3500);return}
+  const d=G.today();if((kind==='bench'?d.s:d.h)>=DAY_CAP){toast(`Dnes už máš z ${kind==='bench'?'benche 20 Síly':'rotopedu 20 HP'}. Zítra zase!`,3500);return}
+  G.mode=kind;$('act').hidden=true;G.spot=null;
+  const need=kind==='bench'?Math.round(10*(1-p.xp/100)):Math.round(20*(1-p.xp/100));
+  Object.assign(G,{need,reps:0,x:0,dir:1,spd:.85,lift:0,cool:0,v:0,last:-1,time:0,ph:0});
+  $('mini').hidden=false;$('help').hidden=true;$('mT').textContent=kind==='bench'?'🏋️ Bench – zvedni činku':'🚴 Rotoped – drž tempo';
+  const body=$('mBody'),btns=$('mBtns');btns.replaceChildren();
+  if(kind==='bench'){body.innerHTML='<div class="track" id="trk"><span class="z" style="left:40%;width:20%"></span><span class="k" id="knob"></span></div>';
+    const b=document.createElement('button');b.type='button';b.className='big';b.textContent=coarse?'💪 ZVEDNI':'💪 ZVEDNI (mezerník)';b.addEventListener('pointerdown',e=>{e.preventDefault();G.press()});btns.append(b);
+    GYMR.rack.forEach(m=>m.visible=false);benchBar().visible=true;
+    hero.g.rotation.set(-Math.PI/2,0,0);hero.g.position.set(1.2,.6,-.6)}
+  else{body.innerHTML='<div class="track" id="trk"><span class="z" style="left:55%;width:30%"></span><span class="k" id="knob"></span></div>';
+    for(const [s,t] of [[0,coarse?'⬅️ LEVÁ':'⬅️ A'],[1,coarse?'PRAVÁ ➡️':'D ➡️']]){const b=document.createElement('button');b.type='button';b.className='big side';b.textContent=t;b.addEventListener('pointerdown',e=>{e.preventDefault();G.pedal(s)});btns.append(b)}
+    const w=GYMR.bikeG.localToWorld(new THREE.Vector3(0,.12,-.32));hero.g.position.copy(w);hero.g.rotation.set(0,.4,0)}
+  G.status();
+};
+G.stop=()=>{if(!G.mode)return;G.mode=null;$('mini').hidden=true;$('help').hidden=false;GYMR.rack.forEach(m=>m.visible=true);if(liftBar)liftBar.visible=false;poseReset();G.spot=null;G.near()};
+$('mStop').onclick=()=>G.stop();
+G.status=()=>{const d=G.today(),p=G.pass();
+  $('mS').textContent=(G.mode==='bench'?`Zvednutí ${G.reps}/${G.need} → +1 Síla`:`V zeleném ${Math.floor(G.time)}/${G.need} s → +1 HP`)+` · dnes ${G.mode==='bench'?'💪 '+d.s:'❤️ '+d.h}/${DAY_CAP}`+(p?` · ${p.icon} ${fmtT(p.left)}`:'');
+  $('mProg').style.width=Math.min(100,100*(G.mode==='bench'?G.reps:G.time)/G.need)+'%'};
+G.press=()=>{if(G.mode!=='bench'||G.busy)return;const t=performance.now();if(t-G.cool<350)return;G.cool=t;
+  if(Math.abs(G.x-.5)<=.1){G.reps++;G.lift=1;G.spd=Math.min(1.6,G.spd+.06);if(G.reps>=G.need)G.finish()}
+  else{G.reps=Math.max(0,G.reps-1);const k=$('trk');k.classList.remove('shake');void k.offsetWidth;k.classList.add('shake')}
+  G.status()};
+G.pedal=s=>{if(G.mode!=='bike'||G.busy)return;if(s!==G.last){G.v=Math.min(100,G.v+9)}else{G.v=Math.max(0,G.v-6);const k=$('trk');k.classList.remove('shake');void k.offsetWidth;k.classList.add('shake')}G.last=s};
+G.finish=async()=>{const kind=G.mode;if(!kind||G.busy)return;G.busy=true;$('mS').textContent='Ukládám…';
+  const kk=liveKey(G.nick),isS=kind==='bench',minGap=isS?6500:12500;
+  try{const wait=G.lastSave+minGap-Date.now();if(wait>0)await new Promise(r=>setTimeout(r,wait));
+    if(!G.pass()){toast('Permanentka ti právě skončila. Kup si další na recepci.',3500);G.busy=false;G.stop();return}
+    const cur=await api('GET','gym/'+kk)||{},day=dayOf(sNow()),same=+cur.d===day;
+    const n={s:(+cur.s||0)+(isS?1:0),h:(+cur.h||0)+(isS?0:1),d:day,ds:(same?+cur.ds||0:0)+(isS?1:0),dh:(same?+cur.dh||0:0)+(isS?0:1),t:{'.sv':'timestamp'}};
+    if((isS?n.ds:n.dh)>DAY_CAP){toast('Dnešní limit z GYMu máš splněný.',3000);G.busy=false;G.stop();return}
+    const ok=await api('PUT','gym/'+kk,n);
+    if(!ok){toast('Nepodařilo se uložit. Zkus to znovu za chvíli.',3000);G.busy=false;G.reps=Math.max(0,G.need-1);G.time=Math.max(0,G.need-1);G.status();return}
+    G.lastSave=Date.now();n.t=sNow();G.gym=n;toast(isS?`💪 +1 Síla! Dnes ${n.ds}/${DAY_CAP}`:`❤️ +1 HP! Dnes ${n.dh}/${DAY_CAP}`,2500);
+    G.reps=0;G.time=0;G.busy=false;G.hud();
+    if((isS?n.ds:n.dh)>=DAY_CAP){toast('Dnešní limit z GYMu máš splněný. Zítra zase! 💪',3500);G.stop();return}
+    G.status();
+  }catch(_){G.busy=false}};
+G.tick=(dt,t)=>{
+  const k=$('knob');
+  if(G.mode==='bench'){
+    if(!G.busy){G.x+=G.dir*G.spd*dt;if(G.x>1){G.x=1;G.dir=-1}if(G.x<0){G.x=0;G.dir=1}}
+    if(k)k.style.left=(G.x*100)+'%';
+    G.lift=Math.max(0,G.lift-dt*1.6);const L=Math.sin(Math.min(1,G.lift)*Math.PI/2); // 1 = ruce nahoře
+    hero.arms.forEach(a=>{a.sp.rotation.x=-(.3+1.27*L);a.el.rotation.x=-1.4*(1-L)});
+    hero.legs.forEach((l,i)=>{l.hip.rotation.x=0;l.knee.rotation.x=0});
+    const bb=benchBar();bb.position.set(1.2,.95+.38*L+Math.sin(t*2)*.005,-1.92)}
+  else if(G.mode==='bike'){
+    if(!G.busy){G.v=Math.max(0,G.v-16*dt);if(G.v>=55&&G.v<=85){G.time+=dt;if(G.time>=G.need)G.finish()}}
+    if(k)k.style.left=G.v+'%';G.status();
+    G.ph+=dt*(1+G.v/12);GYMR.wheel.rotation.x-=dt*G.v*.15;
+    hero.legs.forEach((l,i)=>{const s=Math.sin(G.ph+i*Math.PI);l.hip.rotation.x=-(1.25+.35*s);l.knee.rotation.x=1.25-.45*s});
+    hero.arms.forEach(a=>{a.sp.rotation.x=-1.15;a.el.rotation.x=-.25});hero.body.position.y=.95+Math.abs(Math.sin(G.ph))*.01}
+};
+
 const clock=new THREE.Clock();
 function step(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;
+  if(G.mode){G.tick(dt,t);const T=G.mode==='bench'?{x:1.2,z:-1.4}:{x:hero.g.position.x,z:hero.g.position.z},D=Math.min(camDist,5.5); // kamera na stroj, postava v horní půlce (dole je minihra)
+    cam.position.set(T.x+Math.sin(camYaw)*D*.75,D*.62,T.z+Math.cos(camYaw)*D*.75);cam.lookAt(T.x,G.mode==='bench'?-.3:.55,T.z);ren.render(scene,cam);requestAnimationFrame(step);return}
+  G.near();
   let ix=0,iz=0;if(keys.has('KeyW')||keys.has('ArrowUp'))iz-=1;if(keys.has('KeyS')||keys.has('ArrowDown'))iz+=1;if(keys.has('KeyA')||keys.has('ArrowLeft'))ix-=1;if(keys.has('KeyD')||keys.has('ArrowRight'))ix+=1;
   if(joyV){ix=joyV.x;iz=joyV.y}
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight'),l=Math.hypot(ix,iz);
@@ -172,7 +339,8 @@ function step(){const dt=Math.min(.05,clock.getDelta()),t=clock.elapsedTime;
   ren.render(scene,cam);requestAnimationFrame(step)}
 addEventListener('resize',()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()});
 step();
-setTimeout(()=>toast('Vítej v GYMu! 💪 Cvičení přidáme brzy.',3500),600);
+setTimeout(()=>toast('Vítej v GYMu! 💪 Kup si permanentku na recepci a trénuj na benchi a rotopedu.',4000),600);
+G.init();
 })();
 </script>
 </body>
