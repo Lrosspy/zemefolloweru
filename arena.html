@@ -65,6 +65,24 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .acts{grid-template-columns:minmax(0,1fr) auto}.acts .row4{grid-column:1;grid-row:1}.acts .row5{grid-column:1;grid-row:2}
 .acts button.bag-btn{grid-column:2;grid-row:1/3;width:92px;padding:0;position:relative;overflow:hidden;background:#000;border-color:var(--sun);justify-content:flex-end}
 .acts button.bag-btn[hidden]{display:none}
+/* inventář v aréně – stejný vzhled jako na planetě */
+.ainv{position:fixed;inset:0;z-index:7;display:grid;place-items:center;background:rgba(6,5,16,.6);padding:16px;box-sizing:border-box}.ainv[hidden]{display:none}
+.ainv-card{width:min(920px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#15122b;border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:18px 18px 20px;box-sizing:border-box;color:#fff;font-family:var(--body)}
+.ainv-card header{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px}.ainv-card h2{margin:0;font-size:18px}
+.ainv-card header button{background:#2a2450;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:7px 12px;font:inherit;font-weight:800;cursor:pointer}
+.ainv-who{margin:0 0 12px;font-size:13px;color:#b9b3d6}
+.ainv-cols{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}.ainv-main{flex:1 1 380px;min-width:0;display:flex;gap:18px;align-items:flex-start}.ainv-bagcol{flex:1 1 360px;min-width:0}
+.ainv-doll{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;flex:1;min-width:0}.ainv-bag{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}.ainv-pets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:360px}
+.ainv-side{width:88px;flex:none}.ainv-money{border-radius:14px;background:linear-gradient(#3a2a10,#24190a);border:1.5px solid #ffc300;padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.ainv-money b{font-size:20px;color:#ffd23a}.ainv-money span{font-size:11px;font-weight:800;color:#e8c98a}.ainv-coin{display:inline-block;width:22px;height:22px;border-radius:50%}
+.ainv-coin.g{background:radial-gradient(circle at 35% 30%,#fff3a8,#ffc300 45%,#b07a00);box-shadow:inset 0 0 0 2px #8a5c00}.ainv-coin.s{background:radial-gradient(circle at 35% 30%,#fff,#c9ced8 45%,#7d8494);box-shadow:inset 0 0 0 2px #5d6270}
+.ainv-sub{margin:16px 0 8px;font-size:14px}.ainv-bagcol .ainv-sub{margin-top:0}
+.ainv .inv-slot{position:relative;aspect-ratio:1;min-height:56px;border-radius:12px;border:1.5px dashed rgba(255,255,255,.22);background:#1d1838;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px;color:#fff;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ainv .inv-slot .ic{font-size:24px;line-height:1;opacity:.35;filter:grayscale(1)}.ainv .inv-slot .lb{font-size:10px;font-weight:800;color:#b9b3d6;text-align:center;line-height:1.1}
+.ainv .inv-slot.full{border-style:solid;border-color:rgba(255,255,255,.35);background:#262048}.ainv .inv-slot.full .ic{opacity:1;filter:none;font-size:28px}
+.ainv .inv-slot.can{outline:2px solid rgba(255,207,90,.55);outline-offset:1px}.ainv .inv-slot.gap{visibility:hidden;pointer-events:none}.ainv .inv-slot:disabled{cursor:default}
+.ainv-detail{min-height:36px;font-size:13px;line-height:1.4;color:#b9b3d6;margin:12px 0 0}.ainv-detail b{color:#fff}
+@media (max-width:520px){.ainv-main{flex-direction:column}.ainv-side{width:100%}.ainv-money{flex-direction:row;justify-content:center;gap:8px}.ainv-bag{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .bag-btn img{position:absolute;inset:-4px 0 14px;width:100%;height:calc(100% - 10px);object-fit:contain;pointer-events:none}
 .bag-btn .t{position:relative;padding:0 0 5px;text-shadow:0 1px 3px #000}
 .modal .bag-it{background:#2c2440;color:#fff;border:1.5px solid rgba(255,195,0,.45);margin:3px}
@@ -88,8 +106,18 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <p class="log" id="log" aria-live="polite">Příšera čeká na konci dráhy. Jdi k ní.</p>
 <div class="crowd" id="crowdW" aria-live="polite"><div class="cbar"><i id="crowd"></i></div><span id="crowdT">Diváci 0 %</span></div>
 <nav class="acts" aria-label="Tvůj tah"><div class="row4" id="rowAtk"></div><div class="row5" id="rowMove"></div><button type="button" id="bagBtn" class="bag-btn" title="Batoh (klávesa B)" aria-label="Batoh" hidden><img src="img/platno-batoh-2.png" alt="" width="256" height="256"><span class="t">Batoh</span></button></nav>
+<section class="ainv" id="arInv" hidden role="dialog" aria-modal="true" aria-labelledby="arInvT"><div class="ainv-card">
+  <header><h2 id="arInvT">🎒 Inventář</h2><button type="button" id="arInvX">Zavřít</button></header>
+  <p class="ainv-who" id="arInvW"></p>
+  <div class="ainv-cols"><div class="ainv-main"><div class="ainv-doll" id="arDoll" aria-label="Vybavení na postavě"></div>
+    <aside class="ainv-side"><div class="ainv-money"><span class="ainv-coin g" aria-hidden="true"></span><b id="arGold">0</b><span>zlaté</span><span class="ainv-coin s" aria-hidden="true"></span><b id="arSilver">0</b><span>stříbrné</span></div></aside></div>
+    <div class="ainv-bagcol"><h3 class="ainv-sub">V batohu</h3><div class="ainv-bag" id="arBag" aria-label="Batoh"></div></div></div>
+  <h3 class="ainv-sub">🐾 Mazlíčci</h3><div class="ainv-pets" id="arPets"></div>
+  <p class="ainv-detail" id="arInvD" role="status" aria-live="polite"></p>
+</div></section>
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div><h1 id="mT"></h1><p id="mP"></p><div class="row" id="mRow"></div></div></section>
 <script src="sekery.js"></script>
+<script src="items-ui.js?v=1"></script>
 <script src="skills.js?v=5"></script>
 <script src="bless.js?v=3"></script>
 <script>
@@ -420,7 +448,7 @@ async function act(a){
   if(S.over){end();return}
   saveHp();turnLabel(true);hud();
 }
-addEventListener('keydown',e=>{if(!$('modal').hidden)return;const k=e.key.toUpperCase();if(k==='B'){bagOpen();return}const a=Object.keys(KEYS).find(x=>KEYS[x]===k);if(a)act(a)});
+addEventListener('keydown',e=>{if(!$('arInv').hidden){if(e.key==='Escape'||e.key.toUpperCase()==='B')bagClose();return}if(!$('modal').hidden)return;const k=e.key.toUpperCase();if(k==='B'){bagOpen();return}const a=Object.keys(KEYS).find(x=>KEYS[x]===k);if(a)act(a)});
 // ---------- batoh v aréně: chleba, antibiotika, výměna výbavy – každá akce stojí tah (pak útočí příšera) ----------
 let arSlotOf=null;
 const AR_NAME={light_sword:'Světelný meč',dark_sword:'Temný meč',light_shield:'Světlý štít',dark_shield:'Temný štít',boss_sword:'Zubatý meč',basic_sword:'Obyčejný meč',basic_sword_g:'Obyčejný meč (zelený)',arena_shield:'Štít podsvětí',arena_boots:'Boty podsvětí',golem_vest:'Lávová vesta',founder_cape:'Plášť zakladatele',lava_bracelet:'Lávový náramek',earth_heart_1:'Srdce země (1.)',earth_heart_2:'Srdce země (2.)',earth_heart_3:'Srdce země (3.)'};
@@ -428,29 +456,59 @@ const AR_SLOT={weapon:'⚔️ Zbraň',shield:'🛡️ Štít',armor:'🦺 Brněn
 const arName=it=>AR_NAME[it]||(AXE_ITEMS[it]||{}).name||String(it).replace(/_/g,' ');
 function bagVis(){const b=$('bagBtn');if(!b)return;b.hidden=DEMO||!st.user||!S||S.over;b.disabled=st.busy||!S||S.over}
 setInterval(bagVis,300);
+const INV_DOLL=[['talisman','Talisman','🧿'],['helmet','Helma','⛑️'],['necklace','Náhrdelník','📿'],['weapon','Zbraň','🗡️'],['armor','Brnění / vesta','🦺'],['shield','Štít','🛡️'],
+  ['gloves','Rukavice','🧤'],['pants','Kalhoty','👖'],['bracelet','Náramek','⌚'],['backpack','Batoh','🎒'],['boots','Boty','🥾'],['banner','Banner','🚩']];
+const RAR={common:'#9aa1ad',uncommon:'#3fbf5f',rare:'#3a8dff',epic:'#a24bff',legend:'#ffc300',divine:'#ffffff'};
+const IU=it=>{const c=(window.ITEMS_UI||{})[it];return c?{name:c[0],icon:c[1]||'🎒',img:c[2],r:c[3],slot:c[4],slots:c[5]}:{name:arName(it),icon:'🎒',img:'',r:'common',slot:arSlotOf&&arSlotOf(it),slots:0}};
+const bagMsg=h=>{$('arInvD').innerHTML=h};
+function bagClose(){$('arInv').hidden=true}
+function invCellA(label,icon,it,n,onTap){
+  const b=document.createElement('button');b.type='button';b.className='inv-slot';const c=it&&IU(it);
+  const ic=document.createElement('span');ic.className='ic';ic.setAttribute('aria-hidden','true');
+  if(c){b.classList.add('full');const col=RAR[c.r]||RAR.common;b.style.borderColor=col;b.style.boxShadow=`0 0 14px ${col}55 inset`;b.setAttribute('aria-label',label+': '+c.name)}else b.setAttribute('aria-label',label+': prázdné');
+  if(c&&c.img){const im=document.createElement('img');im.src=c.img;im.alt='';im.style.cssText='width:2.1em;height:2.1em;object-fit:contain;display:block;margin:0 auto';ic.append(im)}else ic.textContent=c?c.icon:icon;
+  const lb=document.createElement('span');lb.className='lb';lb.textContent=c?(n!=null?c.name+' ×'+n:c.name.split(' ')[0]):label;
+  b.append(ic,lb);b.onclick=onTap||(()=>bagMsg(c?`<b>${c.name}</b>`:`${label}: prázdné.`));return b}
+function bagRender(){
+  const doll=$('arDoll'),bag=$('arBag'),pets=$('arPets'),g=st.gear||{},eq=st.equipRaw||{},own=st.ownList||[],c=st.counts||{bread:0,meds:0};
+  doll.replaceChildren();bag.replaceChildren();pets.replaceChildren();
+  for(const [k,l,i] of INV_DOLL)doll.append(invCellA(l,i,g[k],null,g[k]?()=>bagMsg(`<b>${IU(g[k]).name}</b> · máš na sobě. V boji věci nesundáš – klepni na jinou v batohu a vyměníš ji.`):null));
+  const worn=new Set(Object.values(g)),used=new Set(),cells=[];
+  const stackOk=it=>(it==='bread'||it==='meds')&&c[it]>0;
+  for(let n=0;n<20;n++){const it=eq['bag'+(n+1)];if(it&&!used.has(it)&&(stackOk(it)||(own.includes(it)&&!worn.has(it)))){cells[n]=it;used.add(it)}}
+  const petIn=[1,2,3].map(n=>eq['pet'+n]).filter(it=>it&&own.includes(it)&&!used.has(it));petIn.forEach(it=>used.add(it));
+  const free=()=>{let n=0;while(cells[n])n++;return n};
+  for(const it of ['bread','meds'])if(stackOk(it)&&!used.has(it)){cells[free()]=it;used.add(it)}
+  for(const it of own)if(!worn.has(it)&&!used.has(it)){cells[free()]=it;used.add(it)}
+  const N=Math.max(10+((IU(g.backpack)||{}).slots||0),cells.length);
+  for(let n=0;n<N;n++){const it=cells[n];if(!it){bag.append(invCellA('Slot '+(n+1),'＋',null));continue}
+    let tap=null,can=false;
+    if(it==='bread'||it==='meds'){can=true;tap=()=>bagUse(it)}
+    else{const sl=arSlotOf&&arSlotOf(it);if(sl&&!(sl==='shield'&&(AXE_ITEMS[g.weapon]||{}).twoHand)){can=true;tap=()=>bagEquip(sl,it)}
+      else tap=()=>bagMsg(`<b>${IU(it).name}</b> · v aréně ji nasadit nejde.`)}
+    const el=invCellA('Slot '+(n+1),'＋',it,(it==='bread'||it==='meds')?c[it]:null,tap);if(can)el.classList.add('can');bag.append(el)}
+  [0,1,2].forEach(n=>pets.append(invCellA('Mazlíček '+(n+1),'🐾',petIn[n])));
+  const m=Math.max(0,Math.floor(+st.money||0));$('arGold').textContent=Math.floor(m/100).toLocaleString('cs-CZ');$('arSilver').textContent=String(m%100);
+  $('arInvW').textContent='@'+st.nick;
+}
 function bagOpen(){
   if(DEMO||!st.user||!S||S.over||st.busy)return;
-  const L=[],c=st.counts||{bread:0,meds:0};
-  if(c.bread>0)L.push(btn('bag-it',`🍞 Chleba ×${c.bread} · +30 % HP`,()=>bagUse('bread')));
-  if(c.meds>0)L.push(btn('bag-it',`💊 Antibiotika ×${c.meds} · +100 HP`,()=>bagUse('meds')));
-  const own=st.ownList||[];
-  for(const it of own){const sl=arSlotOf&&arSlotOf(it);if(!sl||st.gear[sl]===it)continue;if(sl==='shield'&&(AXE_ITEMS[st.gear.weapon]||{}).twoHand)continue;
-    L.push(btn('bag-it',`${AR_SLOT[sl]||sl}: ${arName(it)}`,()=>bagEquip(sl,it)))}
-  L.push(btn('gold','Zavřít',()=>{$('modal').hidden=true}));
-  modal('🎒 Batoh',L.length>1?'Použití věci nebo výměna výbavy <b>stojí tah</b> – pak útočí příšera.':'V batohu nemáš chleba ani antibiotika a žádnou jinou výbavu na výměnu.',L);
+  bagRender();bagMsg('Klepni na věc v batohu (se žlutým rámečkem) a použiješ ji nebo nasadíš. <b>Stojí to tah</b> – pak útočí příšera.');
+  $('arInv').hidden=false;$('arInvX').focus();
 }
+$('arInvX').onclick=bagClose;$('arInv').addEventListener('click',e=>{if(e.target.id==='arInv')bagClose()});
 async function bagTurn(text){ // tvůj tah je pryč → tah příšery
-  $('modal').hidden=true;st.busy=true;bagVis();hud();say(text);gearLine();await wait(700);
+  bagClose();st.busy=true;bagVis();hud();say(text);gearLine();await wait(700);
   turnLabel(false);await wait(300);await play(doAct(S,'m',monsterAI(S,rnd),rnd));st.busy=false;
   if(S.over){end();return}
   saveHp();turnLabel(true);hud();
 }
 async function bagUse(kind){
   if(st.busy||!S||S.over)return;const k=liveKey(st.nick),c=(st.counts||{})[kind]||0;if(c<1)return;
-  if(kind==='bread'&&S.p.hp>=S.p.max){$('mP').innerHTML='Máš plné životy, chleba teď nepotřebuješ.';return}
-  if(kind==='meds'&&S.p.hp>=S.p.max&&!(st.health&&st.health.sick)){$('mP').innerHTML='Jsi zdravý a máš plné životy, antibiotika teď nepotřebuješ.';return}
+  if(kind==='bread'&&S.p.hp>=S.p.max){bagMsg('Máš plné životy, chleba teď nepotřebuješ.');return}
+  if(kind==='meds'&&S.p.hp>=S.p.max&&!(st.health&&st.health.sick)){bagMsg('Jsi zdravý a máš plné životy, antibiotika teď nepotřebuješ.');return}
   st.busy=true;const ok=await api('PUT',kind+'/'+k,{c:c-1,t:{'.sv':'timestamp'}});st.busy=false;
-  if(!ok){$('mP').innerHTML='Nepodařilo se to uložit. Zkus to znovu.';return}
+  if(!ok){bagMsg('Nepodařilo se to uložit. Zkus to znovu.');return}
   st.counts[kind]=c-1;
   if(kind==='bread'){const add=Math.min(Math.round(S.p.max*.3),S.p.max-S.p.hp);S.p.hp+=add;pop('p','+'+add,'#7dff8a');await bagTurn(`🍞 Sníš chleba: <b>+${add} HP</b>.`)}
   else{const add=Math.min(100,S.p.max-S.p.hp);S.p.hp+=add;if(st.health){st.health.sick=false;st.health.imm=now()+H_MS;st.health.tk=now()}hpSaved=null;pop('p','+'+add,'#7dff8a');await bagTurn(`💊 Antibiotika: <b>+${add} HP</b>`+(add?'':'')+', nemoc je pryč.')}
@@ -458,7 +516,7 @@ async function bagUse(kind){
 async function bagEquip(sl,it){
   if(st.busy||!S||S.over)return;const k=liveKey(st.nick);
   st.busy=true;const ok=await api('PUT','equip/'+k+'/'+sl,it);st.busy=false;
-  if(!ok){$('mP').innerHTML='Výměnu se nepodařilo uložit. Zkus to znovu.';return}
+  if(!ok){bagMsg('Výměnu se nepodařilo uložit. Zkus to znovu.');return}
   const g={...st.gear,[sl]:it};if(sl==='weapon'&&(AXE_ITEMS[it]||{}).twoHand)delete g.shield;st.gear=g;
   const hpMax=hpMaxOf(g),t=newFight(S.f,Math.min(S.p.hp,hpMax),hpMax,g),P=t.p;
   for(const key of ['dmg','smax','hit','axe','crit','dodge','block'])S.p[key]=P[key];
@@ -591,7 +649,7 @@ async function start(){
     try{const xi=await api('GET','xmasitem/'+k);if(xi)for(const i of Object.keys(xi))extra.push(i)}catch(_){} // vánoční kolo štěstí
     if(gifts&&gifts.launch)extra.push('basic_sword_g');if(gifts&&gifts.lava)extra.push('lava_bracelet');if(dwin)extra.push('golem_vest');for(const d of Object.keys(ddrop||{}))if(d!=='_t')extra.push(d);if(a.nick==='___1kelly1___')extra.push('boss_sword');
     if(dig&&now()>1795388399000){const top=Object.entries(dig).filter(([,v])=>v&&+v.c>0).sort((x,y)=>(+y[1].c-+x[1].c)||((+x[1].t||0)-(+y[1].t||0))).slice(0,3).map(([n])=>n),i=top.indexOf(k);if(i>=0)extra.push('earth_heart_'+(i+1))}
-    st.floor=Math.max(1,+(fight&&fight.f)||1);st.gear=wearOf(items,equip,st.floor,extra);
+    st.floor=Math.max(1,+(fight&&fight.f)||1);st.gear=wearOf(items,equip,st.floor,extra);st.equipRaw=equip&&typeof equip==='object'?equip:{};try{st.money=+(await api('GET','money/'+k))||0}catch(_){st.money=0}
     st.hpMax=hpMaxOf(st.gear);
     st.health=hlEff(health,now());
     if(st.health.dead){const left=Math.max(1,Math.ceil((st.health.dAt+REVIVE_MS-now())/60000));
