@@ -992,7 +992,7 @@ async function boot(){
     st.user=u;const a=await api('GET','accounts/'+u.uid);
     if(!a||!a.nick){st.user=null;gate('Vyber si postavu','Na planetě si nejdřív vyber svou postavu (nick). Pak můžeš do hrobky.',[['Na planetu',()=>location.href='./']]);return}
     st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
-    st.tester=st.isAdmin||(!!u.emailVerified&&u.email==='kuricreel@gmail.com')||String(a.nick).toLowerCase()==='j.kuric_'; // admin + moderátor smí Hrobku zkoušet před otevřením
+    st.tester=st.isAdmin||(!!u.emailVerified&&['kuricreel@gmail.com','mikyvrbka38@gmail.com'].includes(u.email))||['j.kuric_','lenin.6674'].includes(String(a.nick).toLowerCase()); // admin + moderátoři (Kuric i Lenin) smí Hrobku zkoušet před otevřením
     st.noLoot=now()<DUNGEON_FROM; // zkušební výprava před otevřením: bez pokladu a bez kořisti
     if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Dračí jeskyně je zatím zavřená','Otevře se v sobotu 19. 12. ve 13:00. 🔥',[['Na planetu',()=>location.href='./']]);return}
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;
