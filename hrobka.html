@@ -642,7 +642,7 @@ function atkPose(h,i,k){
 /* ---------- předměty: stejná id jako na planetě ---------- */
 const RAR={common:['Základní','#9aa1ad'],uncommon:['Obyčejný','#3fbf5f'],rare:['Vzácný','#3a8dff'],epic:['Epický','#a24bff'],legend:['Legendární','#ffc300'],divine:['Božský','#ffffff']};
 const ITEMS={
-  light_sword:{name:'Světlý meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:3},
+  light_sword:{name:'Světelný meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:1,add:30,crit:.2,drop:.1},
   dark_sword:{name:'Temný meč',slot:'weapon',icon:'⚔️',img:'img/temny-mec.png',rarity:'legend',dmg:3},
   light_shield:{name:'Světlý štít',slot:'shield',icon:'🛡️',img:'img/svetly-stit.png',rarity:'legend',block:.35},
   dark_shield:{name:'Temný štít',slot:'shield',icon:'🛡️',img:'img/temny-stit.png',rarity:'legend',block:.35},
@@ -857,7 +857,7 @@ const worn=()=>{const s=invState(),g={};for(const [k] of SLOTS)if(s[k])g[k]=s[k]
 let SKB=SKILLS.bonus(null); // dovednosti (skills.js) + požehnání z chrámu (bless.js)
 BLESS.watch(()=>{SKB=BLESS.skb(SKILLS.bonus(st.sk||{}));try{refreshGear()}catch(_){}});
 const hpMaxOf=g=>clamp(100+SKB.hp+Object.values(g).reduce((a,k)=>a+(ITEMS[k].hp||0),0),1,250+SKB.hp);
-const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0)+SKB.dmg);
+const dmgOf=g=>Math.round(10*((ITEMS[g.weapon]||{}).dmg||1)+((ITEMS[g.talisman]||{}).dmgAdd||0)+((ITEMS[g.gloves]||{}).atk||0)+((ITEMS[g.weapon]||{}).add||0)+SKB.dmg);
 function refreshGear(){st.gear=worn();st.hpMax=hpMaxOf(st.gear);st.hp=Math.min(st.hp,st.hpMax);dressHero(hero,st.gear);hud()}
 
 
@@ -1029,7 +1029,7 @@ async function boot(){
     const [items,equip,fight,health,buys,gifts,sold,money,dia,herbs,meds,grain,bread,dwin,dday,ddrop,dig]=await Promise.all(P.map(p=>api('GET',p)));st.dwin=!!dwin;st.ddrop={...(ddrop||{})};delete st.ddrop._t;
     try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{await BLESS.load(st.nick||a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
     {const hd=await api('GET','hrobkaday/'+k);st.runs=hd&&+hd.d===runDay()?Math.max(0,+hd.n||0):0;st.hwin=!!(await api('GET','hrobkawin/'+k))} // výpravy do Hrobky (/hrobkaday) a první porážka kapitána (/hrobkawin)
-    st.items=items||{};st.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
+    st.items=items||{};try{const xi=await api('GET','xmasitem/'+k);if(xi)for(const i of Object.keys(xi))if(ITEMS[i])st.items[i]=true}catch(_){} // výhra z vánočního kola štěstíst.equip=equip&&typeof equip==='object'?equip:null;st.fightF=Math.max(1,+(fight&&fight.f)||1);
     st.buys={...(buys||{})};delete st.buys.last;st.gifts=gifts||{};st.sold={...(sold||{})};delete st.sold.last;
     st.money=Math.max(0,Math.floor(+money||0));st.dia=Math.max(0,Math.floor(+dia||0));
     st.counts={herbs:+(herbs&&herbs.c)||0,meds:+(meds&&meds.c)||0,grain:+(grain&&grain.c)||0,bread:+(bread&&bread.c)||0};
@@ -1071,7 +1071,7 @@ function doHits(c){
     if(d-(e.rad||.4)+.4>c.reach||(d>.9+(e.rad||.4)&&(dx*fx+dz*fz)/d<.3))continue;
     if(!seeThrough(p.x,p.z,e.g.position.x,e.g.position.z))continue; // skrz zeď ani zavřené dveře se netrefíš
     const ax=AXE_ITEMS[st.gear.weapon];if(ax&&ax.hit<0&&Math.random()<-ax.hit){pop(e.g.position.clone().setY(2),'VEDLE','#9aa1ad');continue} // těžká sekera občas mine
-    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
+    const cru=!!(ax&&ax.crush&&Math.random()<ax.crush.p),crit=Math.random()<((ITEMS[st.gear.armor]||{}).crit||0)+((ax&&ax.crit)||0)+(st.gear.weapon==='light_sword'?ITEMS.light_sword.crit:0)+SKB.crit,b0=cru&&ax.crush.atk?base-ax.atk+ax.crush.atk:base,n=Math.max(1,Math.round(b0*c.mul*(.9+Math.random()*.2)*(crit?2:1)*(cru&&ax.crush.mul?ax.crush.mul:1)));
     e.hp-=n;e.flash=.18;any=true;DSFX.hurt(e,d);
     if(e.state!=='wind'){e.stag=.35;const kx=e.g.position.x+dx/(d||1)*c.kb,kz=e.g.position.z+dz/(d||1)*c.kb;if(free(kx,kz))e.g.position.set(kx,0,kz)}
     pop(e.g.position.clone().setY(2),(cru?'DRTIVÝ ÚDER! ':'')+(crit?'KRIT! ':'')+'-'+n,cru?'#c07bff':crit?'#ff7a1a':atk.i===2?'#ffd34d':'#ffffff');drawBar(e);
@@ -1288,7 +1288,7 @@ function monsterSound(e,dist){
 // kořist: d.drop = {chance, rarity} → náhodná věc dané rarity (jen obchodní výbava s koncovkou _r/_u), uloží se do /dungeondrop
 async function monsterDrop(e){
   if(st.noLoot)return; // zkušební výprava admina před otevřením
-  const dr=e.d.drop;if(!dr||Math.random()>=(dr.chance||0))return;
+  const dr=e.d.drop;if(!dr||Math.random()>=(dr.chance||0)+((st.gear&&ITEMS[st.gear.weapon]||{}).drop||0))return; // Světelný meč: +10 % k dropu
   const suf={rare:'_r',uncommon:'_u'}[dr.rarity||'rare']||'_r',have=new Set(owned());
   let pool=Object.keys(ITEMS).filter(k=>ITEMS[k].rarity===(dr.rarity||'rare')&&k.endsWith(suf));
   const fresh=pool.filter(k=>!have.has(k));if(fresh.length)pool=fresh;if(!pool.length)return;

@@ -733,6 +733,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
   <button class="water-btn shop-btn" id="shopBtn" type="button" hidden>🛒 Otevřít obchod</button>
   <button class="water-btn shop-btn" id="gymBtn" type="button" hidden>🏋️ Vstoupit do GYMu</button>
   <button class="water-btn shop-btn" id="blessBtn" type="button" hidden>🙏 Požehnání u Santy</button>
+  <button class="water-btn shop-btn" id="xmasBtn" type="button" hidden>🎁 Roztočit kolo štěstí</button>
   <button class="water-btn mlab-btn" id="mlabBtn" type="button" hidden>🔨 Přidej se k opravě</button>
   <button class="water-btn lab-btn" id="labBtn" type="button" hidden>⚗️ Lékárnický stůl</button>
   <button class="water-btn revive-btn" id="reviveBtn" type="button" hidden>✨ Oživit</button>
@@ -2642,11 +2643,12 @@ function buildTemple(owner){ // round temple with columns and a golden dome; the
   const altar=new THREE.Mesh(new THREE.BoxGeometry(.1,.07,.1),stone2);altar.position.set(0,.035,.62);b.add(altar);
   const fire=new THREE.Mesh(new THREE.ConeGeometry(.035,.09,8),new THREE.MeshBasicMaterial({color:'#ff9a1f'}));fire.position.set(0,.115,.62);b.add(fire);
   const fire2=new THREE.Mesh(new THREE.ConeGeometry(.018,.06,8),new THREE.MeshBasicMaterial({color:'#ffe066'}));fire2.position.set(0,.105,.62);b.add(fire2);
-  santaStatue(b,[fire,fire2]);
+  const santaTick=santaStatue(b,[fire,fire2]);
   const bowers=[];
   if(alive)for(const [x,z] of [[-.16,.78],[.16,.78]]){const f=makePerson({id:'temple-npc-'+x},'#f1e4c3');f.position.set(x*S,0,z*S);f.rotation.y=Math.PI;g.add(f);bowers.push(f)}
   ownerFig(g,owner,'#f4e9c8','glasses',.32,.62,0);
   g.userData.anim=T=>{
+    if(santaTick)santaTick(T);
     if(!alive)return;
     const k=1+Math.sin(T*9)*.15+Math.sin(T*13)*.08;fire.scale.set(1,k,1);fire2.scale.set(1,2-k,1);
     orb.scale.setScalar(1+Math.sin(T*2)*.12);
@@ -2913,7 +2915,7 @@ function buildGym(){ // GYM: betonová budova s prosklenou fasádou, velký náp
 const SITE_BUILD={castle:buildCastle,doctor:buildHospital,farmer:buildFarm,builder:buildConstruction,tennis:buildTennis,gardener:buildGreenhouse,
   football:buildStadium,scientist:buildObservatory,cafe:buildCafe,barber:buildBarber,kebab:buildKebab,firefighter:buildFireStation,mechanic:buildGarage,mlab:buildMagicLab,sheriff:buildSheriff,studio:buildStudio,burger:buildBurger,temple:buildTemple,post:buildPost,radio:buildRadio,mayor:buildTownHall,kfc:buildKfc,pharmacy:buildPharmacy,shop:buildShop,gym:buildGym};
 function syncSites(animate){
-  const sig=(mlabOn()?'L|':'')+(gymOpen()?'G|':'')+Object.keys(SITES).map(k=>k+':'+siteMembers(k).map(m=>m.id+':'+(m.role||'')+(m.left?'x':'')+AV.sig(m.id)).join(',')).join('|');
+  const sig=(mlabOn()?'L|':'')+(gymOpen()?'G|':'')+((()=>{try{return BLESS.open(meId)}catch(_){return false}})()?'X|':'')+Object.keys(SITES).map(k=>k+':'+siteMembers(k).map(m=>m.id+':'+(m.role||'')+(m.left?'x':'')+AV.sig(m.id)).join(',')).join('|');
   if(sig===siteSig)return;siteSig=sig;
   siteGroup.clear();siteArms.length=0;
   for(const k of activeSites()){
@@ -3290,7 +3292,7 @@ function loop(now){
   animateFountain(now);
   updateWalker(now);
   updatePlay(now);updateWater(now);updateFarm(now);
-  if(now-_logicT>=100){_logicT=now;updateQuest();updateShop();updateGym();updateBless();updateMlab();updateLab();updateGrave();updateHidden()} // tlačítka u míst a skrývání postav stačí 10× za s
+  if(now-_logicT>=100){_logicT=now;updateQuest();updateShop();updateGym();updateBless();updateXmas();updateMlab();updateLab();updateGrave();updateHidden()} // tlačítka u míst a skrývání postav stačí 10× za s
   updateRemotes(now);
   updateWanderers(now);
   updateFox(now);
@@ -3307,6 +3309,7 @@ function loop(now){
     siteGroup.children.forEach(g=>{if(g.userData.anim)g.userData.anim(T)});
   }else{for(const [,h] of houses)(h.g.userData.waveArms||[]).forEach(a=>a.arm.rotation.z=-.5)}
   if(!fly&&!panning&&!play)controls.update();
+  try{xmasTick(now/1000)}catch(_){}
   cullBefore();cullTiny();renderer.render(scene,camera);cullAfter();fpsTick(now);qualTick(now);
   updateLabels();
   updateBubbles(now);
@@ -4478,8 +4481,8 @@ const arenaDrops=id=>{const f=arenaFloor(id),o=[];if(f>10)o.push('arena_shield')
 const wearsBoots=id=>{try{return !!id&&invWears(id,'arena_boots')}catch(_){return false}};
 const wearsShield=id=>{try{return !!id&&invWears(id,'arena_shield')}catch(_){return false}};
 // boots: 10 % chance of a double reward. Same check as the server: saved in /equip as boots AND floor > 50
-const dblRoll=()=>{try{return !!meId&&((inv.equip||{})[invKey(meId)]||{}).boots==='arena_boots'&&arenaFloor(meId)>50&&Math.random()<ITEMS.arena_boots.dbl}catch(_){return false}};
-const dblToast=()=>setTimeout(()=>toast('👢 Boty podsvětí: dvojnásobná odměna!'),1600);
+const dblRoll=()=>{try{if(!meId)return false;const eq=(inv.equip||{})[invKey(meId)]||{};if(eq.boots==='arena_boots'&&arenaFloor(meId)>50&&Math.random()<ITEMS.arena_boots.dbl)return true;return eq.weapon==='light_sword'&&invOwned(meId).includes('light_sword')&&Math.random()<ITEMS.light_sword.drop}catch(_){return false}}; // boty podsvětí nebo Světelný meč (10 %)
+const dblToast=()=>setTimeout(()=>toast('✨ Dvojnásobná odměna!'),1600);
 const clothHp=id=>{try{const st=invState(id);return ['pants','gloves','shield','backpack'].reduce((a,sl)=>a+((ITEMS[st[sl]]||{}).hp||0),0)}catch(_){return 0}};
 /* ---------- vlastnosti postavy (skills.js v2): Síla, HP, Kritický zásah, Úhyb; nákupy za stříbrné, krit/úhyb ×0,95 po levelu ---------- */
 const sk={all:{},busy:false,loading:false,decaying:false};
@@ -4808,16 +4811,57 @@ document.getElementById('gymBtn').onclick=gymGo;
 /* ---------- Požehnání u chrámu (vánoční event 20. 12. – 31. 12. 2026, bless.js) ----------
    U oltáře před chrámem (socha Santy) si hráč vybere 1 ze 3 požehnání na 15 min. Jen jedno najednou, po skončení může vzít další.
    Drak +50 poškození · Lev +100 HP · Jelen 1,4× šance na byliny a +30 % peněz (chleba, aréna, dungeony). Platí i v aréně a dungeonech. */
-const SANTA_GLB='models/santa.glb';let santaGltf=null;
-function santaStatue(b,fires){ // socha Santy na oltáři; dokud model není nahraný, zůstane plamen
-  let on=false;try{on=BLESS.open(meId)}catch(_){on=Date.now()>=BLESS.FROM}
-  if(!on)return;
-  (santaGltf||(santaGltf=new Promise((ok,bad)=>new THREE.GLTFLoader().load(SANTA_GLB+'?v=1',ok,undefined,bad)))).then(gl=>{
-    const m=gl.scene.clone(true),box=new THREE.Box3().setFromObject(m),sz=box.getSize(new THREE.Vector3()),k=.2/Math.max(sz.y,1e-6);
-    m.scale.setScalar(k);const b2=new THREE.Box3().setFromObject(m);m.position.set(-(b2.min.x+b2.max.x)/2,.07-b2.min.y,.62-(b2.min.z+b2.max.z)/2);
-    m.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});
-    fires.forEach(f=>f.visible=false);b.add(m);
-  }).catch(()=>{santaGltf=null});
+/* Santa u chrámu: vlastní low-poly postava v kódu, na zádech rotující zářící kolo a zlatá aura (místo plamene na oltáři) */
+let xGlowTex=null;
+function xGlow(){if(xGlowTex)return xGlowTex;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.45)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);return xGlowTex=new THREE.CanvasTexture(c)}
+const xSpr=(c,o)=>new THREE.Sprite(new THREE.SpriteMaterial({map:xGlow(),color:c,transparent:true,opacity:o,depthWrite:false,blending:THREE.AdditiveBlending}));
+const xBasic=c=>new THREE.MeshBasicMaterial({color:c});
+function santaFigure(){ // výška ~1, předek +z
+  const g=new THREE.Group(),red=mat('#c8102e'),white=mat('#f6f3ee'),skin=mat('#f1c9a0'),black=mat('#1c1c1c'),gold=xBasic('#ffd36b'),sack=mat('#8a5a2b');
+  const add=(geo,m,x,y,z,o)=>{const q=new THREE.Mesh(geo,m);q.position.set(x,y,z);if(o)o(q);g.add(q);return q};
+  for(const x of[-.1,.1])add(new THREE.CylinderGeometry(.07,.085,.16,8),black,x,.08,.02);
+  add(new THREE.CylinderGeometry(.22,.32,.5,14),red,0,.4,0);
+  add(new THREE.CylinderGeometry(.335,.335,.06,14),white,0,.17,0);
+  add(new THREE.CylinderGeometry(.27,.28,.07,14),black,0,.42,0);
+  add(new THREE.BoxGeometry(.1,.08,.03),gold,0,.42,.275);
+  add(new THREE.BoxGeometry(.05,.3,.02),white,0,.55,.2);
+  for(const s of[-1,1]){const arm=new THREE.Group();arm.position.set(s*.25,.58,0);arm.rotation.z=s*.55;g.add(arm);
+    const a=new THREE.Mesh(new THREE.CylinderGeometry(.06,.07,.28,8),red);a.position.y=-.14;arm.add(a);
+    const cuff=new THREE.Mesh(new THREE.CylinderGeometry(.075,.075,.04,8),white);cuff.position.y=-.27;arm.add(cuff);
+    const mit=new THREE.Mesh(new THREE.SphereGeometry(.06,8,6),black);mit.position.y=-.32;arm.add(mit)}
+  add(new THREE.SphereGeometry(.15,14,10),skin,0,.82,0);
+  add(new THREE.SphereGeometry(.15,12,10),white,0,.74,.05,q=>q.scale.set(1,1.15,.8));
+  add(new THREE.BoxGeometry(.16,.035,.05),white,0,.8,.14);
+  add(new THREE.SphereGeometry(.03,8,6),mat('#e8857a'),0,.83,.15);
+  for(const x of[-.05,.05])add(new THREE.SphereGeometry(.018,6,5),black,x,.88,.13);
+  add(new THREE.TorusGeometry(.145,.035,8,20),white,0,.93,0,q=>q.rotation.x=Math.PI/2);
+  add(new THREE.ConeGeometry(.15,.32,14),red,.02,1.08,-.02,q=>q.rotation.z=-.25);
+  add(new THREE.SphereGeometry(.05,10,8),white,.1,1.22,-.03);
+  add(new THREE.SphereGeometry(.2,12,10),sack,-.36,.26,-.05,q=>q.scale.set(1,1.15,1));
+  add(new THREE.TorusGeometry(.07,.02,6,12),gold,-.36,.47,-.05,q=>q.rotation.x=Math.PI/2);
+  // kolo na zádech: zlatý prstenec, vnitřní kruh, paprsky a světýlka
+  const wheel=new THREE.Group();wheel.position.set(0,.66,-.24);g.add(wheel);
+  wheel.add(new THREE.Mesh(new THREE.TorusGeometry(.46,.03,8,56),gold));
+  const inner=new THREE.Mesh(new THREE.TorusGeometry(.32,.014,6,44),xBasic('#fff4c2'));wheel.add(inner);
+  for(let i=0;i<8;i++){const sp=new THREE.Mesh(new THREE.BoxGeometry(.012,.3,.012),xBasic('#ffe28a'));const a=i/8*Math.PI*2;sp.position.set(Math.cos(a)*.39,Math.sin(a)*.39,0);sp.rotation.z=a+Math.PI/2;wheel.add(sp)}
+  const bulbs=[],BC=['#ff3b3b','#3bff7a','#fff6d0','#ffd34d'];
+  for(let i=0;i<16;i++){const a=i/16*Math.PI*2,m=new THREE.Mesh(new THREE.SphereGeometry(.028,8,6),xBasic(BC[i%4]));m.position.set(Math.cos(a)*.46,Math.sin(a)*.46,.02);wheel.add(m);bulbs.push(m)}
+  // aura
+  const halo=xSpr('#ffd36b',.55);halo.scale.set(1.5,1.5,1);halo.position.set(0,.66,-.28);g.add(halo);
+  const body=xSpr('#ffe7a0',.28);body.scale.set(1.1,1.6,1);body.position.set(0,.6,0);g.add(body);
+  const P=[];for(let i=0;i<14;i++){const p=xSpr(i%2?'#ffd36b':'#fff6d0',.9);p.userData={ph:i/14,sp:.5+Math.random()*.6,r:.35+Math.random()*.25};p.scale.setScalar(.001);g.add(p);P.push(p)}
+  const tick=T=>{wheel.rotation.z=T*.6;inner.rotation.z=-T*1.3;
+    bulbs.forEach((m,i)=>m.visible=((Math.floor(T*3)+i)%3)!==0);
+    halo.material.opacity=.45+.15*Math.sin(T*2.2);body.material.opacity=.22+.1*Math.sin(T*1.7+1);
+    for(const p of P){const u=p.userData,k=(T*u.sp*.3+u.ph)%1,a=u.ph*6.283+T*u.sp;p.position.set(Math.cos(a)*u.r,.05+k*1.3,Math.sin(a)*u.r);const f=Math.sin(k*Math.PI);p.material.opacity=.9*f;p.scale.setScalar(.06*(.5+f))}};
+  return {g,tick};
+}
+function santaStatue(b,fires){ // od začátku vánoční akce (admin a moderátor dřív) stojí na oltáři Santa místo plamene
+  let on=false;try{on=BLESS.open(meId)}catch(_){on=Date.now()>=BLESS.FROM&&Date.now()<BLESS.END}
+  if(!on)return null;
+  const s=santaFigure();s.g.scale.setScalar(.24);s.g.position.set(0,.07,.62);b.add(s.g);fires.forEach(f=>f.visible=false);
+  return s.tick;
 }
 const blessSt={near:false,busy:false};
 function blessSpot(){const S=SITES.temple;return slerpDir(S.dir,START,.112/S.dir.angleTo(START))}
@@ -4861,6 +4905,158 @@ async function blessTake(k){
   else toast('Požehnání se nepovedlo uložit. Zkus to znovu.');
 }
 document.getElementById('blessBtn').onclick=blessOpen;
+
+/* ---------- Vánoční maják + kolo štěstí (20. 12. – 31. 12. 2026) ----------
+   Na planetě je vždy jen jeden maják /beacon = {t: čas objevení, o: čas otevření, by: nick}. Místo se počítá z t (stejné pro všechny, nejde ho „přistavit“).
+   Kdo k němu dojde první a otevře ho, roztočí kolo; nový maják se objeví 30 min po otevření (vytvoří ho klient prvního hráče, pravidla hlídají čas).
+   Výsledek kola určuje server: r = o % 100 → 0–4 Světelný meč (když už ho má: 4 zlaté), 5–64 peníze ((o−r)/100 % 400 + 1 stříbrných), 65–76 2 byliny, 77–88 chleba, 89–99 antibiotika.
+   Odměna se zapíše jedním PATCHem spolu s /xmasspin/<nick> = {o}; pravidla ověří, že odpovídá času otevření a že ji hráč ještě nevybral. */
+const XB_RESPAWN=30*60000;
+const xb={cur:null,near:false,busy:false,mesh:null,meshT:0,dir:null,polling:false,spawnTry:0};
+const xbOn=()=>{try{return BLESS.open(meId)}catch(_){const n=Date.now();return n>=BLESS.FROM&&n<BLESS.END}};
+function xbDir(t){ // náhodné místo z času objevení – mimo budovy, domy, hřbitov a černou díru
+  const r=rnd(hash('xmas-beacon-'+t));
+  for(let i=0;i<400;i++){const z=r()*2-1,a=r()*Math.PI*2,q=Math.sqrt(1-z*z),v=new THREE.Vector3(q*Math.cos(a),z,q*Math.sin(a));
+    if(Object.values(SITES).some(S=>S&&S.dir&&v.angleTo(S.dir)<(S.r||.1)+.04))continue;
+    if(v.angleTo(BASE.dir)<BASE.r+.04||v.angleTo(MYSTERY.dir)<MYSTERY.r+.04||v.angleTo(CEM)<CEM_R*1.5||v.angleTo(START)<.05)continue;
+    let bad=false;for(const [,h] of houses){if(h&&h.v&&v.angleTo(h.v)<.045){bad=true;break}}if(bad)continue;return v}
+  return slerpDir(START,BASE.dir,.3);
+}
+const xbVisible=()=>!!(xb.cur&&+xb.cur.t&&!xb.cur.o&&xbOn());
+async function xbPoll(){
+  if(xb.polling)return;xb.polling=true;
+  try{const r=await fetch(LIVE_DB+'/beacon.json?t='+Date.now(),{cache:'no-store'});if(r.ok){xb.cur=await r.json();xbSync()}
+    const b=xb.cur,now=BLESS.now();
+    if(acct.user&&meId&&xbOn()&&(!b||(b.o&&now>=+b.o+XB_RESPAWN))&&Date.now()-xb.spawnTry>20000){ // maják je otevřený a uplynulo 30 min → vytvoř nový
+      xb.spawnTry=Date.now();const tok=await acct.user.getIdToken();
+      const w=await fetch(LIVE_DB+'/beacon.json?auth='+encodeURIComponent(tok),{method:'PUT',body:JSON.stringify({t:{'.sv':'timestamp'}})});
+      if(w.ok){xb.cur=await w.json();xbSync()}}
+  }catch(_){}
+  xb.polling=false;xbBanner();
+}
+function xbSync(){
+  const want=xbVisible()?+xb.cur.t:0;
+  if(want===xb.meshT)return;
+  if(xb.mesh){scene.remove(xb.mesh);xb.mesh=null}
+  xb.meshT=want;xb.dir=null;if(!want)return;
+  xb.dir=xbDir(want);xb.mesh=xbBuild();placeOn(xb.mesh,xb.dir,0,0);scene.add(xb.mesh);
+}
+function xbBuild(){ // hvězda podle Blender skriptu (prstenec + 8 bodlin) s vánoční výzdobou
+  const g=new THREE.Group(),S=.3,gold=xBasic('#ffcf4a'),red=mat('#c8102e'),snow=mat('#f4f8ff'),ribbon=xBasic('#ffd76a');
+  const mound=new THREE.Mesh(new THREE.SphereGeometry(.34,16,8,0,Math.PI*2,0,Math.PI/2),snow);mound.scale.y=.35;g.add(mound);
+  const box=new THREE.Mesh(new THREE.BoxGeometry(.2,.16,.2),red);box.position.y=.16;g.add(box);
+  const rb1=new THREE.Mesh(new THREE.BoxGeometry(.205,.165,.04),ribbon);rb1.position.y=.16;g.add(rb1);
+  const rb2=new THREE.Mesh(new THREE.BoxGeometry(.04,.165,.205),ribbon);rb2.position.y=.16;g.add(rb2);
+  const bow=new THREE.Mesh(new THREE.TorusGeometry(.04,.014,6,12),ribbon);bow.position.y=.26;g.add(bow);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.015,.02,.2,6),gold);pole.position.y=.34;g.add(pole);
+  const star=new THREE.Group();star.position.y=.74;g.add(star);
+  const spin=new THREE.Group();star.add(spin);
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(1.25*S,.09*S,8,48),gold));
+  spin.add(new THREE.Mesh(new THREE.TorusGeometry(1.0*S,.035*S,6,40),xBasic('#ff4d4d')));
+  for(let i=0;i<8;i++){const a=i/8*Math.PI*2,main=i%2===0,len=(main?.65:.42)*S,br=(main?.16:.11)*S,d=new THREE.Vector3(Math.cos(a),Math.sin(a),0);
+    const c=new THREE.Mesh(new THREE.ConeGeometry(br,len,4),main?gold:xBasic('#fff1b8'));c.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d);
+    c.position.copy(d.clone().multiplyScalar(1.25*S+.09*S*.45+len/2));spin.add(c);
+    if(main&&i!==2){const ball=new THREE.Mesh(new THREE.SphereGeometry(.035,10,8),xBasic(i===4||i===0?'#e0263c':'#2fd16a'));ball.position.copy(d.clone().multiplyScalar(1.25*S+.09*S+len+.03));spin.add(ball)}}
+  const core=new THREE.Mesh(new THREE.OctahedronGeometry(.12,0),xBasic('#fff6d0'));star.add(core);
+  const bulbs=[],BC=['#ff3b3b','#3bff7a','#fff6d0','#ffd34d'];
+  for(let i=0;i<20;i++){const a=i/20*Math.PI*2,m=new THREE.Mesh(new THREE.SphereGeometry(.02,6,5),xBasic(BC[i%4]));m.position.set(Math.cos(a)*1.25*S,Math.sin(a)*1.25*S,.03);spin.add(m);bulbs.push(m)}
+  const halo=xSpr('#ffd36b',.6);halo.scale.set(1.3,1.3,1);star.add(halo);
+  const coreGlow=xSpr('#fff6d0',.8);coreGlow.scale.set(.5,.5,1);star.add(coreGlow);
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.05,.14,7,12,1,true),new THREE.MeshBasicMaterial({color:'#ffd76a',transparent:true,opacity:.22,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));beam.position.y=.74+3.6;g.add(beam);
+  const flakes=[];for(let i=0;i<22;i++){const f=xSpr('#ffffff',.9);f.userData={x:(Math.random()-.5)*1.1,z:(Math.random()-.5)*1.1,ph:Math.random(),sp:.15+Math.random()*.15};f.scale.setScalar(.035);g.add(f);flakes.push(f)}
+  g.traverse(o=>{o.frustumCulled=false;o.userData.keep=true});
+  g.userData.tick=T=>{star.position.y=.74+Math.sin(T*1.6)*.04;spin.rotation.y=T*.7;core.rotation.y=-T*1.5;
+    bulbs.forEach((m,i)=>m.visible=((Math.floor(T*3)+i)%3)!==0);
+    halo.material.opacity=.45+.2*Math.sin(T*2.4);beam.material.opacity=.16+.08*Math.sin(T*1.3);
+    for(const f of flakes){const u=f.userData,k=1-((T*u.sp+u.ph)%1);f.position.set(u.x+Math.sin(T+u.ph*6)*.05,k*1.3,u.z)}};
+  return g;
+}
+function xmasTick(T){if(xb.mesh&&xb.mesh.userData.tick)xb.mesh.userData.tick(T)}
+function xbBanner(){
+  let el=document.getElementById('xmasBanner');const on=xbVisible();
+  if(!on){if(el)el.hidden=true;return}
+  if(!el){el=document.createElement('div');el.id='xmasBanner';el.setAttribute('role','status');
+    el.style.cssText='position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:59;padding:7px 16px;border-radius:999px;background:linear-gradient(90deg,rgba(120,8,24,.92),rgba(150,20,30,.92));border:2px solid #ffcf4a;color:#fff;font:700 14px system-ui,sans-serif;pointer-events:none;white-space:nowrap;box-shadow:0 0 18px rgba(255,207,74,.55);animation:xbPulse 2.2s ease-in-out infinite';
+    el.textContent='✨ Maják je na mapě! Najdi zlatou hvězdu a roztoč kolo štěstí 🎁';document.body.appendChild(el);
+    const st=document.createElement('style');st.textContent='@keyframes xbPulse{0%,100%{box-shadow:0 0 10px rgba(255,207,74,.35)}50%{box-shadow:0 0 26px rgba(255,207,74,.85)}}@media (prefers-reduced-motion:reduce){#xmasBanner{animation:none!important}}';document.head.appendChild(st)}
+  el.hidden=false;
+}
+function updateXmas(){
+  let near=false;if(play&&xb.dir&&xbVisible())near=xb.dir.distanceTo(play.p)<.035;
+  if(near!==xb.near){xb.near=near;const b=document.getElementById('xmasBtn');b.hidden=!near;b.textContent='🎁 Roztočit kolo štěstí'+(touchUI()?'':' (F)')}
+}
+// kolo štěstí: 8 políček (procenta se neukazují)
+const XW=[{k:'sword',ic:'⚔️',t:'Světelný meč',c:'#d9a521'},{k:'money',ic:'💰',t:'Peníze',c:'#b3122e'},{k:'herbs',ic:'🌿',t:'2× bylina',c:'#17693a'},{k:'money',ic:'💰',t:'Peníze',c:'#8f0e25'},
+  {k:'bread',ic:'🍞',t:'Chleba',c:'#1d7d45'},{k:'money',ic:'💰',t:'Peníze',c:'#b3122e'},{k:'meds',ic:'💊',t:'Antibiotika',c:'#17693a'},{k:'herbs',ic:'🌿',t:'2× bylina',c:'#8f0e25'}];
+function xmasResult(o){const r=o%100,amt=Math.floor(o/100)%400+1;
+  if(r<5)return {k:'sword',seg:0,amt:400};
+  if(r<65)return {k:'money',seg:r<25?1:r<45?3:5,amt};
+  if(r<77)return {k:'herbs',seg:Math.floor(o/100)%2?2:7};
+  if(r<89)return {k:'bread',seg:4};
+  return {k:'meds',seg:6};
+}
+const xMoney=s=>{const z=Math.floor(s/100),x=s%100;return (z?z+' '+(z===1?'zlatý':z<5?'zlaté':'zlatých'):'')+(z&&x?' a ':'')+(x?x+' '+(x===1?'stříbrný':x<5?'stříbrné':'stříbrných'):'')};
+function xwBox(){
+  let box=document.getElementById('xmasBox');if(box)return box;
+  box=document.createElement('div');box.id='xmasBox';box.hidden=true;box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-labelledby','xwTitle');
+  box.style.cssText='position:fixed;inset:0;z-index:72;display:flex;align-items:center;justify-content:center;background:rgba(4,2,14,.72);padding:14px';
+  box.innerHTML='<div style="position:relative;width:min(420px,100%);border-radius:22px;padding:18px 18px 20px;text-align:center;color:#fff7e6;font:15px system-ui,sans-serif;background:radial-gradient(1.5px 1.5px at 40px 30px,#fff,transparent) 0 0/160px 160px,radial-gradient(1px 1px at 110px 90px,#ffe7a0,transparent) 0 0/160px 160px,linear-gradient(170deg,#4a0715,#170510 70%);border:2px solid #ffcf4a;box-shadow:0 0 50px rgba(255,207,74,.35)">'+
+    '<h2 id="xwTitle" style="margin:0 0 4px;font-size:21px;letter-spacing:.3px">🎄 Vánoční kolo štěstí 🎄</h2><p style="margin:0 0 12px;color:#f3d9b0;font-size:13px">Santův maják ti nadělil jedno zatočení</p>'+
+    '<div style="position:relative;width:min(320px,80vw);aspect-ratio:1;margin:0 auto"><div aria-hidden="true" style="position:absolute;left:50%;top:-6px;transform:translateX(-50%);z-index:2;width:0;height:0;border-left:16px solid transparent;border-right:16px solid transparent;border-top:30px solid #ffcf4a;filter:drop-shadow(0 2px 3px rgba(0,0,0,.6))"></div>'+
+    '<canvas id="xwCv" width="640" height="640" style="width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 6px #ffcf4a,0 0 0 10px #7a0d1f,0 0 34px rgba(255,207,74,.6)"></canvas></div>'+
+    '<p id="xwRes" aria-live="polite" style="min-height:48px;margin:14px 0 8px;font-size:17px;font-weight:700"></p>'+
+    '<button id="xwClose" type="button" style="min-height:44px;padding:0 26px;border-radius:999px;border:2px solid #ffcf4a;background:#c8102e;color:#fff;font:700 15px system-ui,sans-serif;cursor:pointer">Zavřít</button></div>';
+  document.body.appendChild(box);
+  const close=()=>{if(xb.busy)return;box.hidden=true;try{renderer.domElement.focus()}catch(_){}};
+  box.querySelector('#xwClose').onclick=close;
+  box.addEventListener('keydown',e=>{if(e.key==='Escape')close();e.stopPropagation()});
+  return box;
+}
+function xwDraw(){
+  const cv=document.getElementById('xwCv'),x=cv.getContext('2d'),W=640,C=W/2,Rr=C-8,n=XW.length;x.clearRect(0,0,W,W);
+  for(let i=0;i<n;i++){const a0=-Math.PI/2+(i-.5)*2*Math.PI/n,a1=a0+2*Math.PI/n;x.beginPath();x.moveTo(C,C);x.arc(C,C,Rr,a0,a1);x.closePath();x.fillStyle=XW[i].c;x.fill();x.strokeStyle='#ffcf4a';x.lineWidth=4;x.stroke();
+    x.save();x.translate(C,C);x.rotate(i*2*Math.PI/n);x.textAlign='center';x.fillStyle='#fff';x.font='64px system-ui,"Segoe UI Emoji","Apple Color Emoji",sans-serif';x.fillText(XW[i].ic,0,-Rr*.66);
+    x.font='bold 26px system-ui,sans-serif';x.fillStyle=i===0?'#2b1600':'#fff7e6';x.fillText(XW[i].t,0,-Rr*.42);x.restore()}
+  for(let i=0;i<24;i++){const a=i/24*Math.PI*2;x.beginPath();x.arc(C+Math.cos(a)*(Rr-10),C+Math.sin(a)*(Rr-10),6,0,Math.PI*2);x.fillStyle=['#ffef9a','#ff5a5a','#7dffa8'][i%3];x.fill()}
+  const g=x.createRadialGradient(C,C,0,C,C,70);g.addColorStop(0,'#fff6d0');g.addColorStop(1,'#d9a521');x.beginPath();x.arc(C,C,62,0,Math.PI*2);x.fillStyle=g;x.fill();x.strokeStyle='#7a0d1f';x.lineWidth=6;x.stroke();
+  x.font='52px system-ui,"Segoe UI Emoji",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('🎅',C,C+2);x.textBaseline='alphabetic';
+}
+async function xmasPay(k,o,res){ // zápis odměny (+ /xmasspin); vrací text odměny, nebo null
+  const T={'.sv':'timestamp'},body={['xmasspin/'+k]:{o,t:T}};let txt='';
+  const owned=(()=>{try{return invOwned(meId).includes('light_sword')}catch(_){return false}})();
+  const num=async p=>{const r=await fetch(LIVE_DB+'/'+p+'.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)throw new Error('get');return await r.json()};
+  if(res.k==='sword'&&!owned){body['xmasitem/'+k+'/light_sword']={t:T};txt='⚔️ SVĚTELNÝ MEČ! Legendární zbraň je tvoje!'}
+  else if(res.k==='sword'||res.k==='money'){const m=Math.max(0,Math.floor(+(await num('money/'+k))||0)),amt=res.k==='sword'?400:res.amt;body['money/'+k]=m+amt;txt=(res.k==='sword'?'⚔️ Světelný meč už máš, tak dostáváš ':'💰 Vyhráváš ')+xMoney(amt)+'!'}
+  else{const P={herbs:['herbs',2,'🌿 2× léčivá bylina'],bread:['bread',1,'🍞 1× chleba'],meds:['meds',1,'💊 1× antibiotika']}[res.k],cur=await num(P[0]+'/'+k),c=Math.max(0,Math.floor(+(cur&&cur.c)||0));body[P[0]+'/'+k]={c:c+P[1],t:T};txt=P[2]+' do batohu!'}
+  const tok=await acct.user.getIdToken();
+  const r=await fetch(LIVE_DB+'/.json?auth='+encodeURIComponent(tok),{method:'PATCH',body:JSON.stringify(body)});
+  return r.ok?txt:null;
+}
+async function xmasOpen(){
+  if(xb.busy)return;
+  if(!acct.user||!meId){toast('🎁 Kolo štěstí může roztočit jen přihlášený hráč.');return}
+  const b=xb.cur;if(!xbVisible()||!b){toast('Maják už tu není.');return}
+  xb.busy=true;const k=liveKey(meId);let o=0;
+  try{const tok=await acct.user.getIdToken();
+    const r=await fetch(LIVE_DB+'/beacon.json?auth='+encodeURIComponent(tok),{method:'PUT',body:JSON.stringify({t:+b.t,o:{'.sv':'timestamp'},by:k})});
+    if(r.ok){const v=await r.json();o=+(v&&v.o)||0;if(!o){const g=await fetch(LIVE_DB+'/beacon.json?t='+Date.now(),{cache:'no-store'});const w=await g.json();if(w&&w.by===k)o=+w.o||0}}
+  }catch(_){}
+  if(!o){xb.busy=false;toast('🎁 Někdo byl rychlejší – maják už otevřel jiný hráč.');xbPoll();return}
+  xb.cur={t:+b.t,o,by:k};xbSync();xbBanner();updateXmas();
+  const res=xmasResult(o),box=xwBox(),cv=document.getElementById('xwCv'),out=document.getElementById('xwRes'),cl=document.getElementById('xwClose');
+  xwDraw();out.textContent='Kolo se točí…';cl.disabled=true;cl.style.opacity=.5;cv.style.transition='none';cv.style.transform='rotate(0deg)';box.hidden=false;box.tabIndex=-1;box.focus();
+  const reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches,dur=reduce?1200:5200,jit=(Math.floor(o/7)%21-10);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{cv.style.transition=`transform ${dur}ms cubic-bezier(.12,.8,.16,1)`;cv.style.transform=`rotate(${360*7+(360-res.seg*45)+jit}deg)`}));
+  let txt=null;for(let i=0;i<3&&!txt;i++){try{txt=await xmasPay(k,o,res)}catch(_){}if(!txt)await new Promise(r=>setTimeout(r,1500))}
+  await new Promise(r=>setTimeout(r,dur+150));
+  out.textContent=txt||'Odměnu se nepodařilo uložit. Zkus maják otevřít znovu – výhra na tebe počká, dokud se neobjeví další.';
+  if(txt){try{invLoad()}catch(_){}try{if(res.k==='sword')toast('⚔️ Světelný meč najdeš v inventáři!')}catch(_){}}
+  else xb.retry={o,res};
+  xb.busy=false;cl.disabled=false;cl.style.opacity=1;cl.focus();
+}
+document.getElementById('xmasBtn').onclick=()=>{if(xb.retry&&xb.cur&&+xb.cur.o===xb.retry.o){xmasRetry();return}xmasOpen()};
+async function xmasRetry(){const R0=xb.retry;if(!R0||xb.busy)return;xb.busy=true;let txt=null;try{txt=await xmasPay(liveKey(meId),R0.o,R0.res)}catch(_){}xb.busy=false;if(txt){xb.retry=null;toast(txt)}else toast('Odměnu se pořád nedaří uložit.')}
+setInterval(xbPoll,15000);setTimeout(xbPoll,2500);
 BLESS.watch(()=>{try{hpMaxSync()}catch(_){}try{const b=document.getElementById('blessBox');if(b&&!b.hidden)blessRender()}catch(_){}});
 setInterval(()=>{try{const b=document.getElementById('blessBox');if(b&&!b.hidden&&(BLESS.kind()||BLESS.cd()>0))blessRender()}catch(_){}},1000); // odpočet (tlačítka jsou při aktivním požehnání / cooldownu zamčená)
 document.getElementById('shopClose').onclick=()=>{document.getElementById('shopBox').hidden=true};
@@ -4900,7 +5096,7 @@ const ITEMS={
   pet_ptak:{name:'Červený pták',slot:'pet',icon:'🐾',img:'img/mazlicek-cerveny-ptak.png',rarity:'legend',pet:{f:'models/pets/cerveny-ptak.glb',s:0.09,fly:1},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
   pet_hyena:{name:'Hyena',slot:'pet',icon:'🐾',img:'img/mazlicek-hyena.png',rarity:'legend',pet:{f:'models/pets/hyena.glb?v=3',s:.08},stats:'Mazlíček · chodí za tebou po planetě',desc:'Legendární mazlíček. Když ho máš nasazeného, chodí za tebou po planetě.'},
   pet_alien:{name:'Mimozemšťan',slot:'pet',icon:'👽',rarity:'epic',stats:'Mazlíček · chodí za tebou po planetě',desc:'Malý zelený mimozemšťan z UFA. Když ho máš nasazeného, cupitá za tebou a mává.'},
-  light_sword:{name:'Světlý meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · zářící čepel',desc:'Zářící zlatobílý meč. V dungeonech 3× DMG.'},
+  light_sword:{name:'Světelný meč',slot:'weapon',icon:'⚔️',img:'img/svetly-mec.png',rarity:'legend',dmg:1,add:30,crit:.2,drop:.1,stats:'+30 DMG · +20 % kritický zásah · 10 % šance na dvojitý drop',desc:'Zářící zlatobílý meč z vánočního kola štěstí. +30 DMG a +20 % kritický zásah v aréně i dungeonech, 10 % šance na dvojnásobný drop bylin, obilí, chleba a antibiotik a +10 % k dropu v dungeonech.'},
   dark_sword:{name:'Temný meč',slot:'weapon',icon:'⚔️',img:'img/temny-mec.png',rarity:'legend',dmg:3,stats:'3× DMG v dungeonech · modrý kouř',desc:'Černý meč s modrým kouřem. V dungeonech 3× DMG.'},
   light_shield:{name:'Světlý štít',slot:'shield',icon:'🛡️',img:'img/svetly-stit.png',rarity:'legend',block:.35,stats:'35 % šance zablokovat úder v dungeonech',desc:'Zlatobílý štít se září. V dungeonech 35 % šance zablokovat úder.'},
   dark_shield:{name:'Temný štít',slot:'shield',icon:'🛡️',img:'img/temny-stit.png',rarity:'legend',block:.35,stats:'35 % šance zablokovat úder v dungeonech',desc:'Černý štít s modrou září. V dungeonech 35 % šance zablokovat úder.'},
@@ -4972,6 +5168,7 @@ function invOwned(id){
   const own=Object.keys(inv.items[invKey(id)]||{}).filter(k=>ITEMS[k]);
   if(SWORD_OWNER&&id===SWORD_OWNER&&!own.includes('boss_sword'))own.push('boss_sword');
   for(const k of Object.keys((inv.ohendrop||{})[liveKey(id)]||{}))if(ITEMS[k]&&ITEMS[k].slot==='pet'&&!own.includes(k))own.push(k); // mazlíček z truhly Ohnivé krypty
+  for(const k of Object.keys((inv.xmasitem||{})[liveKey(id)]||{}))if(ITEMS[k]&&!own.includes(k))own.push(k); // výhra z vánočního kola štěstí
   if(herbCount(id)>0&&!own.includes('herb'))own.push('herb');
   if(medCount(id)>0&&!own.includes('meds'))own.push('meds');
   if(grainCount(id)>0&&!own.includes('grain'))own.push('grain');
@@ -5004,7 +5201,7 @@ function invRefreshFigs(id){
 }
 let invTry=0;
 async function invLoad(){ // a failed read (network hiccup) must never look like an empty inventory: keep old data and retry
-  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop'];
+  const keys=['items','equip','money','herbs','diamonds','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop','xmasitem'],dst=['items','equip','money','herbs','dia','meds','gifts','grain','bread','dig','fight','buys','sold','dungeonwin','dungeondrop','ohendrop','xmasitem'];
   const res=await Promise.all(keys.map(k=>fetch(LIVE_DB+'/'+k+'.json?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.json().then(v=>({ok:true,v})):{ok:false}).catch(()=>({ok:false}))));
   let bad=0;res.forEach((r,i)=>{if(r.ok)inv[dst[i]]=r.v||{};else{bad++;inv[dst[i]]=inv[dst[i]]||{}}});
   if(!bad){inv.loaded=true;invTry=0}else setTimeout(invLoad,Math.min(30000,2000*++invTry));
@@ -5476,6 +5673,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyF'&&!e.repeat&&shop.near){shopOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&gym.near){gymGo();return}
   if(e.code==='KeyF'&&!e.repeat&&blessSt.near){blessOpen();return}
+  if(e.code==='KeyF'&&!e.repeat&&xb.near){xmasOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&mlab.near){mlabOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&lab.near&&!lab.job){labOpen();return}
   if(e.code==='KeyF'&&!e.repeat&&farm.near&&!farm.act){farmClick();return}
