@@ -993,7 +993,7 @@ async function boot(){
     st.user=u;const a=await api('GET','accounts/'+u.uid);
     if(!a||!a.nick){st.user=null;gate('Vyber si postavu','Na planetě si nejdřív vyber svou postavu (nick). Pak můžeš do hrobky.',[['Na planetu',()=>location.href='./']]);return}
     st.isAdmin=adminMail(u)||String(a.nick).toLowerCase()===ADMIN;
-    st.tester=st.isAdmin||(!!u.emailVerified&&['kuricreel@gmail.com','mikyvrbka38@gmail.com'].includes(u.email))||['j.kuric_','lenin.6674'].includes(String(a.nick).toLowerCase()); // admin + moderátoři (Kuric i Lenin) smí Hrobku zkoušet před otevřením
+    st.tester=st.isAdmin; // před otevřením zkouší jen hlavní admin (moderátoři ne)
     st.noLoot=now()<DUNGEON_FROM; // zkušební výprava před otevřením: bez pokladu a bez kořisti
     if(now()<DUNGEON_FROM&&!st.tester){st.user=null;gate('Hrobka je zatím zavřená','Na otevření se teprve chystá. 🏴‍☠️',[['Na planetu',()=>location.href='./']]);return}
     st.nick=a.nick;st.demo=false;$('who').textContent='@'+a.nick;

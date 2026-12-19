@@ -151,6 +151,7 @@ async function modLog(txt){if(role!=='mod'||!online)return;
     fetch(modHook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'Admin log · Planeta',content:('🛡️ **'+user.email+'** ⚒️ editor: '+txt).slice(0,1900),allowed_mentions:{parse:[]}})}).catch(()=>{});
   }catch(_){}}
 const mapName=id=>'**'+(DL[id]&&DL[id].n||id)+'**'+(DL[id]&&DL[id].o!==user.uid?(DL[id].o==='admin'?' (mapa admina)':' (mapa jiného moderátora '+(DL[id].m||'')+')'):'');
+const isAdminMap=id=>!!(DL[id]&&DL[id].o==='admin');
 let role='owner',DL={}; // DL = /dlist: {id:{o: uid moderátora | 'admin', n: název}}
 const unlockUntil=()=>{const u=LS.get('ed-unl');return u&&user&&u.uid===user.uid?+u.until||0:0};
 const locked=id=>role==='mod'&&(!DL[id]||DL[id].o!==user.uid)&&Date.now()>unlockUntil();
@@ -236,8 +237,8 @@ async function refreshList(){
     if(role==='owner'){const r=await api('GET','dungeons',undefined,'&shallow=true');if(r===null)toast('Seznam se nenačetl – chybí pravidla /dungeons ve Firebase?',4000);ids=Object.keys(r||{}).filter(i=>i!=='knihovna'&&i!=='modely');
       for(const i of ids)if(!DL[i]){DL[i]={o:'admin',n:i};api('PUT','dlist/'+i,DL[i])} // seznam map i pro moderátory
       for(const i in DL)if(!ids.includes(i))ids.push(i)} // hlavní admin vidí i mapy moderátorů
-    else ids=Object.keys(DL)}
-  const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i))ids.push(i);
+    else ids=Object.keys(DL).filter(i=>!isAdminMap(i))} // moderátor mapy hlavního admina vůbec nevidí
+  const loc=LS.get('ed-list')||[];for(const i of loc)if(!ids.includes(i)&&!(role==='mod'&&isAdminMap(i)))ids.push(i);
   ids.sort();
   $('dlist').innerHTML=ids.length?ids.map(i=>`<button data-id="${esc(i)}" class="${i===curId?'on':''}">${locked(i)?'🔒 ':''}${role==='owner'&&DL[i]&&DL[i].o!=='admin'?'🛡️ ':''}${esc(i)}</button>`).join(''):'<div class="muted">Zatím žádný. Založ nový.</div>';
   if(role==='owner'&&!ids.includes('hrobka'))$('dlist').insertAdjacentHTML('beforeend','<button id="bHrobka" title="Převedená Hrobka ze hry (místnosti, chodby, dveře a věci)">🏴‍☠️ Přidat Hrobku vládce pirátů</button>');
@@ -248,6 +249,7 @@ async function refreshList(){
 
 async function openDungeon(id){
   if(dirty&&!await ask('Neuložené změny','V aktuálním dungeonu máš neuložené změny. Opravdu přepnout?','Přepnout'))return;
+  if(role==='mod'&&isAdminMap(id)){toast('🔒 Tuhle mapu otevřít nemůžeš.');return} // mapy hlavního admina: moderátor je neotevře ani s heslem
   if(online&&locked(id)&&!await unlock())return;
   modLog('📂 otevřel mapu '+mapName(id));
   let srv=null;if(online)srv=await api('GET',`dungeons/${id}/map`);
