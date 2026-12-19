@@ -87,7 +87,7 @@ body.locked canvas,body.locked .hud,body.locked .tools,body.locked #help{visibil
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
 <script src="skills.js?v=4"></script>
-<script src="bless.js?v=2"></script>
+<script src="bless.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script src="sfx.js?v=3"></script>
 </head>
@@ -925,13 +925,13 @@ async function useItem(id){
     if(st.hp>=st.hpMax){d.textContent='🍞 Máš plné životy, chleba teď nepotřebuješ.';return}
     const c=st.counts.bread;if(c<1)return;
     if(!st.demo&&!await api('PUT','bread/'+k,{c:c-1,t:{'.sv':'timestamp'}})){d.textContent='Nepodařilo se sníst chleba. Zkus to znovu.';return}
-    st.counts.bread=c-1;const add_=Math.min(20,st.hpMax-st.hp);st.hp+=add_;saveHp(true);d.textContent=`🍞 Mňam! +${Math.round(add_)} HP.`;
+    st.counts.bread=c-1;const add_=Math.min(Math.round(st.hpMax*.3),st.hpMax-st.hp);st.hp+=add_;saveHp(true);d.textContent=`🍞 Mňam! +${Math.round(add_)} HP.`;
   }else if(id==='meds'){
     const sick=!!(st.health&&st.health.sick);
     if(st.hp>=st.hpMax&&!sick){d.textContent='💊 Jsi zdravý, antibiotika teď nepotřebuješ.';return}
     const c=st.counts.meds;if(c<1)return;
     if(!st.demo&&!await api('PUT','meds/'+k,{c:c-1,t:{'.sv':'timestamp'}})){d.textContent='Nepodařilo se použít lék. Zkus to znovu.';return}
-    st.counts.meds=c-1;const healed=st.hpMax-st.hp;st.hp=st.hpMax;
+    st.counts.meds=c-1;const healed=Math.min(100,st.hpMax-st.hp);st.hp+=healed;
     if(st.health){st.health.sick=false;st.health.imm=now()+H_MS;st.health.tk=now()}
     saveHp(true);d.textContent=(sick?'💊 Nemoc je pryč! ':'💊 ')+`Vyléčeno +${Math.round(healed)} HP.`;
   }

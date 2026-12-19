@@ -62,6 +62,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 .modal .go{background:linear-gradient(180deg,#ff8a3a,#d2260c);color:#fff}
 .modal .city{background:#3a2a22;color:var(--ink)}
 .modal .gold{background:var(--sun);color:#2b1d0e}
+.bag-btn{position:fixed;z-index:3;left:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 184px);min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--sun);background:rgba(20,14,30,.85);color:#fff;font:900 14px var(--body);cursor:pointer}
+.bag-btn:disabled{opacity:.45;cursor:default}
+.modal .bag-it{background:#2c2440;color:#fff;border:1.5px solid rgba(255,195,0,.45);margin:3px}
 @media (max-width:560px){
   .top{grid-template-columns:1fr 1fr;grid-template-areas:"f f" "p m"}
   .top .floor{grid-area:f}.top .card.p{grid-area:p}.top .card.m{grid-area:m}
@@ -81,11 +84,12 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <p class="turn me" id="turn" aria-live="polite">Tvůj tah</p>
 <p class="log" id="log" aria-live="polite">Příšera čeká na konci dráhy. Jdi k ní.</p>
 <div class="crowd" id="crowdW" aria-live="polite"><div class="cbar"><i id="crowd"></i></div><span id="crowdT">Diváci 0 %</span></div>
+<button type="button" id="bagBtn" class="bag-btn" title="Batoh (klávesa B)" hidden>🎒 Batoh</button>
 <nav class="acts" aria-label="Tvůj tah"><div class="row4" id="rowAtk"></div><div class="row5" id="rowMove"></div></nav>
 <section class="modal" id="modal" hidden role="dialog" aria-modal="true" aria-labelledby="mT"><div><h1 id="mT"></h1><p id="mP"></p><div class="row" id="mRow"></div></div></section>
 <script src="sekery.js"></script>
 <script src="skills.js?v=4"></script>
-<script src="bless.js?v=2"></script>
+<script src="bless.js?v=3"></script>
 <script>
 (()=>{
 const LIVE_DB='https://planetafolloweru-default-rtdb.europe-west1.firebasedatabase.app';
@@ -414,7 +418,54 @@ async function act(a){
   if(S.over){end();return}
   saveHp();turnLabel(true);hud();
 }
-addEventListener('keydown',e=>{if(!$('modal').hidden)return;const k=e.key.toUpperCase(),a=Object.keys(KEYS).find(x=>KEYS[x]===k);if(a)act(a)});
+addEventListener('keydown',e=>{if(!$('modal').hidden)return;const k=e.key.toUpperCase();if(k==='B'){bagOpen();return}const a=Object.keys(KEYS).find(x=>KEYS[x]===k);if(a)act(a)});
+// ---------- batoh v aréně: chleba, antibiotika, výměna výbavy – každá akce stojí tah (pak útočí příšera) ----------
+let arSlotOf=null;
+const AR_NAME={light_sword:'Světelný meč',dark_sword:'Temný meč',light_shield:'Světlý štít',dark_shield:'Temný štít',boss_sword:'Zubatý meč',basic_sword:'Obyčejný meč',basic_sword_g:'Obyčejný meč (zelený)',arena_shield:'Štít podsvětí',arena_boots:'Boty podsvětí',golem_vest:'Lávová vesta',founder_cape:'Plášť zakladatele',lava_bracelet:'Lávový náramek',earth_heart_1:'Srdce země (1.)',earth_heart_2:'Srdce země (2.)',earth_heart_3:'Srdce země (3.)'};
+const AR_SLOT={weapon:'⚔️ Zbraň',shield:'🛡️ Štít',armor:'🦺 Brnění',pants:'👖 Kalhoty',gloves:'🧤 Rukavice',boots:'🥾 Boty',bracelet:'📿 Náramek',talisman:'🔮 Talisman',banner:'🧥 Plášť',backpack:'🎒 Batoh'};
+const arName=it=>AR_NAME[it]||(AXE_ITEMS[it]||{}).name||String(it).replace(/_/g,' ');
+function bagVis(){const b=$('bagBtn');if(!b)return;b.hidden=DEMO||!st.user||!S||S.over;b.disabled=st.busy||!S||S.over}
+setInterval(bagVis,300);
+function bagOpen(){
+  if(DEMO||!st.user||!S||S.over||st.busy)return;
+  const L=[],c=st.counts||{bread:0,meds:0};
+  if(c.bread>0)L.push(btn('bag-it',`🍞 Chleba ×${c.bread} · +30 % HP`,()=>bagUse('bread')));
+  if(c.meds>0)L.push(btn('bag-it',`💊 Antibiotika ×${c.meds} · +100 HP`,()=>bagUse('meds')));
+  const own=st.ownList||[];
+  for(const it of own){const sl=arSlotOf&&arSlotOf(it);if(!sl||st.gear[sl]===it)continue;if(sl==='shield'&&(AXE_ITEMS[st.gear.weapon]||{}).twoHand)continue;
+    L.push(btn('bag-it',`${AR_SLOT[sl]||sl}: ${arName(it)}`,()=>bagEquip(sl,it)))}
+  L.push(btn('gold','Zavřít',()=>{$('modal').hidden=true}));
+  modal('🎒 Batoh',L.length>1?'Použití věci nebo výměna výbavy <b>stojí tah</b> – pak útočí příšera.':'V batohu nemáš chleba ani antibiotika a žádnou jinou výbavu na výměnu.',L);
+}
+async function bagTurn(text){ // tvůj tah je pryč → tah příšery
+  $('modal').hidden=true;st.busy=true;bagVis();hud();say(text);gearLine();await wait(700);
+  turnLabel(false);await wait(300);await play(doAct(S,'m',monsterAI(S,rnd),rnd));st.busy=false;
+  if(S.over){end();return}
+  saveHp();turnLabel(true);hud();
+}
+async function bagUse(kind){
+  if(st.busy||!S||S.over)return;const k=liveKey(st.nick),c=(st.counts||{})[kind]||0;if(c<1)return;
+  if(kind==='bread'&&S.p.hp>=S.p.max){$('mP').innerHTML='Máš plné životy, chleba teď nepotřebuješ.';return}
+  if(kind==='meds'&&S.p.hp>=S.p.max&&!(st.health&&st.health.sick)){$('mP').innerHTML='Jsi zdravý a máš plné životy, antibiotika teď nepotřebuješ.';return}
+  st.busy=true;const ok=await api('PUT',kind+'/'+k,{c:c-1,t:{'.sv':'timestamp'}});st.busy=false;
+  if(!ok){$('mP').innerHTML='Nepodařilo se to uložit. Zkus to znovu.';return}
+  st.counts[kind]=c-1;
+  if(kind==='bread'){const add=Math.min(Math.round(S.p.max*.3),S.p.max-S.p.hp);S.p.hp+=add;pop('p','+'+add,'#7dff8a');await bagTurn(`🍞 Sníš chleba: <b>+${add} HP</b>.`)}
+  else{const add=Math.min(100,S.p.max-S.p.hp);S.p.hp+=add;if(st.health){st.health.sick=false;st.health.imm=now()+H_MS;st.health.tk=now()}hpSaved=null;pop('p','+'+add,'#7dff8a');await bagTurn(`💊 Antibiotika: <b>+${add} HP</b>`+(add?'':'')+', nemoc je pryč.')}
+}
+async function bagEquip(sl,it){
+  if(st.busy||!S||S.over)return;const k=liveKey(st.nick);
+  st.busy=true;const ok=await api('PUT','equip/'+k+'/'+sl,it);st.busy=false;
+  if(!ok){$('mP').innerHTML='Výměnu se nepodařilo uložit. Zkus to znovu.';return}
+  const g={...st.gear,[sl]:it};if(sl==='weapon'&&(AXE_ITEMS[it]||{}).twoHand)delete g.shield;st.gear=g;
+  const hpMax=hpMaxOf(g),t=newFight(S.f,Math.min(S.p.hp,hpMax),hpMax,g),P=t.p;
+  for(const key of ['dmg','smax','hit','axe','crit','dodge','block'])S.p[key]=P[key];
+  st.hpMax=hpMax;S.p.max=hpMax;if(S.p.hp>hpMax)S.p.hp=hpMax;if(S.p.sta>S.p.smax)S.p.sta=S.p.smax;
+  S.m.hit=t.m.hit;S.m.block=t.m.block;
+  await bagTurn(`🎒 Vyměníš výbavu: <b>${arName(it)}</b>.`);
+}
+$('bagBtn').onclick=bagOpen;
+
 
 // ---------- ukládání: životy, patro, stříbrné, smrt (pravidla Firebase hlídají každý zápis) ----------
 const H_MS=3600000,REVIVE_MS=2*H_MS,DAY_MS=86400000,DAY_CAP=350,DEATH_FEE=5;
@@ -505,8 +556,8 @@ const load=src=>new Promise((ok,bad)=>{const s=document.createElement('script');
 function gate(title,text,link){modal(title,text,[link===false?null:btn('gold',link||'Zpět na planetu',null)].filter(Boolean));st.busy=true;hud()}
 function wearOf(items,equip,floor,extra){ // stejně jako ve hře: uložené vybavení, jinak to, co máš
   const own=[...Object.keys(items||{}),...(extra||[])];if(floor>10)own.push('arena_shield');if(floor>50)own.push('arena_boots');
-  const SLOT={boss_sword:'weapon',basic_sword:'weapon',basic_sword_g:'weapon',earth_heart_1:'talisman',earth_heart_2:'talisman',earth_heart_3:'talisman',founder_cape:'banner',golem_vest:'armor',arena_shield:'shield',wood_sword_1:'weapon',wood_sword_2:'weapon',wood_sword_3:'weapon',cloth_pants_1:'pants',cloth_pants_2:'pants',cloth_pants_3:'pants',cloth_gloves_1:'gloves',cloth_gloves_2:'gloves',cloth_gloves_3:'gloves',wood_shield_1:'shield',wood_shield_2:'shield',wood_shield_3:'shield',wood_shield_4:'shield',cloth_pack_1:'backpack',cloth_pack_2:'backpack',cloth_pack_3:'backpack',arena_boots:'boots',lava_bracelet:'bracelet'};
-  const slotOf=it=>AXE_ITEMS[it]?'weapon':SLOT[it]||SLOT[String(it).replace(/_[ur]$/,'')];
+  const SLOT={light_sword:'weapon',dark_sword:'weapon',light_shield:'shield',dark_shield:'shield',boss_sword:'weapon',basic_sword:'weapon',basic_sword_g:'weapon',earth_heart_1:'talisman',earth_heart_2:'talisman',earth_heart_3:'talisman',founder_cape:'banner',golem_vest:'armor',arena_shield:'shield',wood_sword_1:'weapon',wood_sword_2:'weapon',wood_sword_3:'weapon',cloth_pants_1:'pants',cloth_pants_2:'pants',cloth_pants_3:'pants',cloth_gloves_1:'gloves',cloth_gloves_2:'gloves',cloth_gloves_3:'gloves',wood_shield_1:'shield',wood_shield_2:'shield',wood_shield_3:'shield',wood_shield_4:'shield',cloth_pack_1:'backpack',cloth_pack_2:'backpack',cloth_pack_3:'backpack',arena_boots:'boots',lava_bracelet:'bracelet'};
+  const slotOf=it=>AXE_ITEMS[it]?'weapon':SLOT[it]||SLOT[String(it).replace(/_[ur]$/,'')];arSlotOf=slotOf;st.ownList=own.slice();
   const g={};if(equip&&typeof equip==='object'){for(const [s,it] of Object.entries(equip))if(slotOf(it)===s&&own.includes(it))g[s]=it}
   else for(const it of own){const s=slotOf(it);if(s&&!g[s])g[s]=it}
   if(g.shield&&(AXE_ITEMS[g.weapon]||{}).twoHand)delete g.shield; // Železný hněv: obouruční, bez štítu
@@ -531,7 +582,8 @@ async function start(){
     if(now()<ARENA_FROM&&a.nick!==ADMIN){st.user=null;gate('Aréna je zavřená','Brána do podsvětí se otevře <b>ve středu 25. 11. ve 12:00</b>.');return}
     st.nick=a.nick;$('pName').textContent='@'+a.nick;
     const k=liveKey(a.nick);
-    const [items,equip,fight,health,buys,gifts,dig,dwin,ddrop]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k,'dungeondrop/'+k].map(P=>api('GET',P)));
+    const [items,equip,fight,health,buys,gifts,dig,dwin,ddrop,brd,mds]=await Promise.all(['items/'+k,'equip/'+k,'fight/'+k,'health/'+k,'buys/'+k,'gifts/'+k,'dig','dungeonwin/'+k,'dungeondrop/'+k,'bread/'+k,'meds/'+k].map(P=>api('GET',P)));
+    st.counts={bread:Math.max(0,Math.floor(+(brd&&brd.c)||0)),meds:Math.max(0,Math.floor(+(mds&&mds.c)||0))}; // batoh v aréně
     try{st.sk=await api('GET','skills/'+k)||{}}catch(_){st.sk={}}try{await BLESS.load(a.nick)}catch(_){}SKB=BLESS.skb(SKILLS.bonus(st.sk));
     const extra=Object.keys(buys||{}).filter(x=>x!=='last'); // koupené v obchodě
     try{const xi=await api('GET','xmasitem/'+k);if(xi)for(const i of Object.keys(xi))extra.push(i)}catch(_){} // vánoční kolo štěstí

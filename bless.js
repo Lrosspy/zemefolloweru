@@ -37,14 +37,17 @@
   const money=x=>kind()==='j'?Math.round(x*1.3):x;
   const herb=p=>kind()==='j'?p*1.4:p;
   const watch=f=>{subs.push(f)};
+  // horní sloupec upozornění: všechno pod sebou, nic přes sebe (požehnání, maják, další)
+  function stack(){let st=document.getElementById('topStack');if(!st){st=document.createElement('div');st.id='topStack';
+    st.style.cssText='position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 10px);transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;align-items:center;gap:6px;width:max-content;max-width:calc(100vw - 24px);pointer-events:none';document.body.appendChild(st)}return st}
   function paint(){
     if(typeof document==='undefined'||!document.body)return;
     const k=kind();
     if(!k){if(badge)badge.hidden=true;return}
-    if(!badge){badge=document.createElement('div');badge.id='blessBadge';badge.style.cssText='position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:60;padding:6px 12px;border-radius:999px;background:rgba(12,10,30,.82);border:1.5px solid;color:#fff;font:600 13px system-ui,sans-serif;pointer-events:none;white-space:nowrap;box-shadow:0 0 14px rgba(0,0,0,.4)';document.body.appendChild(badge)}
+    if(!badge){badge=document.createElement('div');badge.id='blessBadge';badge.style.cssText='padding:6px 12px;border-radius:16px;background:rgba(12,10,30,.82);border:1.5px solid;color:#fff;font:600 13px system-ui,sans-serif;text-align:center;max-width:100%;box-sizing:border-box;box-shadow:0 0 14px rgba(0,0,0,.4);order:1';stack().appendChild(badge)}
     const K=KIND[k];badge.hidden=false;badge.style.borderColor=K.color;badge.style.boxShadow='0 0 14px '+K.color+'66';
     badge.textContent=`${K.icon} ${K.name} · ${K.info} · ${fmt(left())}`;
   }
   setInterval(()=>{const k=kind();paint();if(was!==k){was=k;subs.forEach(f=>{try{f(k)}catch(_){}})}},1000);
-  window.BLESS={FROM,END,DUR,CD,KIND,open,kind,left,cd,fmt,load,take,skb,money,herb,watch,now};
+  window.BLESS={stack,FROM,END,DUR,CD,KIND,open,kind,left,cd,fmt,load,take,skb,money,herb,watch,now};
 })();

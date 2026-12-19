@@ -773,7 +773,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
 <script src="skills.js?v=4"></script>
-<script src="bless.js?v=2"></script>
+<script src="bless.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
 (() => {
@@ -4035,9 +4035,9 @@ async function medUse(){
   if(hp.cur>=hp.max&&!hp.sick){det.textContent='💊 Antibiotika ×'+medCount(meId)+' · jsi zdravý, teď je nepotřebuješ.';return}
   const k=liveKey(meId),c=medCount(meId);if(c<1)return;
   if(await acctPut('/meds/'+k,{c:c-1,t:{'.sv':'timestamp'}})){
-    inv.meds[k]={c:c-1,t:Date.now()};const healed=hp.max-hp.cur,wasSick=hp.sick;
-    hp.cur=hp.max;hp.sick=false;hp.imm=hlNow()+H_MS;hp.tk=hlNow();hpUi();hlSave();invRender();
-    det.textContent=(wasSick?'💊 Nemoc je pryč! ':'💊 ')+`Vyléčeno +${healed} HP, máš ${hp.max}/${hp.max}. Hodinu teď nemůžeš onemocnět.`;
+    inv.meds[k]={c:c-1,t:Date.now()};const healed=Math.min(100,hp.max-hp.cur),wasSick=hp.sick;
+    hp.cur+=healed;hp.sick=false;hp.imm=hlNow()+H_MS;hp.tk=hlNow();hpUi();hlSave();invRender();
+    det.textContent=(wasSick?'💊 Nemoc je pryč! ':'💊 ')+`+${healed} HP, máš ${hp.cur}/${hp.max}. Hodinu teď nemůžeš onemocnět.`;
   }else det.textContent='Nepodařilo se použít lék. Zkus to znovu.';
 }
 hpUi();
@@ -4153,7 +4153,7 @@ document.getElementById('labClose').onclick=()=>{document.getElementById('labBox
 document.getElementById('labBox').addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('labBox').hidden=true;e.stopPropagation()});
 document.getElementById('labBox').addEventListener('click',e=>{if(e.target.id==='labBox')e.target.hidden=true});
 // ---------- farm work: two wheat fields behind the farm (sow → water every 30 min → ripe after 1 h of watered growth → cut 3 rows) ----------
-const FARM_ACT=60000,FIELD_HALF=30*60000,FIELD_GROW=60*60000,GRAIN_PER_BREAD=5,BREAD_PRICE=5,BREAD_HP=20;
+const FARM_ACT=60000,FIELD_HALF=30*60000,FIELD_GROW=60*60000,GRAIN_PER_BREAD=5,BREAD_PRICE=5,BREAD_HP=.3; // chleba doplní 30 % maximálních HP
 var FIELD_SPOTS=[[-.2,-.78],[.55,-.78],[.65,.05]]; // local x,z inside the farm group
 const farm={st:{},job:false,act:null,near:null,npc:null,tagTxt:['',''],loaded:false};
 const grainCount=id=>+((inv.grain||{})[liveKey(id||'')]||{}).c||0;
@@ -4378,7 +4378,7 @@ function farmTalk(who){
   }else{
     document.getElementById('farmTitle').textContent='🍞 Pekařka';
     const g=grainCount(meId),b=breadCount(meId);
-    say.replaceChildren('Z ',B(GRAIN_PER_BREAD+'× obilí'),' ti upeču ',B('1 chleba'),'. Chleba vrátí ',B('+'+BREAD_HP+' HP'),', nebo ho u mě prodáš za ',B(BREAD_PRICE+' stříbrných'),'.');
+    say.replaceChildren('Z ',B(GRAIN_PER_BREAD+'× obilí'),' ti upeču ',B('1 chleba'),'. Chleba vrátí ',B('+30 % HP'),', nebo ho u mě prodáš za ',B(BREAD_PRICE+' stříbrných'),'.');
     btn(`Upéct chleba (${GRAIN_PER_BREAD}× 🌾)`,'primary',breadBake,g<GRAIN_PER_BREAD);
     {const sb=btn(`Prodat 1 chleba (+${BREAD_PRICE} `,'',breadSell,b<1);const co=document.createElement('span');co.className='coin s';co.setAttribute('aria-label','stříbrných');co.style.cssText='width:15px;height:15px;vertical-align:-2px;margin:0 2px';sb.append(co,')')}
     note.textContent=`Máš ${g}× 🌾 obilí · ${b}× 🍞 chleba.`;
@@ -4418,7 +4418,7 @@ async function breadEat(){
   if(hp.cur>=hp.max){det.textContent='🍞 Chleba ×'+breadCount(meId)+' · máš plné životy, teď ho nepotřebuješ.';return}
   const k=liveKey(meId),c=breadCount(meId);if(c<1)return;
   if(await acctPut('/bread/'+k,{c:c-1,t:{'.sv':'timestamp'}})){
-    inv.bread[k]={c:c-1,t:Date.now()};const add=Math.min(BREAD_HP,hp.max-hp.cur);hp.cur+=add;hpUi();hlSave();invRender();
+    inv.bread[k]={c:c-1,t:Date.now()};const add=Math.min(Math.round(hp.max*BREAD_HP),hp.max-hp.cur);hp.cur+=add;hpUi();hlSave();invRender();
     det.textContent=`🍞 Mňam! +${add} HP, máš ${hp.cur}/${hp.max}.`+(hp.sick?' Nemoc chleba nevyléčí, na tu jsou antibiotika.':'');
   }else det.textContent='Nepodařilo se sníst chleba. Zkus to znovu.';
 }
@@ -4900,7 +4900,7 @@ async function blessTake(k){
   if(blessSt.busy)return;blessSt.busy=true;blessRender();
   let r={err:'save'};try{const tok=await acct.user.getIdToken();r=await BLESS.take(meId,k,tok)}catch(_){}
   blessSt.busy=false;blessRender();
-  if(r.ok){const K=BLESS.KIND[k];toast(`${K.icon} ${K.name}: ${K.info} na 15 minut!`);try{hpMaxSync()}catch(_){};setTimeout(()=>{const b=document.getElementById('blessBox');if(b)b.hidden=true},900)}
+  if(r.ok){const K=BLESS.KIND[k];toast(`${K.icon} ${K.name}: ${K.info} na 15 minut!`);try{hpMaxSync()}catch(_){};if(k==='l'){try{if(!hp.dead){hp.cur=Math.min(hp.max,hp.cur+100);hpUi();hlSave()}}catch(_){}} /* Lev: +100 HP i k aktuálním životům */setTimeout(()=>{const b=document.getElementById('blessBox');if(b)b.hidden=true},900)}
   else if(r.err==='active'||r.err==='cd')toast('🎅 Další požehnání ti Santa dá za '+BLESS.fmt(BLESS.cd())+'.');
   else toast('Požehnání se nepovedlo uložit. Zkus to znovu.');
 }
@@ -4973,11 +4973,12 @@ function xbBuild(){ // hvězda podle Blender skriptu (prstenec + 8 bodlin) s vá
 }
 function xmasTick(T){if(xb.mesh&&xb.mesh.userData.tick)xb.mesh.userData.tick(T)}
 function xbBanner(){
+  try{topStackInit()}catch(_){}
   let el=document.getElementById('xmasBanner');const on=xbVisible();
   if(!on){if(el)el.hidden=true;return}
   if(!el){el=document.createElement('div');el.id='xmasBanner';el.setAttribute('role','status');
-    el.style.cssText='position:fixed;left:50%;top:44px;transform:translateX(-50%);z-index:59;padding:7px 16px;border-radius:999px;background:linear-gradient(90deg,rgba(120,8,24,.92),rgba(150,20,30,.92));border:2px solid #ffcf4a;color:#fff;font:700 14px system-ui,sans-serif;pointer-events:none;white-space:nowrap;box-shadow:0 0 18px rgba(255,207,74,.55);animation:xbPulse 2.2s ease-in-out infinite';
-    el.textContent='✨ Maják je na mapě! Najdi zlatou hvězdu a roztoč kolo štěstí 🎁';document.body.appendChild(el);
+    el.style.cssText='padding:7px 16px;border-radius:18px;background:linear-gradient(90deg,rgba(120,8,24,.92),rgba(150,20,30,.92));border:2px solid #ffcf4a;color:#fff;font:700 14px system-ui,sans-serif;text-align:center;max-width:100%;box-sizing:border-box;box-shadow:0 0 18px rgba(255,207,74,.55);animation:xbPulse 2.2s ease-in-out infinite;order:2';
+    el.textContent='✨ Maják je na mapě! Najdi zlatou hvězdu a roztoč kolo štěstí 🎁';BLESS.stack().appendChild(el);
     const st=document.createElement('style');st.textContent='@keyframes xbPulse{0%,100%{box-shadow:0 0 10px rgba(255,207,74,.35)}50%{box-shadow:0 0 26px rgba(255,207,74,.85)}}@media (prefers-reduced-motion:reduce){#xmasBanner{animation:none!important}}';document.head.appendChild(st)}
   el.hidden=false;
 }
@@ -5057,6 +5058,9 @@ async function xmasOpen(){
 document.getElementById('xmasBtn').onclick=()=>{if(xb.retry&&xb.cur&&+xb.cur.o===xb.retry.o){xmasRetry();return}xmasOpen()};
 async function xmasRetry(){const R0=xb.retry;if(!R0||xb.busy)return;xb.busy=true;let txt=null;try{txt=await xmasPay(liveKey(meId),R0.o,R0.res)}catch(_){}xb.busy=false;if(txt){xb.retry=null;toast(txt)}else toast('Odměnu se pořád nedaří uložit.')}
 setInterval(xbPoll,15000);setTimeout(xbPoll,2500);
+// horní upozornění pod sebou: počet online, požehnání, maják, nápověda při hře – nic přes sebe
+function topStackInit(){try{const st=BLESS.stack();[['.online',0],['.play-help',3]].forEach(([sel,o])=>{document.querySelectorAll(sel).forEach(el=>{if(el.parentNode===st)return;el.style.position='static';el.style.transform='none';el.style.left='auto';el.style.top='auto';el.style.order=o;st.appendChild(el)})})}catch(_){}}
+topStackInit();setTimeout(topStackInit,1500);
 BLESS.watch(()=>{try{hpMaxSync()}catch(_){}try{const b=document.getElementById('blessBox');if(b&&!b.hidden)blessRender()}catch(_){}});
 setInterval(()=>{try{const b=document.getElementById('blessBox');if(b&&!b.hidden&&(BLESS.kind()||BLESS.cd()>0))blessRender()}catch(_){}},1000); // odpočet (tlačítka jsou při aktivním požehnání / cooldownu zamčená)
 document.getElementById('shopClose').onclick=()=>{document.getElementById('shopBox').hidden=true};
@@ -5104,9 +5108,9 @@ const ITEMS={
   repair_hat:{name:'Klobouk opraváře',slot:'helmet',icon:'🧢',img:'img/klobouk-opravare.png',rarity:'rare',desc:'Dárek pro každého, kdo se připojil 19. 11. V Cestě do středu země kopeš o 1 m rychleji (každé kliknutí +1 m navíc).'},
   basic_sword:{name:'Obyčejný meč',slot:'weapon',icon:'⚔️',rarity:'common',dmg:1.2,desc:'Klasický ocelový meč. 1,2× DMG v klikačkách na příšery.'},
   basic_sword_g:{name:'Obyčejný meč',slot:'weapon',icon:'⚔️',rarity:'uncommon',dmg:1.3,desc:'Klasický meč se zeleným kamenem. 1,3× DMG v klikačkách na příšery.'},
-  meds:{name:'Antibiotika',slot:'bag',icon:'💊',stack:true,rarity:'uncommon',use:'heal',desc:'Uvařená v lékárně ze 3 léčivých bylin. Vyléčí chybějící životy. Hodnota 1 zlatý.'},
+  meds:{name:'Antibiotika',slot:'bag',icon:'💊',stack:true,rarity:'uncommon',use:'heal',desc:'Uvařená v lékárně ze 3 léčivých bylin. +100 HP a vyléčí nemoc. Hodnota 1 zlatý.'},
   grain:{name:'Obilí',slot:'bag',icon:'🌾',stack:true,rarity:'common',desc:'Posekané na farmě. U pekařky z 5 kusů upečeš chleba.'},
-  bread:{name:'Chleba',slot:'bag',icon:'🍞',stack:true,rarity:'common',use:'eat',desc:'Upečený z obilí. Doplní 20 HP. U pekařky na farmě ho prodáš za 5 stříbrných.'},
+  bread:{name:'Chleba',slot:'bag',icon:'🍞',stack:true,rarity:'common',use:'eat',desc:'Upečený z obilí. Doplní 30 % maximálních HP. U pekařky na farmě ho prodáš za 5 stříbrných.'},
   earth_heart_1:{name:'Srdce země',slot:'talisman',icon:'💚',img:'img/srdce-zeme-1.png',rarity:'epic',dmgAdd:1.5,dig:1.5,desc:'1. místo v soutěži Cesta do středu země (22. 11. 2026). V kopání +1,5 m za každé kliknutí, v boji +1,5 DMG za úder. Nosíš ho na krku.'},
   earth_heart_2:{name:'Srdce země',slot:'talisman',icon:'💙',img:'img/srdce-zeme-2.png',rarity:'rare',dmgAdd:1.2,dig:1.2,desc:'2. místo v soutěži Cesta do středu země (22. 11. 2026). V kopání +1,2 m za každé kliknutí, v boji +1,2 DMG za úder. Nosíš ho na krku.'},
   earth_heart_3:{name:'Srdce země',slot:'talisman',icon:'💚',img:'img/srdce-zeme-3.png',rarity:'uncommon',dmgAdd:1,dig:1,desc:'3. místo v soutěži Cesta do středu země (22. 11. 2026). V kopání +1 m za každé kliknutí, v boji +1 DMG za úder. Nosíš ho na krku.'},
@@ -5213,7 +5217,7 @@ setTimeout(invLoad,0);setInterval(()=>{if(meId&&document.visibilityState==='visi
 // Co věc přidává: krátký řádek pro bublinu při najetí myší (inventář i obchod)
 const ITEM_STATS={boss_sword:'Útok 25 v aréně · 2× DMG v klikačkách · 2× rychlejší kopání',repair_hat:'Kopání +1 m za každé kliknutí',
   basic_sword:'Útok 12 v aréně · 1,2× DMG v klikačkách',basic_sword_g:'Útok 13 v aréně · 1,3× DMG v klikačkách',
-  meds:'Vyléčí chybějící HP i nemoc · hodinu neonemocníš',grain:'Z 5 kusů upečeš u pekařky chleba',bread:'+20 HP · prodáš za 5 stříbrných',herb:'Ze 3 bylin uvaříš v lékárně antibiotika',
+  meds:'+100 HP a vyléčí nemoc · hodinu neonemocníš',grain:'Z 5 kusů upečeš u pekařky chleba',bread:'+30 % HP · prodáš za 5 stříbrných',herb:'Ze 3 bylin uvaříš v lékárně antibiotika',
   earth_heart_1:'+1,5 útok za úder · +1,5 m kopání za kliknutí',earth_heart_2:'+1,2 útok za úder · +1,2 m kopání za kliknutí',earth_heart_3:'+1 útok za úder · +1 m kopání za kliknutí',
   founder_cape:'+50 HP · všechny práce o 10 % rychleji',arena_shield:'25 % šance zablokovat úder příšery',
   arena_boots:'+30 HP · 10 % šance na dvojnásobek u bylin, antibiotik, obilí a chleba'};
