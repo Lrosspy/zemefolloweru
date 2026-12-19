@@ -772,7 +772,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
 <script src="skills.js?v=4"></script>
-<script src="bless.js?v=1"></script>
+<script src="bless.js?v=2"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
 (() => {
@@ -4838,12 +4838,13 @@ function blessBox(){
 }
 function blessRender(){
   const box=blessBox(),act=BLESS.kind(),list=box.querySelector('#blessList');
-  box.querySelector('#blessInfo').innerHTML=act?`Teď máš <b>${BLESS.KIND[act].icon} ${BLESS.KIND[act].name}</b> – zbývá <b>${BLESS.fmt(BLESS.left())}</b>. Další si můžeš vybrat, až skončí.`:'Vyber si jedno požehnání. Platí <b>15 minut</b> na planetě, v aréně i v dungeonech. Najednou můžeš mít jen jedno.';
+  const cdl=BLESS.cd(),lock=!!act||cdl>0;
+  box.querySelector('#blessInfo').innerHTML=act?`Teď máš <b>${BLESS.KIND[act].icon} ${BLESS.KIND[act].name}</b> – zbývá <b>${BLESS.fmt(BLESS.left())}</b>. Další požehnání ti dám za <b>${BLESS.fmt(cdl)}</b>.`:cdl>0?`🎅 Další požehnání ti dám za <b>${BLESS.fmt(cdl)}</b>. Santa dává jedno požehnání za hodinu.`:'Vyber si jedno požehnání. Platí <b>15 minut</b> na planetě, v aréně i v dungeonech. Další dostaneš až za <b>1 hodinu</b>.';
   list.replaceChildren();
   for(const k of ['d','l','j']){const K=BLESS.KIND[k],b=document.createElement('button');b.type='button';
-    b.style.cssText=`display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid ${K.color};background:${act===k?K.color+'33':'rgba(255,255,255,.06)'};color:#fff;font:inherit;cursor:${act?'default':'pointer'};opacity:${act&&act!==k?.45:1}`;
+    b.style.cssText=`display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;border-radius:14px;border:2px solid ${K.color};background:${act===k?K.color+'33':'rgba(255,255,255,.06)'};color:#fff;font:inherit;cursor:${lock?'default':'pointer'};opacity:${lock&&act!==k?.45:1}`;
     b.innerHTML=`<span style="font-size:30px">${K.icon}</span><span><b>${K.name}</b><br><span style="color:#d9cfee;font-size:13px">${K.info} · 15 min</span></span>`;
-    b.disabled=!!act||blessSt.busy;b.onclick=()=>blessTake(k);list.append(b)}
+    b.disabled=lock||blessSt.busy;b.onclick=()=>blessTake(k);list.append(b)}
 }
 async function blessOpen(){
   if(!acct.user||!meId){toast('🎅 Požehnání dostane jen přihlášený hráč.');return}
@@ -4856,12 +4857,12 @@ async function blessTake(k){
   let r={err:'save'};try{const tok=await acct.user.getIdToken();r=await BLESS.take(meId,k,tok)}catch(_){}
   blessSt.busy=false;blessRender();
   if(r.ok){const K=BLESS.KIND[k];toast(`${K.icon} ${K.name}: ${K.info} na 15 minut!`);try{hpMaxSync()}catch(_){};setTimeout(()=>{const b=document.getElementById('blessBox');if(b)b.hidden=true},900)}
-  else if(r.err==='active')toast('Už máš aktivní požehnání. Další si vezmeš, až skončí.');
+  else if(r.err==='active'||r.err==='cd')toast('🎅 Další požehnání ti Santa dá za '+BLESS.fmt(BLESS.cd())+'.');
   else toast('Požehnání se nepovedlo uložit. Zkus to znovu.');
 }
 document.getElementById('blessBtn').onclick=blessOpen;
 BLESS.watch(()=>{try{hpMaxSync()}catch(_){}try{const b=document.getElementById('blessBox');if(b&&!b.hidden)blessRender()}catch(_){}});
-setInterval(()=>{try{const b=document.getElementById('blessBox');if(b&&!b.hidden&&BLESS.kind())blessRender()}catch(_){}},1000); // odpočet (tlačítka jsou při aktivním požehnání zamčená)
+setInterval(()=>{try{const b=document.getElementById('blessBox');if(b&&!b.hidden&&(BLESS.kind()||BLESS.cd()>0))blessRender()}catch(_){}},1000); // odpočet (tlačítka jsou při aktivním požehnání / cooldownu zamčená)
 document.getElementById('shopClose').onclick=()=>{document.getElementById('shopBox').hidden=true};
 document.getElementById('shopBox').addEventListener('keydown',e=>{if(e.key==='Escape')document.getElementById('shopBox').hidden=true;e.stopPropagation()});
 document.getElementById('shopBox').addEventListener('click',e=>{if(e.target.id==='shopBox')e.target.hidden=true});
