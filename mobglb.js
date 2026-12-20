@@ -93,7 +93,12 @@
       else if(f&&C.hit)play(h,C.hit,{once:true,fade:.08});
       else if(e.spd>.15&&C.move)play(h,C.move,{ts:clamp(e.spd/Math.max(.3,(d.walk||1)*1.5),.6,2.5)});
       else play(h,C.idle||C.move);
-      h.mixer.update(dt);
+      // vzdálené příšery: animace se počítá méně často (nad 12 m každý 2. snímek, nad 20 m každý 3., nad 40 m vůbec – jsou v mlze)
+      h.acc=(h.acc||0)+dt;let step=1;
+      try{if(typeof cam!=='undefined'&&!e.dead){const dx=e.g.position.x-cam.position.x,dz=e.g.position.z-cam.position.z,d2=dx*dx+dz*dz;step=d2>1600?0:d2>400?3:d2>144?2:1}}catch(_){}
+      if(step===0){h.acc=Math.min(h.acc,.5);return}
+      h.skip=(h.skip||0)+1;
+      if(h.skip>=step){h.skip=0;h.mixer.update(h.acc);h.acc=0}
       return;
     }
     // model bez animací: pohyb dílů podle jmen
