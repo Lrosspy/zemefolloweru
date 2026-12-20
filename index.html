@@ -906,17 +906,69 @@ controls.enableDamping=true;controls.dampingFactor=.08;controls.enablePan=false;
 controls.minDistance=R+2.2;controls.maxDistance=70;controls.rotateSpeed=.5;
 controls.autoRotate=!reduce;controls.autoRotateSpeed=.35;
 
-scene.add(new THREE.HemisphereLight('#bcd4ff','#3a2a3a',.55));
+const pvHemi=new THREE.HemisphereLight('#bcd4ff','#3a2a3a',.55);scene.add(pvHemi);
 const sun=new THREE.DirectionalLight('#fff0d6',1.05);sun.position.set(30,25,20);scene.add(sun);
-scene.add(new THREE.AmbientLight('#ffffff',.12));
+const pvAmb=new THREE.AmbientLight('#ffffff',.12);scene.add(pvAmb);
+// vánoční vzhled planety (sníh na zemi, střechách a stromech, padající vločky, světýlka na domech): celý prosinec
+// test: ?xmas=1 zapne, ?xmas=0 vypne
+const PVQ=new URLSearchParams(location.search);
+const XMAS_LOOK=PVQ.has('xmas')?PVQ.get('xmas')!=='0':new Date().getMonth()===11;
+let starMat=null;
 
 // stars
 (function(){
   const n=1800,pos=new Float32Array(n*3),r=rnd(7);
   for(let i=0;i<n;i++){const v=new THREE.Vector3(r()*2-1,r()*2-1,r()*2-1).normalize().multiplyScalar(150+r()*120);pos.set([v.x,v.y,v.z],i*3)}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:'#ffffff',size:.9,sizeAttenuation:true,transparent:true,opacity:.8})));
+  starMat=new THREE.PointsMaterial({color:'#ffffff',size:.9,sizeAttenuation:true,transparent:true,opacity:.8});
+  scene.add(new THREE.Points(g,starMat));
 })();
+
+// ---------- den a noc podle skutečného času (východ/západ slunce v Česku podle měsíce) + padající sníh ----------
+// test: ?hodina=22 nastaví čas na 22:00
+const PV_SUN=[[7.8,16.4],[7.2,17.2],[6.2,18],[6.2,19.8],[5.3,20.5],[4.9,21.1],[5.1,21],[5.8,20.2],[6.6,19.1],[7.4,18],[7.2,16.3],[7.8,16]];
+const PVC={sunD:new THREE.Color('#fff0d6'),sunE:new THREE.Color('#ff9a5a'),sunN:new THREE.Color('#9fb6ff'),
+  skyD:new THREE.Color('#bcd4ff'),skyN:new THREE.Color('#4a5c96'),atmN:new THREE.Color('#3a4fa8'),bgD:new THREE.Color('#0b0a1a'),bgN:new THREE.Color('#04040c'),t:new THREE.Color()};
+let pvNight=-1,pvDusk=0;
+function pvHour(){const q=PVQ.get('hodina');if(q!==null&&isFinite(+q))return +q;const d=new Date();return d.getHours()+d.getMinutes()/60}
+function pvCalc(){ // 0 = den, 1 = noc; pvDusk = jak moc je to soumrak (oranžové světlo)
+  const [up,dn]=PV_SUN[new Date().getMonth()],h=pvHour(),sm=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+  const day=Math.min(sm((h-(up-.5))/1),1-sm((h-(dn-.5))/1.2));
+  pvDusk=Math.max(0,1-Math.abs(h-dn)/1.1,1-Math.abs(h-up)/1.1)*.9;
+  return 1-day}
+function pvApply(force){
+  const k=pvCalc();if(!force&&Math.abs(k-pvNight)<.002)return;pvNight=k;
+  sun.intensity=1.05-.72*k;sun.color.copy(PVC.sunD).lerp(PVC.sunE,pvDusk*(1-k*.6)).lerp(PVC.sunN,k);
+  pvHemi.intensity=.55-.22*k;pvHemi.color.copy(PVC.skyD).lerp(PVC.skyN,k);
+  pvAmb.intensity=.12-.02*k;
+  scene.background.copy(PVC.bgD).lerp(PVC.bgN,k);
+  if(starMat)starMat.opacity=.55+.4*k;
+  if(atm.userData.dayC){atm.material.uniforms.c.value.copy(atm.userData.dayC).lerp(PVC.t.set('#ff8a4a'),pvDusk*.5*(1-k)).lerp(PVC.atmN,k*.7);atm.material.uniforms.s.value=atm.userData.dayS*(1-.25*k)}
+  pvMoon.visible=k>.05;pvMoon.material.opacity=Math.min(1,k*1.4);pvMoonGlow.material.opacity=.25*k;
+}
+const pvMoon=new THREE.Mesh(new THREE.SphereGeometry(4,20,14),new THREE.MeshBasicMaterial({color:'#eef1ff',transparent:true,fog:false}));pvMoon.position.set(-110,55,-90);scene.add(pvMoon);
+const pvMoonGlow=new THREE.Sprite(new THREE.SpriteMaterial({color:'#b9c8ff',transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,
+  map:(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})()}));
+pvMoonGlow.scale.set(26,26,1);pvMoonGlow.position.copy(pvMoon.position);scene.add(pvMoonGlow);
+let pvSnow=null;
+if(XMAS_LOOK){ // vločky padají ze všech stran k povrchu planety (na mobilu jich je méně)
+  const mob=matchMedia('(pointer: coarse)').matches,n=reduce?0:mob?600:1400,r=rnd(99);
+  if(n){const P=new Float32Array(n*3),D=new Float32Array(n*3),S=new Float32Array(n),v=new THREE.Vector3();
+    const put=(i,rad)=>{v.set(r()*2-1,r()*2-1,r()*2-1).normalize();D.set([v.x,v.y,v.z],i*3);S[i]=.25+r()*.35;v.multiplyScalar(rad);P.set([v.x,v.y,v.z],i*3)};
+    for(let i=0;i<n;i++)put(i,R+.2+r()*5);
+    const c=document.createElement('canvas');c.width=c.height=32;const x=c.getContext('2d'),gr=x.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.5,'rgba(255,255,255,.7)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,32,32);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));
+    const pts=new THREE.Points(g,new THREE.PointsMaterial({color:'#ffffff',size:.09,map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,sizeAttenuation:true}));
+    pts.frustumCulled=false;scene.add(pts);pvSnow={P,D,S,n,g,put,last:0}}
+}
+function pvTick(T){
+  if(pvSnow){const s=pvSnow,dt=Math.min(.1,s.last?T-s.last:0);s.last=T;
+    for(let i=0;i<s.n;i++){const j=i*3,w=Math.sin(T*1.3+i)*.04*dt;
+      s.P[j]-=s.D[j]*s.S[i]*dt-w;s.P[j+1]-=s.D[j+1]*s.S[i]*dt;s.P[j+2]-=s.D[j+2]*s.S[i]*dt+w;
+      if(s.P[j]*s.D[j]+s.P[j+1]*s.D[j+1]+s.P[j+2]*s.D[j+2]<R+.05)s.put(i,R+4.5+Math.random()*.7)}
+    s.g.attributes.position.needsUpdate=true}
+  if(!pvTick.t||T-pvTick.t>5){pvTick.t=T;pvApply(false)} // světlo se mění plynule, stačí přepočítat jednou za 5 s
+}
 
 // planet: low-poly faces, coloured per face
 const pg=new THREE.IcosahedronGeometry(R,24);
@@ -944,6 +996,7 @@ const atm=new THREE.Mesh(new THREE.SphereGeometry(R*1.12,48,32),new THREE.Shader
 }));
 scene.add(atm);
 
+const PV_SNOW=new THREE.Color('#eef4ff'),PV_SC=new THREE.Color();
 const SAND=[new THREE.Color('#d9a96f'),new THREE.Color('#cf9b62'),new THREE.Color('#dfb37c'),new THREE.Color('#c48d58')];
 const DRY=[new THREE.Color('#b9ad74'),new THREE.Color('#aea36b')];
 const CEMG=[new THREE.Color('#6f7f55'),new THREE.Color('#677650')];
@@ -958,6 +1011,7 @@ function paintPlanet(){
     for(let j=0;j<built.length;j++){const d=c.angleTo(built[j]);if(d<md){md=d;if(md<greenA)break}}
     const h=hash('f'+f);
     let col= c.angleTo(CEM)<CEM_R*1.02?CEMG[h%2]: md<greenA?GRASS[h%3]: md<dryA?DRY[h%2]: SAND[h%4];
+    if(XMAS_LOOK)col=PV_SC.copy(col).lerp(PV_SNOW,(h%5)/40+.5); // poprašek sněhu (každá ploška trochu jinak)
     for(let k=0;k<3;k++)colors.set([col.r,col.g,col.b],(f*3+k)*3);
   }
   pg.attributes.color.needsUpdate=true;
@@ -965,6 +1019,8 @@ function paintPlanet(){
   const t=Math.min(1,homes.length/40);
   atm.material.uniforms.c.value.set('#e9a46a').lerp(new THREE.Color('#7fb8ff'),t);
   atm.material.uniforms.s.value=.6+t*.4;
+  atm.userData.dayC=atm.material.uniforms.c.value.clone();atm.userData.dayS=atm.material.uniforms.s.value;
+  try{pvApply(true)}catch(_){}
 }
 
 // ---------- surface objects ----------
@@ -994,11 +1050,13 @@ const decoItems=[];
   }
 })();
 const treeTrunk=new THREE.MeshLambertMaterial({color:'#6b4a2e'});
+const PV_SNOWM=new THREE.MeshLambertMaterial({color:'#f6f9ff',flatShading:true});
 const treeLeaf=[new THREE.MeshLambertMaterial({color:'#3f7f4e',flatShading:true}),new THREE.MeshLambertMaterial({color:'#4f9a5c',flatShading:true})];
 function makeTree(s){
   const g=new THREE.Group();
   const t=new THREE.Mesh(new THREE.CylinderGeometry(.03*s,.04*s,.2*s,5),treeTrunk);t.position.y=.1*s;g.add(t);
   const l=new THREE.Mesh(new THREE.ConeGeometry(.16*s,.42*s,6),treeLeaf[Math.random()<.5?0:1]);l.position.y=.38*s;g.add(l);
+  if(XMAS_LOOK){const c=new THREE.Mesh(new THREE.ConeGeometry(.095*s,.25*s,6),PV_SNOWM);c.position.y=.465*s;c.userData.snow=1;g.add(c)}
   return g;
 }
 
@@ -1007,6 +1065,7 @@ const WALLS=['#f3e2c3','#e9d1ad','#dcd3c4','#f0d7b8','#cfe0d6','#e7c9c1','#d9d2e
 const matCache={};
 const mat=c=>matCache[c]||(matCache[c]=new THREE.MeshLambertMaterial({color:c,flatShading:true}));
 const winMat=new THREE.MeshBasicMaterial({color:'#ffd98a'});
+const PV_BULB=new THREE.SphereGeometry(.0085,6,4),PV_BULBM=['#ff3b3b','#3bff6a','#ffd23b','#3bb4ff','#ff7be0'].map(c=>new THREE.MeshBasicMaterial({color:c}));
 // shared parts for people: eyes, smile, legs with shoes, hands
 const FIG={eye:new THREE.SphereGeometry(.0042,6,4),smile:new THREE.TorusGeometry(.0065,.0016,4,10,Math.PI),
   leg:new THREE.BoxGeometry(.013,.036,.014),shoe:new THREE.BoxGeometry(.015,.008,.022),hand:new THREE.SphereGeometry(.008,6,4),
@@ -1075,8 +1134,10 @@ function makeHouse(home){
   const body=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(wall));body.position.y=h/2;g.add(body);
   if(floors>=3&&rr()<.6){
     const top=new THREE.Mesh(new THREE.BoxGeometry(w*1.06,.05,d*1.06),mat(roof));top.position.y=h+.025;g.add(top);
+    if(XMAS_LOOK){const sn=new THREE.Mesh(new THREE.BoxGeometry(w*1.02,.025,d*1.02),PV_SNOWM);sn.position.y=h+.062;g.add(sn)}
   }else{
     const rf=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78,.24,4),mat(roof));rf.position.y=h+.12;rf.rotation.y=Math.PI/4;g.add(rf);
+    if(XMAS_LOOK){const sn=new THREE.Mesh(new THREE.ConeGeometry(Math.max(w,d)*.78*.58,.24*.58,4),PV_SNOWM);sn.position.y=h+.24-.24*.58/2+.004;sn.rotation.y=Math.PI/4;g.add(sn)}
     g.userData.peak=true;
     if(rr()<.45){const ch=new THREE.Mesh(new THREE.BoxGeometry(.05,.14,.05),mat('#6a5048'));ch.position.set(w*.25,h+.14,0);g.add(ch)}
   }
@@ -1115,6 +1176,12 @@ function makeHouse(home){
     mergeStatic(fig,fig.children.filter(c=>c.isMesh));
     g.add(fig);
   });
+  if(XMAS_LOOK){ // vánoční světýlka pod okapem (přední strana a bok)
+    const n=Math.max(5,Math.round(w/.05));
+    for(let k=0;k<n;k++){const b=new THREE.Mesh(PV_BULB,PV_BULBM[(k+idx)%PV_BULBM.length]);b.position.set(-w/2+w*(k+.5)/n,h-.012-(k%2)*.008,d/2+.012);g.add(b)}
+    const m=Math.max(4,Math.round(d/.05));
+    for(let k=0;k<m;k++){const b=new THREE.Mesh(PV_BULB,PV_BULBM[(k+idx+1)%PV_BULBM.length]);b.position.set(w/2+.012,h-.012-(k%2)*.008,-d/2+d*(k+.5)/m);g.add(b)}
+  }
   const door=new THREE.Mesh(new THREE.PlaneGeometry(.07,.12),mat('#5a3b2a'));door.position.set(0,.06,d/2+.003);if(floors===1)door.position.x=0;else door.position.x=0;g.add(door);
   let tree=null;if(rr()<.7){const t=makeTree(1);t.position.set(w/2+.14,0,(rr()-.5)*.2);g.add(t);tree=t}
   // flower bed along the left wall; the gardener comes here to water it
@@ -1355,7 +1422,7 @@ const graveGroup=new THREE.Group();scene.add(graveGroup);
   const win=new THREE.Mesh(new THREE.CircleGeometry(.04,10),new THREE.MeshBasicMaterial({color:'#ffcf7a'}));win.position.set(0,.27,.231);ch.add(win);
   const chV=cemAt(-CEM_R*.55,CEM_R*.55);placeOn(ch,chV,0,0);faceToward(ch,chV,cemT1);cemetery.add(ch);
   // a couple of dark trees
-  for(const [a,b] of [[-.07,-.06],[.02,.075],[-.08,.02]]){const v=cemAt(a,b);const t=makeTree(1.15);t.traverse(o=>{if(o.isMesh&&o.geometry.type==='ConeGeometry')o.material=new THREE.MeshLambertMaterial({color:'#2f5a3e',flatShading:true})});placeOn(t,v,0,a*40);cemetery.add(t)}
+  for(const [a,b] of [[-.07,-.06],[.02,.075],[-.08,.02]]){const v=cemAt(a,b);const t=makeTree(1.15);t.traverse(o=>{if(o.isMesh&&o.geometry.type==='ConeGeometry'&&!o.userData.snow)o.material=new THREE.MeshLambertMaterial({color:'#2f5a3e',flatShading:true})});placeOn(t,v,0,a*40);cemetery.add(t)}
 })();
 const graves=[]; // {v,id,name}
 const moundMat=new THREE.MeshLambertMaterial({color:'#6b5338',flatShading:true});
@@ -3311,6 +3378,7 @@ function loop(now){
   }else{for(const [,h] of houses)(h.g.userData.waveArms||[]).forEach(a=>a.arm.rotation.z=-.5)}
   if(!fly&&!panning&&!play)controls.update();
   try{xmasTick(now/1000)}catch(_){}
+  try{pvTick(now/1000)}catch(_){}
   cullBefore();cullTiny();renderer.render(scene,camera);cullAfter();fpsTick(now);qualTick(now);
   updateLabels();
   updateBubbles(now);
