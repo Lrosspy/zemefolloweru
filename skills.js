@@ -50,5 +50,5 @@
   const PASS={1:{name:'Permice pro slabé',icon:'🥉',price:10,min:10,disc:5,xp:0},2:{name:'Permice pro úspěšný',icon:'🥈',price:100,min:10,disc:15,xp:10},3:{name:'Permice Legend',icon:'🥇',price:1000,min:15,disc:20,xp:20}};
   const passOf=(gp,t)=>{const k=gp&&+gp.k,P=PASS[k];if(!P)return null;const left=+gp.t+P.min*60000-(t||Date.now());return left>5000?{k,...P,left}:null}; // 5 s rezerva proti hodinám serveru
   const pay=(price,gp,t)=>{const p=passOf(gp,t);return p?Math.ceil(price*(100-p.disc)/100):price};
-  window.SKILLS={PASS,passOf,pay,gy,FROM,open,MAX,CAP,KEYS,STAT,cost,inc,gain,n,cv,dv,decay,buy,txt,nextTxt,isMax,bonus,HP_CAP:1000};
+  window.SKILLS={PASS,passOf,pay,gy,FROM,open,MAX,CAP,KEYS,STAT,cost,inc,gain,n,cv,dv,decay,buy,txt,nextTxt,isMax,bonus,HP_CAP:100000};
 })();

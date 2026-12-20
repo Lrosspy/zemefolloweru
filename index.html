@@ -773,7 +773,7 @@ body.hide-chat .chat:not(.open) .chat-log{display:none}
 <script src="lib/three/examples/js/utils/SkeletonUtils.js"></script>
 <script src="sekery.js"></script>
 <script src="zbrane.js?v=2"></script>
-<script src="skills.js?v=5"></script>
+<script src="skills.js?v=6"></script>
 <script src="bless.js?v=3"></script>
 <script src="avatar.js?v=20261212a"></script>
 <script>
@@ -4589,6 +4589,8 @@ async function skBuy(key){
     const r=await fetch(LIVE_DB+'/.json?auth='+encodeURIComponent(tok),{method:'PATCH',body:JSON.stringify({['skills/'+k]:next,['money/'+k]:m-c})});
     if(!r.ok){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.';return}
     next.t=Date.now();next.__g=g0||{};sk.all[k]=next;inv.money[k]=m-c;const d=SKILLS.STAT[key];det.textContent=`${d.icon} Koupeno! Teď máš ${SKILLS.txt(next,key)}.`;
+    if(key==='h'&&hp.loaded&&!hp.dead){ // koupené HP přidá i k aktuálním životům (ne jen k maximu)
+      const add=SKILLS.inc('h',SKILLS.n(next,'h'));hp.max=hpMaxOf(meId);hp.cur=Math.min(hp.max,hp.cur+add);hpUi();hlSave()}
   }catch(_){det.textContent='Nákup se nepovedl. Zkus to znovu za chvíli.'}
   finally{sk.busy=false;invRender()}
 }
