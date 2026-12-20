@@ -26,6 +26,8 @@ html.mob #touchBtns{right:12px;bottom:40px;gap:10px}
 html.mob #touchBtns button{width:54px;height:54px;font-size:22px}
 html.mob #touchBtns #atkBtn{width:72px;height:72px;font-size:28px}
 html.mob #joy{left:14px;bottom:40px}
+html.mob #prompt{bottom:calc(env(safe-area-inset-bottom,0px) + 190px);max-width:min(78vw,340px);min-height:40px;padding:8px 16px;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:30;box-shadow:0 3px 12px rgba(0,0,0,.5)}
+html.mob #prompt:active{transform:translateX(-50%) scale(.96)}
 `;
   const s=document.createElement('style');s.textContent=css;document.head.appendChild(s);
 
