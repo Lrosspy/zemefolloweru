@@ -1408,7 +1408,25 @@ function placeItem(it){
     if(P.fire)propFire(it,P,g);g.traverse(o=>{o.userData.pid=it});it.obj=g;if(P.hb)it.hb=[P.hb[0]*it.s,P.hb[1]*it.s]}
   mapItems.push(it);return it;
 }
+/* ---------- výkon: zmražení rekvizit (truhly, sudy, kosti, dekorace…) ---------- */
+// mimo editor se nehybné díly všech položených rekvizit slijí po pásech 24 m do 1 meshe na materiál
+// → místo stovek samostatných kusů grafika kreslí pár desítek; vzhled je stejný
+// při otevření editoru se vše vrátí do původního stavu (jde dál posouvat, mazat a přidávat)
+let FROZEN=null;
+function unfreezeProps(){if(!FROZEN)return;for(const m of FROZEN.meshes){scene.remove(m);m.geometry.dispose()}for(const o of FROZEN.hidden)o.visible=true;FROZEN=null}
+function freezeProps(){
+  unfreezeProps();if(typeof ed!=='undefined'&&ed.on)return;
+  const bins=new Map(),hidden=[],meshes=[];
+  for(const it of mapItems){const g=it.obj;if(!g||!g.parent||!g.visible)continue;g.updateMatrixWorld(true);
+    g.traverse(o=>{if(o===g||!leafOk(o)||o.isSkinnedMesh||!o.material.isMeshStandardMaterial||o.material.vertexColors||o.geometry.attributes.color||o.material.aoMap||o.material.lightMap)return;
+      for(let p=o.parent;p&&p!==g;p=p.parent)if(!p.visible)return;
+      const mt=o.material,own=mt.normalMap||mt.emissiveMap||mt.roughnessMap||mt.metalnessMap||mt.alphaMap,m=own?mt:sharedMat(mt);
+      const k=m.uuid+'|'+Math.floor(it.z/24);if(!bins.has(k))bins.set(k,{m,list:[]});bins.get(k).list.push(o)})}
+  for(const {m,list} of bins.values()){if(list.length<2)continue;const mm=mergeList(list,true,m);mm.matrixAutoUpdate=false;scene.add(mm);meshes.push(mm);for(const o of list){o.visible=false;hidden.push(o)}}
+  FROZEN={meshes,hidden};
+}
 function removeItem(it){
+  if(FROZEN)unfreezeProps();
   const i=mapItems.indexOf(it);if(i>=0)mapItems.splice(i,1);
   if(it.obj)scene.remove(it.obj);
   if(it.enemy&&it.enemy.lt){const k=torches.indexOf(it.enemy.lt);if(k>=0)torches.splice(k,1)}
@@ -1441,11 +1459,13 @@ function refreshLocks(){ // místnost bez příšer = dveře otevřené (aby se 
   for(const L of LOCKS)if(L.locked&&!L.dropped&&!enemies.some(e=>e.room===L.room)){L.locked=false;L.dropped=true}
 }
 function loadMap(m){
+  unfreezeProps();
   while(mapItems.length)removeItem(mapItems[mapItems.length-1]);
   const arr=m&&Array.isArray(m.items)?m.items:[];
   for(const r of arr.slice(0,600)){if(!r)continue;const t=String(r.t||''),x=+r.x,z=+r.z;if(!isFinite(x)||!isFinite(z))continue;
     FY=(+r.f||0)*FH+.4;placeItem({t,x:clamp(x,-900,900),z:clamp(z,-900,900),r:+r.r||0,s:clamp(+r.s||1,.2,5),f:+r.f||0,y:+r.y||0,src:r})}
   refreshLocks();
+  freezeProps();
 }
 const mapData=()=>({v:1,items:mapItems.map(i=>({t:i.t,x:+i.x.toFixed(2),z:+i.z.toFixed(2),r:+i.r.toFixed(3),s:+i.s.toFixed(2)}))});
 const DEFAULT_MAP= // rozmístění od admina (záloha 3. 12. 2026); uložená mapa ve Firebase /hrobka/map má přednost
@@ -1481,7 +1501,7 @@ function edSelect(k){
 }
 function edToggle(){
   if(!canEdit())return;
-  ed.on=!ed.on;EDITING=ed.on;edEl.hidden=!ed.on;$('edBtn').classList.toggle('on',ed.on);if(!ed.on)refreshLocks();
+  ed.on=!ed.on;if(ed.on)unfreezeProps();else freezeProps();EDITING=ed.on;edEl.hidden=!ed.on;$('edBtn').classList.toggle('on',ed.on);if(!ed.on)refreshLocks();
   if(ed.on){unlockMouse();atk.i=-1;st.block=false;edCatalog();edHint();if(!ed.ring){ed.ring=add(new THREE.Mesh(new THREE.RingGeometry(.55,.7,32),new THREE.MeshBasicMaterial({color:0x7ff2dc,transparent:true,opacity:.8,depthWrite:false})));ed.ring.rotation.x=-Math.PI/2}}
   else{edSelect(null);if(ed.ring)ed.ring.visible=false;if(ed.dirty)toast('Pozor: změny v jeskyni nejsou uložené.')}
 }
